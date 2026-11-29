@@ -1,10 +1,13 @@
 import math
+from pathlib import Path
 
 import pytest
-from hoard.contract import Context, Entity, Found, Sighting
+from hoard.contract import Context, Entity, Found
 from hoard.testing import make_epub
 
-from kobold import likeness
+from kobold import contents, likeness
+from kobold.contents import Contents
+from kobold.metadata import read_book
 
 NO_LINKS = Context(data="", cache="")
 LINKED = NO_LINKS._replace(links={"authors": {"Zelazny, Roger": "Желязни, Роджер", "Желязни, Роджер": "Zelazny, Roger"}})
@@ -23,8 +26,8 @@ def similarity(one, other, ctx=NO_LINKS):
     return cosine(likeness.vector(one, ctx), likeness.vector(other, ctx))
 
 
-def on_shelf(path, title, authors):
-    return found(title, authors, sightings=(Sighting(title.lower(), "nook", str(path), 0.0, 0),))
+def said_by(path):
+    return contents.of(read_book(path, path.parent))
 
 
 def test_every_vector_has_the_same_length():
@@ -70,32 +73,25 @@ def test_inflected_cyrillic_descriptions_match_by_character_grams(tmp_path):
     seed = make_epub(tmp_path / "a.epub", title="Перша", authors=("А",), chapters=("Космічний корабель летить до далекої зорі.",))
     near = make_epub(tmp_path / "b.epub", title="Друга", authors=("Б",), chapters=("Космічного корабля екіпаж шукав далеких зір.",))
     far = make_epub(tmp_path / "c.epub", title="Третя", authors=("В",), chapters=("Бабуся пекла пиріжки з вишнями в селі.",))
-    pairs = [on_shelf(p, t, a) for p, t, a in ((seed, "Перша", "А"), (near, "Друга", "Б"), (far, "Третя", "В"))]
-    assert similarity(pairs[0], pairs[1]) > similarity(pairs[0], pairs[2]), (
-        "different forms of the same Ukrainian words should still bring two books together"
+    books = ((seed, "Перша", "А"), (near, "Друга", "Б"), (far, "Третя", "В"))
+    one, close, apart = (likeness.vector_of(found(title, author), said_by(Path(path)), NO_LINKS) for path, title, author in books)
+    assert cosine(one, close) > cosine(one, apart), "different forms of the same Ukrainian words should still bring two books together"
+
+
+def test_a_book_the_index_says_nothing_about_still_gets_its_metadata_vector():
+    book = found("Nova", "Samuel R. Delany", "", "1968", ("sci-fi",))
+    assert likeness.vector(book, NO_LINKS) == likeness.vector_of(book, Contents(), NO_LINKS), (
+        "without contents the vector should be title, authors, series, year and tags, not a failure"
     )
 
 
 @pytest.mark.parametrize(
-    "sightings",
-    [
-        (),
-        (Sighting("x", "vault", "/nowhere/x.epub", 0.0, 0, reachable=False),),
-        (Sighting("x", "nook", "/nowhere/x.epub", 0.0, 0),),
-    ],
+    "said",
+    [Contents(("Space opera",), "", ""), Contents((), "A captain chases a star.", ""), Contents((), "", "Lorq Von Ray chases a star.")],
 )
-def test_a_book_that_cannot_be_read_still_gets_its_metadata_vector(sightings):
-    book = found("Nova", "Samuel R. Delany", "", "1968", ("sci-fi",), sightings)
-    assert likeness.vector(book, NO_LINKS) == likeness.vector(found("Nova", "Samuel R. Delany", "", "1968", ("sci-fi",)), NO_LINKS), (
-        "an unreachable or missing file should fall back to title, authors, series, year and tags, not fail"
-    )
-
-
-def test_the_text_of_a_readable_book_changes_its_vector(tmp_path):
-    path = make_epub(tmp_path / "nova.epub", title="Nova", authors=("Samuel R. Delany",), chapters=("Lorq Von Ray chases a star.",))
-    assert likeness.vector(on_shelf(path, "Nova", "Samuel R. Delany"), NO_LINKS) != likeness.vector(
-        found("Nova", "Samuel R. Delany"), NO_LINKS
-    ), "a reachable book should add its subjects, description and opening text to the metadata"
+def test_what_a_book_says_changes_its_vector(said):
+    nova = found("Nova", "Samuel R. Delany")
+    assert likeness.vector_of(nova, said, NO_LINKS) != likeness.vector_of(nova, Contents(), NO_LINKS), f"{said} should add to the metadata"
 
 
 def test_a_linked_author_pulls_a_translation_towards_its_original():
@@ -103,3 +99,30 @@ def test_a_linked_author_pulls_a_translation_towards_its_original():
     stranger = found("Ringworld", "Niven, Larry", year="1970")
     assert similarity(original, translation, LINKED) > similarity(original, stranger, LINKED), "the link should count as a shared author"
     assert similarity(original, translation, NO_LINKS) <= similarity(original, stranger, NO_LINKS), "without it the scripts share nothing"
+
+
+def dense_reference(sections: dict) -> list:
+    total = [0.0] * likeness.DIMENSIONS
+    for name, features in sections.items():
+        section = [0.0] * likeness.DIMENSIONS
+        for feature in dict.fromkeys(features):
+            section[likeness.bucket(feature)] += likeness.direction(feature) * (1 + math.log(features.count(feature)))
+        norm = math.sqrt(sum(x * x for x in section))
+        for i, x in enumerate(section):
+            total[i] += likeness.WEIGHTS[name] * (x / norm if norm else x)
+    return total
+
+
+@pytest.mark.parametrize(
+    "sections",
+    [
+        {"authors": ["author:delany samuel"], "title": ["title:nova"], "decade": ["decade:196"]},
+        {"text": likeness.text_features("Lorq Von Ray chases a star, a star, a star across the Pleiades"), "tags": []},
+        {"subjects": likeness.text_features("космічний корабель корабля"), "description": likeness.text_features("space space opera")},
+        {},
+    ],
+)
+def test_a_vector_built_from_its_few_features_is_the_one_built_the_long_way(sections):
+    assert likeness.weighted_sum(sections) == dense_reference(sections), (
+        "skipping the empty buckets is a shortcut, so the vectors already in the index must stay comparable"
+    )

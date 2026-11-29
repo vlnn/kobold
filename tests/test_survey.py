@@ -125,3 +125,15 @@ def test_a_cleared_cache_shows_no_progress_rather_than_wake_the_device(ctx, devi
     read = mocker.spy(Path, "read_text")
     assert "· nook · Philip K Dick ·" in books(ctx)["Ubik"].subtitle, "with nothing remembered the row should go without progress"
     assert read.call_count == 0, "a sleeping device should not be read to fill the gap"
+
+
+def test_a_batch_of_moves_is_in_koreaders_history_by_the_time_the_action_answers(ctx, device, mocker):
+    from kobold import koreader
+
+    rewritten = mocker.spy(koreader, "rewrite_file")
+    message = api.act(KIND, "apply", ["plan:"], ctx)
+    history = (device / ".adds" / "koreader" / "settings" / "history.lua").read_text()
+    assert message.startswith("Fixed"), "the vault book should have been filed"
+    assert "Delany, Samuel R. - Dhalgren (1975).epub" in history, "the update that ends an action should tell KOReader where the book went"
+    assert rewritten.call_count == 1, "once for the batch"
+    assert seen.recall(ctx).opened, "and the history should be read after that, so the book is still known as opened"

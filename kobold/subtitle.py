@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import posixpath
 from pathlib import Path
 
 from hoard.contract import Context, Found
 
 from kobold.genres import genre_of
+from kobold.paths import beneath
 from kobold.places import NOOK, VAULT
 from kobold.progress import progress_label
 from kobold.roots import device_root
@@ -12,10 +14,8 @@ from kobold.seen import asleep, recall
 
 
 def vault_folder(found: Found, ctx: Context) -> str:
-    locator, root = found.locator_in(VAULT), device_root(ctx)
-    if not locator or not root:
-        return ""
-    return Path(locator).parent.relative_to(root).as_posix()
+    locator = found.locator_in(VAULT)
+    return posixpath.dirname(beneath(locator, device_root(ctx))) if locator else ""
 
 
 def first_tag(found: Found) -> str:

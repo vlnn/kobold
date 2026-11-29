@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from kobold import contents, cyrillic
+from kobold import cyrillic
 from kobold.evidence import sample_in
 from kobold.filenames import guess_from_stem
 from kobold.identity import fingerprint_in
@@ -196,23 +196,27 @@ def described(path: Path, book: Book, source) -> Book:
     return book
 
 
-def read_book(path: Path, root: Path) -> Book:
+def blank(path: Path, root: Path) -> Book:
     stat = path.stat()
+    return Book(
+        path=str(path),
+        rel_path=relative_path(path, root),
+        format=book_format(path),
+        partial=is_partial(path),
+        size=stat.st_size,
+        mtime=stat.st_mtime,
+    )
+
+
+def read_book(path: Path, root: Path) -> Book:
     with opened(path) as source:
-        book = Book(
-            path=str(path),
-            rel_path=relative_path(path, root),
-            format=book_format(path),
-            partial=is_partial(path),
-            size=stat.st_size,
-            mtime=stat.st_mtime,
-            fingerprint=fingerprint_in(path, source),
-        )
+        book = blank(path, root)
+        book.fingerprint = fingerprint_in(path, source)
         if not book.partial:
             book = described(path, book, source)
-    contents.remember(book)
     return from_filename(path, book)
 
 
-def read_contents(path: Path) -> contents.Contents:
-    return contents.recall(path) or contents.of(read_book(path, path.parent))
+def read_subjects(path: Path) -> list[str]:
+    with opened(path) as source:
+        return read_metadata(path, blank(path, path.parent), source).subjects

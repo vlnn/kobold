@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable, Iterable
-from pathlib import Path
 
 from kobold.model import Finding, Placed
 
@@ -40,9 +39,9 @@ def title_duplicates(rows: list[Placed]) -> list[Finding]:
 
 
 def ancestors(folder: str) -> list[str]:
-    path = Path(folder)
-    return [p.as_posix() for p in (path, *path.parents) if p.as_posix() not in (".", "")]
+    parts = [part for part in folder.split("/") if part not in ("", ".")]
+    return ["/".join(parts[:depth]) for depth in range(len(parts), 0, -1)]
 
 
 def all_folders(rows: Iterable[Placed]) -> set[str]:
-    return {a for r in rows for a in ancestors(r.folder)}
+    return {a for folder in {r.folder for r in rows} for a in ancestors(folder)}

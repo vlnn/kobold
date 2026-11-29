@@ -13,7 +13,7 @@ from kobold.genres import genre_of
 from kobold.lint import exact_duplicates, title_duplicates
 from kobold.model import Operation, Placed, Row
 from kobold.naming import canonical_name, destination, known_authors, shelves
-from kobold.paths import relative_path
+from kobold.paths import beneath, nfc
 from kobold.places import DEVICE, LIBRARY, NOOK, VAULT, device_sightings, has_genre, is_unfinished, on_device, stampable
 from kobold.plan import DUPS, EXECUTABLE, plan
 from kobold.roots import device_root
@@ -141,20 +141,20 @@ def undo(changes, ctx) -> None:
     api.restore(KIND, [change for change in changes if change.kind_of_change != SUBJECTS], ctx)
 
 
-def placed_row(found, locator: str, place: str, root: Path) -> Placed:
-    rel = relative_path(Path(locator), root)
+def placed_row(found, sighting, root: Path) -> Placed:
+    rel = nfc(beneath(sighting.locator, str(root)))
     return Placed(
-        **asdict(row_of(found, locator)),
+        **asdict(row_of(found, sighting.locator)),
         rel_path=rel,
         folder=PurePosixPath(rel).parent.as_posix(),
-        place=place,
-        size=os.stat(locator).st_size,
+        place=sighting.storage,
+        size=sighting.size or 0,
         norm_title=normalize_title(found.entity.title),
     )
 
 
 def device_rows(founds, root: Path) -> list[Placed]:
-    return [placed_row(found, s.locator, s.storage, root) for found in founds for s in device_sightings(found)]
+    return [placed_row(found, sighting, root) for found in founds for sighting in device_sightings(found)]
 
 
 def genre_reader(founds, ctx) -> Callable[[Placed], str]:
@@ -186,7 +186,14 @@ def junk_step(path: Path) -> Step:
     return Step("trash", "", str(path), None, f"{path.name}: not a book")
 
 
+def book_steps(founds, ctx) -> list[Step]:
+    return tidy_steps(founds, ctx, Path(device_root(ctx)))
+
+
+def junk_steps(ctx) -> list[Step]:
+    root, nook = Path(device_root(ctx)), Path(ctx.roots_of(NOOK)[0])
+    return [junk_step(path) for path in iter_junk(root, (nook,))]
+
+
 def lint(founds, ctx) -> Plan:
-    root = Path(device_root(ctx))
-    nook = Path(ctx.roots_of(NOOK)[0])
-    return Plan((*tidy_steps(founds, ctx, root), *(junk_step(path) for path in iter_junk(root, (nook,)))))
+    return Plan((*book_steps(founds, ctx), *junk_steps(ctx)))

@@ -25,6 +25,17 @@ Nothing on the device. Alfred runs `kb` afresh for every key, and a card or disk
 
 An update is the background one, started by **Update the index** or by a `kb` typed more than ten minutes after the last, and the one that ends every ↩ that changes something: to the nook, `kb done`, `kb remove`, `kb fix`, undo. Those read the device as it is, and so does `kb fix` while it lists its plan.
 
+## What an action reads
+
+The index, wherever it can. An update notes every book's place, size, subjects, description and opening text, so what follows asks the index and leaves the card alone:
+
+- **The vault's folders, file names and sizes** (`kobold.vault`, and the sizes in each sighting) are the indexed books' own; only the shelves' two top levels are listed on the device, so that a genre folder made by hand is filed into before it holds a book. A tidy plan stats no file, and one that names books (**Fix** in a menu) does not walk the device for junk; only the whole-device plan does.
+- **Likeness and the genre rules** read a book's subjects, description and opening text back from the index (`kobold.contents`), not from its file.
+- **KOReader's history, collections and bookmarks** are rewritten once for a batch of moves, not once for every book: `kobold.sidecars` notes each move as hoard reports it and `settle` writes them when the update that ends the action begins its survey, or when the process ends. The sidecar next to a book still moves with it at once.
+- **The genre rules** in `kobold-rules.sqlite` are read in three queries for a whole update, and the store stays open for the run.
+
+What still walks every place is the update itself, which hoard runs after each action that changed something.
+
 Set the environment variable `KOBOLD_TIMING=1` in the workflow (the `[x]` panel) to see what was read and how long it took: every listing of the device root and every sidecar read prints a `kobold timing:` line, with a total when the run ends. Keystrokes print to Alfred's debugger, the background update to `worker.log`, where a first line of several seconds is the device waking up.
 
 ## The window
@@ -68,7 +79,7 @@ Two races are closed in the script. Searches run in the background, so each clai
 
 ## Where things are
 
-Alfred's workflow data folder, `~/Library/Application Support/Alfred/Workflow Data/com.anokhin.kobold`, holds `kobold.sqlite`: the index, your genres, the standard spellings, the model's answers and the last 300 exchanges with it, the vectors and the undo journal, `opened.json`: the books opened from the window, `runs.json`: when each update ran, and `kobold-rules.sqlite`: each book's subjects and the genre rules learned from your picks. Both survive workflow updates and cache clears. The cache folder, `~/Library/Caches/com.runningwithcrayons.Alfred/Workflow Data/com.anokhin.kobold`, holds the covers, `seen.json` and `worker.log`, where background updates and model passes write what went wrong.
+Alfred's workflow data folder, `~/Library/Application Support/Alfred/Workflow Data/com.anokhin.kobold`, holds `kobold.sqlite`: the index (what kobold reads back from it is in `kobold.index`), your genres, the standard spellings, the model's answers and the last 300 exchanges with it, the vectors and the undo journal, `opened.json`: the books opened from the window, `runs.json`: when each update ran, and `kobold-rules.sqlite`: each book's subjects and the genre rules learned from your picks. Both survive workflow updates and cache clears. The cache folder, `~/Library/Caches/com.runningwithcrayons.Alfred/Workflow Data/com.anokhin.kobold`, holds the covers, `seen.json` and `worker.log`, where background updates and model passes write what went wrong.
 
 **Upgrading from 0.5:** 0.6 is kobold rebuilt on hoard. **Device root** and **Library folders** carry over; the first update builds the new index. Not carried over: genres from `catalogue.tsv` (vault books get theirs from their folders again, nook books need one set), the model's answers and vectors, and the model settings, which are now **Chat model server**, **Embeddings server** and their keys. `books.db`, `oracle.tsv`, `oracle.log`, `vectors.db`, `journal.jsonl` and `covers/` in the data folder are no longer read; delete them when you like. Gone for now: `kb catalogue`, `kb classify` (use `kb tag`), the `kbi` keyword (use `kb lib`), searching by folder, path, subject or language, the green nook frame and pdf thumbnails.
 

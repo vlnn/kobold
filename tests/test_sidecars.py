@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 from hoard.contract import Context
 
+from kobold import koreader, sidecars
 from kobold.paths import sidecar_of
 from kobold.sidecars import escort, prune_empty_dirs
 
@@ -79,7 +80,67 @@ def test_escort_rewrites_koreader_paths(card: Path, ctx: Context):
     (settings / "collection.lua").write_text('return { ["/mnt/sd/00_Inbox/a.epub"] = 1 }')
     target = moved(card, "00_Inbox/a.epub", "01_Fiction/a.epub")
     escort(str(card / "00_Inbox" / "a.epub"), str(target), ctx)
+    sidecars.settle()
     assert "/mnt/sd/01_Fiction/a.epub" in (settings / "collection.lua").read_text(), "collections point at the new path"
+
+
+BEFORE = 'return { ["/mnt/sd/00_Inbox/a.epub"] = 1, ["/mnt/sd/00_Inbox/b.epub"] = 2 }'
+
+
+@pytest.fixture
+def collection(card: Path) -> Path:
+    settings = card / ".adds" / "koreader" / "settings"
+    settings.mkdir(parents=True)
+    (settings / "collection.lua").write_text(BEFORE)
+    (card / "00_Inbox" / "b.epub").write_bytes(b"b")
+    return settings / "collection.lua"
+
+
+def escorted(card: Path, ctx: Context, src: str, dst: str) -> None:
+    escort(str(card / src), str(moved(card, src, dst)), ctx)
+
+
+def test_a_batch_rewrites_koreaders_files_once(card: Path, ctx: Context, collection: Path, mocker):
+    rewritten = mocker.spy(koreader, "rewrite_file")
+    escorted(card, ctx, "00_Inbox/a.epub", "01_Fiction/a.epub")
+    escorted(card, ctx, "00_Inbox/b.epub", "01_Fiction/b.epub")
+    assert rewritten.call_count == 0, "a file as long as the reading history should not be rewritten for every book of a batch"
+    sidecars.settle()
+    assert rewritten.call_count == 1, "one batch, one rewrite of each file"
+    assert collection.read_text() == 'return { ["/mnt/sd/01_Fiction/a.epub"] = 1, ["/mnt/sd/01_Fiction/b.epub"] = 2 }', (
+        "and every move of the batch should be in it"
+    )
+
+
+def test_the_backup_is_what_was_there_before_the_batch(card: Path, ctx: Context, collection: Path):
+    escorted(card, ctx, "00_Inbox/a.epub", "01_Fiction/a.epub")
+    escorted(card, ctx, "00_Inbox/b.epub", "01_Fiction/b.epub")
+    sidecars.settle()
+    assert collection.with_name("collection.lua.bak").read_text() == BEFORE, "a backup taken mid-batch would not undo the batch"
+
+
+def test_a_book_moved_twice_in_a_batch_ends_where_it_stopped(card: Path, ctx: Context, collection: Path):
+    escorted(card, ctx, "00_Inbox/a.epub", "01_Fiction/a.epub")
+    escorted(card, ctx, "01_Fiction/a.epub", "02_Read/a.epub")
+    sidecars.settle()
+    assert '"/mnt/sd/02_Read/a.epub"' in collection.read_text(), "the moves should be followed in the order they were made"
+
+
+def test_a_place_left_and_taken_in_one_batch_is_not_confused(card: Path, ctx: Context, collection: Path):
+    escorted(card, ctx, "00_Inbox/a.epub", "01_Fiction/a.epub")
+    escorted(card, ctx, "00_Inbox/b.epub", "00_Inbox/a.epub")
+    sidecars.settle()
+    assert collection.read_text() == 'return { ["/mnt/sd/01_Fiction/a.epub"] = 1, ["/mnt/sd/00_Inbox/a.epub"] = 2 }', (
+        "the book that took the old name should not be sent after the one that left it"
+    )
+
+
+def test_settling_with_nothing_moved_touches_nothing(card: Path, ctx: Context, collection: Path, mocker):
+    rewritten = mocker.spy(koreader, "rewrite_file")
+    sidecars.settle()
+    sidecars.settle()
+    assert rewritten.call_count == 0, "no moves, no rewrite, no backup"
+    assert not collection.with_name("collection.lua.bak").exists(), "and no backup of nothing"
 
 
 def test_a_book_without_a_sidecar_needs_no_escort(card: Path, ctx: Context):

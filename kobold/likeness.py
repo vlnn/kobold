@@ -4,10 +4,9 @@ import math
 import re
 import zlib
 from collections import Counter
-from pathlib import Path
 
+from kobold import contents
 from kobold.contents import Contents
-from kobold.metadata import read_contents
 
 DIMENSIONS = 1024
 GRAMS = (3, 4, 5)
@@ -74,53 +73,44 @@ def metadata_sections(found, ctx) -> dict[str, list[str]]:
     }
 
 
-def readable_path(found) -> Path | None:
-    sighting = found.nearest
-    if sighting is None or not sighting.reachable or not sighting.locator:
-        return None
-    path = Path(sighting.locator)
-    return path if path.is_file() else None
-
-
-def read(found) -> Contents | None:
-    path = readable_path(found)
-    if path is None:
-        return None
-    try:
-        return read_contents(path)
-    except Exception:
-        return None
-
-
-def text_sections(contents: Contents | None) -> dict[str, list[str]]:
-    if contents is None:
-        return {}
+def text_sections(said: Contents) -> dict[str, list[str]]:
     return {
-        "subjects": text_features(" ".join(contents.subjects)),
-        "description": text_features(contents.description),
-        "text": text_features(contents.sample),
+        "subjects": text_features(" ".join(said.subjects)),
+        "description": text_features(said.description),
+        "text": text_features(said.sample),
     }
 
 
-def section_vector(features: list[str]) -> list[float]:
-    vector = [0.0] * DIMENSIONS
+def placed(feature: str) -> tuple[int, float]:
+    crc = zlib.crc32(feature.encode())
+    return crc % DIMENSIONS, -1.0 if crc >> 31 else 1.0
+
+
+def section_vector(features: list[str]) -> dict[int, float]:
+    vector: dict[int, float] = {}
     for feature, count in Counter(features).items():
-        vector[bucket(feature)] += direction(feature) * (1 + math.log(count))
+        at, sign = placed(feature)
+        vector[at] = vector.get(at, 0.0) + sign * (1 + math.log(count))
     return vector
 
 
-def unit(vector: list[float]) -> list[float]:
-    norm = math.sqrt(sum(x * x for x in vector))
-    return [x / norm for x in vector] if norm else vector
+def unit(vector: dict[int, float]) -> dict[int, float]:
+    # summed in bucket order, as the dense vectors already in the index were
+    norm = math.sqrt(sum(vector[at] * vector[at] for at in sorted(vector)))
+    return {at: x / norm for at, x in vector.items()} if norm else vector
 
 
 def weighted_sum(sections: dict[str, list[str]]) -> list[float]:
     total = [0.0] * DIMENSIONS
     for name, features in sections.items():
-        for i, x in enumerate(unit(section_vector(features))):
-            total[i] += WEIGHTS[name] * x
+        for at, x in unit(section_vector(features)).items():
+            total[at] += WEIGHTS[name] * x
     return total
 
 
+def vector_of(found, said: Contents, ctx) -> list[float]:
+    return weighted_sum({**metadata_sections(found, ctx), **text_sections(said)})
+
+
 def vector(found, ctx) -> list[float]:
-    return weighted_sum({**metadata_sections(found, ctx), **text_sections(read(found))})
+    return vector_of(found, contents.stored(found.entity.id, ctx), ctx)

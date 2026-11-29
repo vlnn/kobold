@@ -1,4 +1,3 @@
-import os
 import zipfile
 from collections import Counter
 from pathlib import Path
@@ -6,12 +5,10 @@ from xml.etree import ElementTree as ET
 
 import pytest
 from hoard import api
-from hoard.contract import Context, Entity, Found, Sighting
 
-from kobold import KIND, likeness, rules
-from kobold.contents import Contents
+from kobold import KIND
 from kobold.evidence import text_sample
-from kobold.metadata import read_book, read_contents
+from kobold.metadata import read_book, read_subjects
 
 OPENERS = {"epub": (zipfile, "ZipFile"), "fb2": (ET, "parse")}
 
@@ -23,16 +20,6 @@ def book_file(request, epub_file, fb2_file) -> Path:
 
 def opens_of(mocker, path: Path):
     return mocker.spy(*OPENERS[path.suffix.lstrip(".")])
-
-
-def seen_at(path: Path) -> Found:
-    return Found(Entity("id", "Title", ("", "", "", "EPUB 1.0 MB")), (Sighting("id", "nook", str(path), 0.0, 0),), ())
-
-
-def rewritten(path: Path) -> Path:
-    path.write_bytes(path.read_bytes().replace(b"Business", b"Economics").replace(b"sci_psychology", b"sci_economy"))
-    os.utime(path, (1, 1))
-    return path
 
 
 both_formats = pytest.mark.parametrize("book_file", ["epub", "fb2"], indirect=True)
@@ -57,46 +44,16 @@ def test_an_unfinished_download_has_no_sample(tmp_path, epub_file):
     assert read_book(partial, tmp_path).sample == "", "a partial file's text is not sampled"
 
 
-@both_formats
-def test_the_contents_of_a_book_already_read_are_recalled_without_opening_it(mocker, book_file):
-    book = read_book(book_file, book_file.parent)
-    opens = opens_of(mocker, book_file)
-    recalled = read_contents(book_file)
-    assert opens.call_count == 0, "what one reading found should serve the rest of the run"
-    assert recalled == Contents(tuple(book.subjects), book.description, book.sample), "the recalled contents should be the book's own"
-
-
-@both_formats
-def test_the_contents_of_a_book_never_read_come_from_its_file(book_file):
-    assert read_contents(book_file).subjects, "an unread book should be opened for its contents"
-
-
-@both_formats
-def test_a_changed_file_is_read_again(book_file):
-    before = read_contents(book_file).subjects
-    after = read_contents(rewritten(book_file)).subjects
-    assert after != before, "contents remembered for a file should not outlive a change to it"
-
-
-@both_formats
-def test_a_vector_and_the_subjects_of_a_read_book_need_no_second_opening(mocker, tmp_path, book_file):
-    book = read_book(book_file, book_file.parent)
-    opens = opens_of(mocker, book_file)
-    ctx = Context(data=str(tmp_path), cache=str(tmp_path))
-    likeness.vector(seen_at(book_file), ctx)
-    derived = rules.subjects(seen_at(book_file), ctx)
-    assert opens.call_count == 0, "likeness and the genre rules should use what the index already read"
-    assert derived == "; ".join(book.subjects), "the derived subjects should be the book's own"
-
-
-def test_subjects_of_a_file_that_is_gone_are_empty(tmp_path):
-    ctx = Context(data=str(tmp_path), cache=str(tmp_path))
-    assert rules.subjects(seen_at(tmp_path / "gone.epub"), ctx) == "", "a book that cannot be read has no subjects, not an error"
-
-
 def test_an_update_opens_every_book_once(mocker, context_with, kobo, calibre):
     opens = mocker.spy(zipfile, "ZipFile")
     api.update(KIND, api.context(KIND, context_with(KOBOLD_ROOT=str(kobo), KOBOLD_SOURCES=str(calibre))))
     counted = Counter(str(call.args[0]) for call in opens.call_args_list)
     assert len(counted) == 4, "the nook, the vault and the two library books should all be read"
     assert set(counted.values()) == {1}, f"indexing, likeness and subjects should share one opening per file, got {counted}"
+
+
+@both_formats
+def test_the_subjects_of_a_file_are_read_without_hashing_its_text(mocker, book_file):
+    hashed = mocker.patch("kobold.metadata.fingerprint_in")
+    assert read_subjects(book_file), "a stamp needs what the file says now, not what the index remembers"
+    assert hashed.call_count == 0, "and nothing else about it"

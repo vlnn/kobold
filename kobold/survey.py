@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from kobold import sidecars
 from kobold.genres import folder_genres
 from kobold.history import REMEMBERED, read_last_opened_id, read_opened
 from kobold.places import NOOK
@@ -31,5 +32,7 @@ def latest_readings(pairs: list[list], limit: int = REMEMBERED) -> list[list]:
 
 
 def survey(founds, ctx) -> None:
+    # every action ends with an update, so this is where a batch of moves is over
+    sidecars.settle()
     opened = latest_readings(read_opened(founds, ctx) + nook_readings(founds))
     remember(Seen(nook_progress(founds), folder_genres(ctx), read_last_opened_id(ctx), opened), ctx)
