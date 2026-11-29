@@ -13,7 +13,7 @@
         "position": "left"
       },
       "type": "label",
-      "text": "↩ act   ⌘↩ genre   ⇧↩ open   ⌥↩ reveal   ⌃↩ more like it   ⌘Y look   ⌥⌘C copy path",
+      "text": "↩ actions   ⇧↩ for all found   ⌘↩ genre   ⌘⌥↩ reveal   ⌃↩ more like it   ⌘Y look   ⎋ back",
       "colour": "tertiaryLabelColor",
       "font": {
         "size": 11

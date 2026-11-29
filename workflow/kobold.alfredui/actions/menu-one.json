@@ -1,0 +1,29 @@
+[
+  {
+    "type": "json",
+    "src": {
+      "update": {
+        "ids": {
+          "status": {
+            "text": "Working…",
+            "colour": "secondaryLabelColor"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "script",
+    "src": "scripts/window",
+    "async": true,
+    "args": [
+      "menu",
+      "one",
+      "{var:typed}",
+      "{value:books.selected.uid}",
+      "{var:view}",
+      "{var:back}",
+      "{var:backview}"
+    ]
+  }
+]

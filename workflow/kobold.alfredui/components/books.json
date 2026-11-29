@@ -66,11 +66,13 @@
               "src": "scripts/window",
               "async": true,
               "args": [
-                "act",
-                "default",
+                "menu",
+                "one",
                 "{var:typed}",
                 "{data:uid}",
-                "{var:back}"
+                "{var:view}",
+                "{var:back}",
+                "{var:backview}"
               ]
             }
           ]

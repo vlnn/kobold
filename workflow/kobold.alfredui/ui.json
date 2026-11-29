@@ -20,6 +20,12 @@
     },
     "watch": {
       "default": "0"
+    },
+    "view": {
+      "default": ""
+    },
+    "backview": {
+      "default": ""
     }
   },
   "pulse": {
@@ -29,7 +35,8 @@
       "{var:typed}",
       "{var:picked}",
       "{var:seen}",
-      "{var:watch}"
+      "{var:watch}",
+      "{var:view}"
     ],
     "interval": 0,
     "intervalmode": "delay"
@@ -57,7 +64,8 @@
             "async": true,
             "args": [
               "search",
-              "{var:typed}"
+              "{var:typed}",
+              ""
             ]
           }
         }
@@ -102,37 +110,11 @@
           }
         },
         {
-          "shortcut": "⇧↩",
-          "action": [
-            {
-              "type": "json",
-              "src": {
-                "update": {
-                  "ids": {
-                    "status": {
-                      "text": "Working…",
-                      "colour": "secondaryLabelColor"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "type": "script",
-              "src": "scripts/window",
-              "async": true,
-              "args": [
-                "act",
-                "shift",
-                "{var:typed}",
-                "{value:books.selected.uid}",
-                "{var:back}"
-              ]
-            }
-          ]
+          "shortcut": "⌘⇧↩",
+          "action": "{file:actions/menu-all.json}"
         },
         {
-          "shortcut": "⌥↩",
+          "shortcut": "⌘⌥↩",
           "action": [
             {
               "type": "json",
@@ -156,7 +138,9 @@
                 "alt",
                 "{var:typed}",
                 "{value:books.selected.uid}",
-                "{var:back}"
+                "{var:view}",
+                "{var:back}",
+                "{var:backview}"
               ]
             }
           ]
@@ -186,7 +170,9 @@
                 "cmd",
                 "{var:typed}",
                 "{value:books.selected.uid}",
-                "{var:back}"
+                "{var:view}",
+                "{var:back}",
+                "{var:backview}"
               ]
             }
           ]
@@ -216,7 +202,9 @@
                 "ctrl",
                 "{var:typed}",
                 "{value:books.selected.uid}",
-                "{var:back}"
+                "{var:view}",
+                "{var:back}",
+                "{var:backview}"
               ]
             }
           ]
@@ -230,7 +218,8 @@
             "args": [
               "look",
               "{var:typed}",
-              "{value:books.selected.uid}"
+              "{value:books.selected.uid}",
+              "{var:view}"
             ]
           }
         },
@@ -247,6 +236,20 @@
                 "src": "{var:path}"
               }
             }
+          }
+        },
+        {
+          "shortcut": "⎋",
+          "action": {
+            "type": "script",
+            "src": "scripts/window",
+            "async": true,
+            "args": [
+              "leave",
+              "{var:view}",
+              "{var:back}",
+              "{var:backview}"
+            ]
           }
         }
       ],

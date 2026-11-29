@@ -11,9 +11,12 @@ from typing import Callable
 from hoard import api, cli
 from hoard.items import Head, Item, Items
 
-from kobold import KIND, cells, dashboard, home, latest, opened, scope
-from kobold.facts import WINDOW_KIND
+from kobold import KIND, actions, cells, dashboard, guide, home, latest, menus, mosaic, opened, scope, selection, views
+from kobold.facts import WINDOW_KIND, unpacked
+from kobold.menus import ALL, COPY, EVERY, FIX, LOOK, ONE
 from kobold.pane import pane_of
+from kobold.query import FILTERS, UNTAGGED, Query, is_bare, is_narrowed, parsed, signs, toggled
+from kobold.views import Spot
 
 MODULE = "kobold"
 BEAT = 1
@@ -24,22 +27,93 @@ ALARM = "systemRedColor"
 DEFAULT = "default"
 OPEN = "open"
 HANDED_OVER = (OPEN, "reveal")
-PICKERS = ("tag", "retag", "std")
+HEAD = "head:"
+BOOK_PANE = "bookpane"
+STATS_PANE = "statspane"
+PANES = (BOOK_PANE, STATS_PANE, mosaic.PANE)
+NONE = "none"
+BATCH = "batch"
+FOUND = re.compile(r"(\d+)$")
+NEEDS_A_SEARCH = "⇧↩ takes every book of a search: type one, or a +filter, first"
+NO_BOOKS = "No books found"
+COPIED = "Copied the path"
 COUNTED = re.compile(r"(\d+) of (\d+)")
 
 
-def searched(typed: str, ctx=None, module: str | None = None) -> Items:
-    return api.filter(WINDOW_KIND, typed, ctx, module)
+def is_total(row) -> bool:
+    return isinstance(row, Head) and row.name == BATCH and row.arg.startswith(f"{BATCH}:{selection.WORD}")
 
 
-def listed(typed: str, ctx=None, module: str | None = None) -> Items:
-    at_home = None if typed.strip() else home.listed(ctx, module)
-    return at_home or searched(typed, ctx, module)
+def is_none(row) -> bool:
+    return isinstance(row, Head) and row.name == NONE
+
+
+def no_match(typed: str) -> Head:
+    return Head(NONE, f"No match for {typed.strip()}")
+
+
+def with_actions(items: Items, typed: str, query: Query, ctx) -> Items:
+    offered = () if is_narrowed(query) else actions.rows(query.words, ctx)
+    jobs = tuple(row for row in items.rows if cells.is_job(row))
+    rest = tuple(no_match(typed) if is_none(row) else row for row in items.rows if not cells.is_job(row))
+    return Items(jobs + offered + tuple(row for row in rest if not (offered and is_none(row))), rerun=items.rerun)
+
+
+def found(typed: str, ctx=None, module: str | None = None) -> Items:
+    query = parsed(typed)
+    at_home = home.listed(ctx, module) if is_bare(query) else None
+    return at_home or with_actions(api.filter(selection.kind_for(query), selection.asked(query), ctx, module), typed, query, ctx)
+
+
+def listed(typed: str, view: str = views.SEARCH, ctx=None, module: str | None = None) -> Items:
+    if view == views.HELP:
+        return Items(guide.rows(ctx))
+    if views.is_menu(view):
+        return Items(menus.narrowed(offered_by(view, ctx), typed))
+    if view:
+        return api.filter(WINDOW_KIND, views.asked(view, typed), ctx, module)
+    return found(typed, ctx, module)
+
+
+def facts_of(row) -> dict:
+    return unpacked(row.subtitle)[1] if isinstance(row, Item) else {}
+
+
+def genre_heads(query: Query, ctx) -> list:
+    return menus.genre_heads(api.filter(KIND, f"tag {query.words}".strip(), ctx).rows)
+
+
+def offered_for_all(query: Query, ctx) -> tuple:
+    return menus.for_all(query, selection.census(query, ctx), genre_heads(query, ctx))
+
+
+def offered_for(book, lead: str) -> tuple:
+    return menus.for_book(book._replace(verb=lead or book.verb), facts_of(book)) if book else (menus.GONE,)
+
+
+def offered_by(view: str, ctx) -> tuple:
+    if views.takes_all(view):
+        return offered_for_all(parsed(views.searched(view)), ctx)
+    return offered_for(selection.book(views.book_of(view), ctx), views.lead_of(view))
+
+
+def shown_rows(items: Items) -> list:
+    return [row for row in items.rows if not cells.is_job(row) and not is_total(row)]
 
 
 def paired(items: Items) -> list:
-    kept = [row for row in items.rows if not cells.is_job(row)]
+    kept = shown_rows(items)
     return list(zip(cells.rows_of(kept), kept))
+
+
+def total_of(items: Items) -> int:
+    counted = next((FOUND.search(row.title) for row in items.rows if is_total(row)), None)
+    return int(counted.group(1)) if counted else 0
+
+
+def more_than_shown(items: Items) -> str:
+    total, shown = total_of(items), sum(isinstance(row, Item) for row in items.rows)
+    return f"{total} found · the first {shown} shown" if total > shown else ""
 
 
 def fingerprint(shown: list) -> str:
@@ -86,26 +160,62 @@ def opened_index(ctx):
     return api.open_database(KIND, api.settings(KIND, ctx))
 
 
-def counters(con) -> dict:
-    return {f"n_{place}": {"text": f"{place} {count}"} for place, count in dashboard.shelf_counts(con).items()}
+def counts(con) -> dict:
+    return {**dashboard.shelf_counts(con), UNTAGGED: dashboard.untagged_count(con)}
 
 
-def is_stats(typed: str) -> bool:
-    return typed.split()[:1] == ["stats"]
+def counters(con, marks: dict) -> dict:
+    counted = counts(con)
+    return {f"n_{name}": {"text": f"{marks.get(name, '')}{name} {counted[name]}"} for name in FILTERS}
 
 
-def panes(con, ctx, typed: str) -> dict:
-    if not is_stats(typed):
-        return {"bookpane": {"hidden": False}, "statspane": {"hidden": True}}
+def is_stats(view: str) -> bool:
+    return views.name_of(view) == views.STATS
+
+
+def is_for_all(view: str) -> bool:
+    return views.is_menu(view) and views.takes_all(view)
+
+
+def pane_for(view: str) -> str:
+    if is_stats(view):
+        return STATS_PANE
+    return mosaic.PANE if is_for_all(view) else BOOK_PANE
+
+
+def stats_panels(con, ctx) -> dict:
     settings = api.settings(KIND, ctx)
-    filled = {scope.view(name): {"components": dashboard.panel(con, settings, name)} for name in scope.SCOPES}
-    return {"bookpane": {"hidden": True}, "statspane": {"hidden": False}, **filled}
+    return {scope.view(name): {"components": dashboard.panel(con, settings, name)} for name in scope.SCOPES}
 
 
-def surroundings(ctx, typed: str) -> dict:
+def covers_of(query: Query, ctx) -> tuple:
+    items = api.filter(selection.kind_for(query), selection.asked(query), ctx)
+    icons = [row.icon for row in items.rows if isinstance(row, Item)]
+    return icons, max(total_of(items), len(icons))
+
+
+def mosaic_panel(view: str, ctx) -> dict:
+    return {mosaic.PANE: {"components": mosaic.panel(*covers_of(parsed(views.searched(view)), ctx))}}
+
+
+def panes(con, ctx, view: str) -> dict:
+    shown = pane_for(view)
+    filled = {STATS_PANE: lambda: stats_panels(con, ctx), mosaic.PANE: lambda: mosaic_panel(view, ctx)}.get(shown, dict)()
+    return merged({pane: {"hidden": pane != shown} for pane in PANES}, filled)
+
+
+def lays_out(view: str) -> bool:
+    return pane_for(view) != BOOK_PANE
+
+
+def marks(spot: Spot) -> dict:
+    return {} if spot.view else signs(spot.typed)
+
+
+def surroundings(ctx, spot: Spot) -> dict:
     con = opened_index(ctx)
     try:
-        return {**counters(con), **panes(con, ctx, typed)}
+        return {**counters(con, marks(spot)), **panes(con, ctx, spot.view)}
     finally:
         con.close()
 
@@ -131,11 +241,11 @@ def uid_of(row: dict | None) -> str:
     return row["uid"] if row else ""
 
 
-def redrawn(items: Items, typed: str, picked: str, ctx) -> dict:
+def redrawn(items: Items, spot: Spot, picked: str, ctx) -> dict:
     shown = [row for row, _ in paired(items)]
     return {
-        "variables": {"typed": typed, "seen": fingerprint(shown), "picked": uid_of(selected(shown, picked))},
-        "update": {"ids": merged(list_update(shown, picked), job_of(items), surroundings(ctx, typed)), "relayout": is_stats(typed)},
+        "variables": {"typed": spot.typed, "view": spot.view, "seen": fingerprint(shown), "picked": uid_of(selected(shown, picked))},
+        "update": {"ids": merged(list_update(shown, picked), job_of(items), surroundings(ctx, spot)), "relayout": lays_out(spot.view)},
     }
 
 
@@ -143,30 +253,58 @@ def quiet(text: str = "") -> dict:
     return {"text": text, "colour": cells.QUIET}
 
 
-def search(typed: str = "", ctx=None, module: str | None = None) -> dict:
-    items = listed(typed, ctx, module)
+def hinted(view: str) -> dict:
+    return {"query": {"placeholder": views.hint(view)}}
+
+
+def is_shifted(text: str) -> bool:
+    return "\n" in text or "\r" in text
+
+
+def unbroken(text: str) -> str:
+    return text.replace("\r", "").replace("\n", "")
+
+
+def search(typed: str = "", view: str = views.SEARCH, ctx=None, module: str | None = None) -> dict:
+    if is_shifted(typed):
+        return {}
+    spot = Spot(typed, views.kept(view, typed))
+    items = listed(spot.typed, spot.view, ctx, module)
     # only a tick stops the pulse: a search cannot tell that a job was started a moment ago
-    document = {**redrawn(items, typed, "", ctx), **beating(items)}
-    document["update"]["ids"]["status"] = quiet()
+    document = {**redrawn(items, spot, "", ctx), **beating(items)}
+    left = {} if spot.view == view else hinted(spot.view)
+    document["update"]["ids"].update(status=quiet(more_than_shown(items)), **left)
     return document
 
 
-def ticked(items: Items, typed: str, picked: str, seen: str, ctx) -> dict:
+def ticked(items: Items, spot: Spot, picked: str, seen: str, ctx) -> dict:
     if fingerprint([row for row, _ in paired(items)]) == seen:
         return {"update": {"ids": job_of(items)}}
-    return redrawn(items, typed, picked, ctx)
+    return redrawn(items, spot, picked, ctx)
 
 
 def tick(
-    typed: str = "", picked: str = "", seen: str = "", watch: str = "", ctx=None, module: str | None = None, now: float | None = None
+    typed: str = "",
+    picked: str = "",
+    seen: str = "",
+    watch: str = "",
+    view: str = views.SEARCH,
+    ctx=None,
+    module: str | None = None,
+    now: float | None = None,
 ) -> dict:
-    items = listed(typed, ctx, module)
+    items = listed(typed, view, ctx, module)
     beat = pulse_for(items, watch, time.time() if now is None else now)
-    return {**ticked(items, typed, picked, seen, ctx), "pulse": beat}
+    return {**ticked(items, Spot(typed, view), picked, seen, ctx), "pulse": beat}
 
 
-def chosen(typed: str, uid: str, ctx):
-    return next((row for cell, row in paired(listed(typed, ctx)) if cell["uid"] == uid), None)
+def is_head(uid: str) -> bool:
+    return not uid or uid.startswith(HEAD)
+
+
+def chosen(spot: Spot, uid: str, ctx):
+    row = next((row for cell, row in paired(listed(spot.typed, spot.view, ctx)) if cell["uid"] == uid), None)
+    return row or (None if is_head(uid) else selection.book(uid, ctx))
 
 
 def verb_for(row, key: str) -> str | None:
@@ -184,12 +322,14 @@ def started(verb: str) -> str:
     return cli.start_job(MODULE, verb)
 
 
-def carried_out(verb: str, arg: str, ctx) -> tuple:
-    if verb in cli.BACKGROUND:
-        return started(verb), None
+def acted(kind, verb: str, args: list, ctx) -> tuple:
     asked: list = []
-    message = api.act(KIND, verb, [arg], ctx, follow_up=asked.append)
+    message = api.act(kind, verb, args, ctx, follow_up=asked.append)
     return message, (asked[0] if asked else None)
+
+
+def carried_out(verb: str, arg: str, ctx) -> tuple:
+    return (started(verb), None) if verb in cli.BACKGROUND else acted(KIND, verb, [arg], ctx)
 
 
 def without_keyword(query: str) -> str:
@@ -197,25 +337,28 @@ def without_keyword(query: str) -> str:
     return query[len(keyword) :] if query.startswith(keyword) else query
 
 
-def in_picker(typed: str) -> bool:
-    words = typed.split()
-    return len(words) > 1 and words[0] in PICKERS and words[1].startswith("#")
+def came_from(spot: Spot) -> tuple:
+    return (spot.back, spot.backview) if views.is_picker(spot.view) else (spot.typed, spot.view)
 
 
-def next_stop(typed: str, back: str, then: str | None) -> tuple:
+def led_to(spot: Spot, then: str) -> Spot:
+    view, typed = views.of_follow_up(without_keyword(then))
+    return Spot(typed, view, *came_from(spot)) if view else Spot(typed)
+
+
+def next_spot(spot: Spot, then: str | None) -> Spot:
     if then:
-        return without_keyword(then), back if in_picker(typed) else typed
-    if in_picker(typed):
-        return back, ""
-    return typed, back
+        return led_to(spot, then)
+    return Spot(spot.back, spot.backview) if views.is_picker(spot.view) else spot
 
 
-def moved(typed: str, back: str, came_from: str, message: str, ctx, working: bool = False) -> dict:
-    document = search(typed, ctx, MODULE if ctx is None else None)
-    document["variables"]["back"] = back
-    document["update"]["ids"]["status"] = quiet(message)
-    if typed != came_from:
-        document["update"]["ids"]["query"] = {"text": typed}
+def moved(spot: Spot, came: Spot, message: str, ctx, working: bool = False) -> dict:
+    document = search(spot.typed, spot.view, ctx, MODULE if ctx is None else None)
+    document["variables"].update(back=spot.back, backview=spot.backview)
+    shown = document["update"]["ids"]
+    shown.update(status=quiet(message), **hinted(spot.view))
+    if spot[:2] != came[:2]:
+        shown["query"]["text"] = spot.typed
     if working:
         document["pulse"] = {"interval": BEAT}
         document["variables"]["watch"] = str(int(time.time()) + GRACE)
@@ -231,26 +374,123 @@ def handed_over(verb: str, message: str) -> bool:
     return verb in HANDED_OVER and not message.startswith("Nothing")
 
 
-def act(key: str = DEFAULT, typed: str = "", uid: str = "", back: str = "", ctx=None) -> dict:
-    row = chosen(typed, uid, ctx)
-    if isinstance(row, Head) and row.complete and key == DEFAULT:
-        return moved(row.complete, back, typed, "", ctx)
-    verb = verb_for(row, key) if row else None
-    if not verb:
-        return {}
-    message, then = carried_out(verb, arg_for(row), ctx)
+def finished(verb: str, outcome: tuple, row, spot: Spot, ctx) -> dict:
+    message, then = outcome
     remembered(verb, row, ctx)
     if handed_over(verb, message):
         return {"finish": {}}
-    return moved(*next_stop(typed, back, then), typed, message, ctx, working=verb in cli.BACKGROUND)
+    return moved(next_spot(spot, then), spot, message, ctx, working=verb in cli.BACKGROUND)
 
 
-def look(typed: str = "", uid: str = "", ctx=None) -> dict:
-    row = chosen(typed, uid, ctx)
+def copied(locator: str, spot: Spot, ctx) -> dict:
+    return {**moved(next_spot(spot, None), spot, COPIED, ctx), "copy": {"type": "text", "src": locator}}
+
+
+def for_one(verb: str, row: Item, ctx) -> tuple:
+    if verb == FIX:
+        return acted(selection.fixing(selection.only(row.id)), "apply", ["plan:"], ctx)
+    return acted(KIND, verb, [row.id], ctx)
+
+
+def for_all(verb: str, arg: str, query: Query, ctx) -> tuple:
+    if verb == FIX:
+        return acted(selection.fixing(selection.matches(query)), "apply", [f"plan:{query.words.lower()}"], ctx)
+    if verb in KIND.verbs:
+        return acted(selection.acting_on(query), verb, [selection.batch(query)], ctx)
+    return carried_out(verb, arg, ctx)
+
+
+def previewed(row) -> None:
     locator = row.locator if isinstance(row, Item) else None
     if locator:
         subprocess.Popen(["qlmanage", "-p", locator], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def done_to_book(verb: str, spot: Spot, ctx) -> dict:
+    book = selection.book(views.book_of(spot.view), ctx)
+    if book is None:
+        return {}
+    if verb == COPY:
+        return copied(book.locator or "", spot, ctx)
+    if verb == LOOK:
+        previewed(book)
+        return moved(next_spot(spot, None), spot, "", ctx)
+    return finished(verb, for_one(verb, book, ctx), book, spot, ctx)
+
+
+def picked(entry: Head, spot: Spot, ctx) -> dict:
+    if not entry.verb:
+        return {}
+    if entry.verb == EVERY:
+        return menu_for_all(Spot(spot.back, spot.backview), ctx)
+    if views.takes_all(spot.view):
+        return finished(entry.verb, for_all(entry.verb, entry.arg, parsed(views.searched(spot.view)), ctx), None, spot, ctx)
+    return done_to_book(entry.verb, spot, ctx)
+
+
+def act(
+    key: str = DEFAULT, typed: str = "", uid: str = "", view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None
+) -> dict:
+    spot = Spot(typed, view, back, backview)
+    row = chosen(spot, uid, ctx)
+    if views.is_menu(view):
+        return picked(row, spot, ctx) if isinstance(row, Head) and key == DEFAULT else {}
+    if isinstance(row, Head) and row.complete and key == DEFAULT:
+        return moved(Spot(view=row.complete), spot, "", ctx)
+    verb = verb_for(row, key) if row else None
+    if not verb:
+        return {}
+    return finished(verb, carried_out(verb, arg_for(row), ctx), row, spot, ctx)
+
+
+def told(text: str) -> dict:
+    return {"update": {"ids": {"status": quiet(text)}}}
+
+
+def opened_menu(view: str, spot: Spot, ctx) -> dict:
+    return moved(Spot("", view, *came_from(spot)), spot, "", ctx)
+
+
+def menu_for_all(spot: Spot, ctx) -> dict:
+    query = parsed(spot.typed)
+    if spot.view or is_bare(query):
+        return told(NEEDS_A_SEARCH)
+    if not selection.census(query, ctx)[selection.BOOKS]:
+        return told(NO_BOOKS)
+    return opened_menu(views.menu_for_all(spot.typed), spot, ctx)
+
+
+def menu(
+    scope: str = ONE, typed: str = "", uid: str = "", view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None
+) -> dict:
+    spot = Spot(typed, view, back, backview)
+    if scope == ALL:
+        return menu_for_all(spot, ctx)
+    row = chosen(spot, uid, ctx)
+    return (
+        opened_menu(views.menu_for(row.id, row.verb), spot, ctx) if facts_of(row) else act(DEFAULT, typed, uid, view, back, backview, ctx)
+    )
+
+
+def shifted(text: str = "", uid: str = "", view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None) -> dict:
+    typed = unbroken(text)
+    document = menu(ALL, typed, uid, view, back, backview, ctx)
+    document["update"]["ids"].setdefault("query", {}).setdefault("text", typed)
+    return document
+
+
+def look(typed: str = "", uid: str = "", view: str = views.SEARCH, ctx=None) -> dict:
+    previewed(chosen(Spot(typed, view), uid, ctx))
     return {}
+
+
+def toggle(name: str = "", typed: str = "", ctx=None) -> dict:
+    narrowed = toggled(typed, name) if name in FILTERS else typed
+    return moved(Spot(f"{narrowed} " if narrowed else ""), Spot(typed, "?"), "", ctx)
+
+
+def leave(view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None) -> dict:
+    return moved(Spot(back, backview), Spot(view=view), "", ctx) if view else {"finish": {}}
 
 
 def failed(error: Exception) -> dict:
@@ -267,15 +507,19 @@ def answered(work: Callable[[], dict]) -> dict:
 
 
 MODES = {
-    "search": lambda *args: search(*args[:1], module=MODULE),
-    "tick": lambda *args: tick(*args[:4], module=MODULE),
-    "act": lambda *args: act(*args[:4]),
-    "look": lambda *args: look(*args[:2]),
+    "search": lambda *args: search(*args[:2], module=MODULE),
+    "tick": lambda *args: tick(*args[:5], module=MODULE),
+    "act": lambda *args: act(*args[:6]),
+    "menu": lambda *args: menu(*args[:6]),
+    "shifted": lambda *args: shifted(*args[:5]),
+    "look": lambda *args: look(*args[:3]),
+    "toggle": lambda *args: toggle(*args[:2]),
+    "leave": lambda *args: leave(*args[:3]),
 }
 
 
 def unknown(*args) -> dict:
-    raise ValueError("usage: window search|tick|act|look …")
+    raise ValueError("usage: window search|tick|act|menu|shifted|look|toggle|leave …")
 
 
 def newest_only(work: Callable[[], dict]) -> dict:
