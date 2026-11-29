@@ -45,7 +45,7 @@
           "id": "query",
           "type": "textfield",
           "text": "{var:typed}",
-          "placeholder": "Search books, or nook · done · lib · fix · tag · stats · update",
+          "placeholder": "Search books · +nook +vault +library +untagged · help",
           "focus": true,
           "bordered": false,
           "focusring": false,
@@ -60,7 +60,7 @@
           },
           "accessibility": {
             "label": "Search",
-            "help": "Type words to find books, or a command such as nook, done, fix or stats."
+            "help": "Type words to find books; +nook, +vault, +library and +untagged narrow the search."
           },
           "events": [
             {
@@ -71,41 +71,33 @@
                 "async": true,
                 "args": [
                   "search",
-                  "{value:self.text}"
+                  "{value:self.text}",
+                  "{var:view}"
                 ]
               }
             },
             {
               "triggers": "actioned",
-              "action": [
-                {
-                  "type": "json",
-                  "src": {
-                    "update": {
-                      "ids": {
-                        "status": {
-                          "text": "Working…",
-                          "colour": "secondaryLabelColor"
-                        }
-                      }
-                    }
-                  }
-                },
-                {
-                  "type": "script",
-                  "src": "scripts/window",
-                  "async": true,
-                  "args": [
-                    "act",
-                    "default",
-                    "{var:typed}",
-                    "{value:books.selected.uid}",
-                    "{var:back}"
-                  ]
-                }
-              ]
+              "action": "{file:actions/menu-one.json}"
+            },
+            {
+              "triggers": "changed",
+              "action": {
+                "type": "script",
+                "src": "scripts/shifted",
+                "async": true,
+                "args": [
+                  "{value:self.text}",
+                  "{value:books.selected.uid}",
+                  "{var:view}",
+                  "{var:back}",
+                  "{var:backview}"
+                ]
+              }
             }
-          ]
+          ],
+          "multiline": true,
+          "linebreak": "scroll"
         },
         {
           "constraints": {
@@ -118,60 +110,155 @@
           "components": [
             {
               "id": "n_library",
-              "type": "label",
+              "type": "button",
               "text": "library",
-              "colour": "systemBlueColor",
               "font": {
                 "size": 11,
                 "weight": "semibold",
                 "monospaced": "digits"
               },
-              "tooltip": "Books the last update found in the library",
+              "tooltip": "Books the last update found in the library · click to narrow the search with +library",
               "constraints": {
                 "position": "centre",
                 "size": {
-                  "width": 96
+                  "width": 104
                 }
               },
-              "textalign": "right"
+              "events": [
+                {
+                  "triggers": "actioned",
+                  "action": {
+                    "type": "script",
+                    "src": "scripts/window",
+                    "async": true,
+                    "args": [
+                      "toggle",
+                      "library",
+                      "{value:query.text}"
+                    ]
+                  }
+                }
+              ],
+              "bordered": false,
+              "contenttintcolour": "systemBlueColor",
+              "accessibility": {
+                "label": "Library",
+                "help": "Narrows the search to library books, or stops narrowing."
+              }
             },
             {
               "id": "n_nook",
-              "type": "label",
+              "type": "button",
               "text": "nook",
-              "colour": "systemGreenColor",
               "font": {
                 "size": 11,
                 "weight": "semibold",
                 "monospaced": "digits"
               },
-              "tooltip": "Books the last update found in the nook",
+              "tooltip": "Books the last update found in the nook · click to narrow the search with +nook",
               "constraints": {
                 "position": "centre",
                 "size": {
-                  "width": 66
+                  "width": 74
                 }
               },
-              "textalign": "right"
+              "events": [
+                {
+                  "triggers": "actioned",
+                  "action": {
+                    "type": "script",
+                    "src": "scripts/window",
+                    "async": true,
+                    "args": [
+                      "toggle",
+                      "nook",
+                      "{value:query.text}"
+                    ]
+                  }
+                }
+              ],
+              "bordered": false,
+              "contenttintcolour": "systemGreenColor",
+              "accessibility": {
+                "label": "Nook",
+                "help": "Narrows the search to nook books, or stops narrowing."
+              }
             },
             {
               "id": "n_vault",
-              "type": "label",
+              "type": "button",
               "text": "vault",
-              "colour": "systemOrangeColor",
               "font": {
                 "size": 11,
                 "weight": "semibold",
                 "monospaced": "digits"
               },
-              "tooltip": "Books the last update found in the vault",
+              "tooltip": "Books the last update found in the vault · click to narrow the search with +vault",
               "constraints": {
                 "position": "centre",
                 "size": {
-                  "width": 78
+                  "width": 86
                 }
               },
-              "textalign": "right"
+              "events": [
+                {
+                  "triggers": "actioned",
+                  "action": {
+                    "type": "script",
+                    "src": "scripts/window",
+                    "async": true,
+                    "args": [
+                      "toggle",
+                      "vault",
+                      "{value:query.text}"
+                    ]
+                  }
+                }
+              ],
+              "bordered": false,
+              "contenttintcolour": "systemOrangeColor",
+              "accessibility": {
+                "label": "Vault",
+                "help": "Narrows the search to vault books, or stops narrowing."
+              }
+            },
+            {
+              "id": "n_untagged",
+              "type": "button",
+              "text": "untagged",
+              "font": {
+                "size": 11,
+                "weight": "semibold",
+                "monospaced": "digits"
+              },
+              "tooltip": "Books without a genre you set · click to narrow the search with +untagged",
+              "constraints": {
+                "position": "centre",
+                "size": {
+                  "width": 104
+                }
+              },
+              "events": [
+                {
+                  "triggers": "actioned",
+                  "action": {
+                    "type": "script",
+                    "src": "scripts/window",
+                    "async": true,
+                    "args": [
+                      "toggle",
+                      "untagged",
+                      "{value:query.text}"
+                    ]
+                  }
+                }
+              ],
+              "bordered": false,
+              "contenttintcolour": "systemPurpleColor",
+              "accessibility": {
+                "label": "Untagged",
+                "help": "Narrows the search to untagged books, or stops narrowing."
+              }
             }
           ]
         }

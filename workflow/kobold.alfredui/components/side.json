@@ -196,7 +196,10 @@
         {
           "constraints": {
             "position": "centre",
-            "stretch": "horizontal"
+            "stretch": "horizontal",
+            "size": {
+              "height": 96
+            }
           },
           "id": "d_action",
           "type": "label",
@@ -204,9 +207,10 @@
           "textalign": "centre",
           "colour": "controlAccentColor",
           "font": {
-            "size": 12,
+            "size": 11,
             "weight": "medium"
-          }
+          },
+          "linebreak": "wordwrap"
         },
         {
           "constraints": {
@@ -273,6 +277,16 @@
           "components": []
         }
       ]
+    },
+    {
+      "id": "mosaicpane",
+      "type": "view",
+      "layout": "inline",
+      "direction": "vertical",
+      "padding": 14,
+      "spacing": 12,
+      "hidden": true,
+      "components": []
     }
   ]
 }

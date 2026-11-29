@@ -37,3 +37,14 @@ def removable(found) -> bool:
 def stampable(found) -> bool:
     label = found.entity.fields[-1]
     return on_device(found) and bool(found.tags) and not is_unfinished(found) and label.split(" ")[0] in STAMPABLE
+
+
+def offers(found) -> list:
+    offered = (
+        ("to_nook", not found.on(NOOK)),
+        ("done", found.on(NOOK)),
+        ("fix", found.on(VAULT)),
+        ("stamp", stampable(found)),
+        ("remove", removable(found)),
+    )
+    return [verb for verb, fits in offered if fits]

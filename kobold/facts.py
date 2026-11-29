@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 from kobold import KIND
+from kobold.places import offers
 from kobold.subtitle import reading, shelf
 
 MARK = "\x1f"
@@ -24,6 +25,7 @@ def facts(found, ctx) -> dict:
         "places": places(found),
         "reachable": is_reachable(found),
         "reading": reading(found, ctx),
+        "can": offers(found),
         **dict(zip(FIELDS, found.entity.fields)),
     }
 

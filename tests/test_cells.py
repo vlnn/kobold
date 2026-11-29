@@ -51,7 +51,7 @@ def test_fraction_reads_how_far_koreader_got(reading, expected):
         ("bar.progress", 0.73),
         ("bar.colour", cells.PLACE_COLOURS["nook"]),
         ("locator", "/kobo/Nook/dhalgren.epub"),
-        ("action", "↩ Open"),
+        ("action", "↩ menu · Open\n⇧↩ menu for every book found\n⌘↩ Pick a genre\n⌘Y Quick Look"),
         ("genre", "fiction/sci-fi"),
         ("lit_nook", cells.PLACE_COLOURS["nook"]),
         ("lit_vault", cells.UNLIT),
@@ -81,7 +81,7 @@ def test_a_book_becomes_a_cell(key, expected):
         (BATCH, "title.text", "Finish all 3"),
         (BATCH, "cover.image", {"type": "symbol", "src": "square.stack.3d.up.fill"}),
         (BATCH, "action", "↩ Finish"),
-        (COMPLETION, "action", "↩ Complete"),
+        (COMPLETION, "action", "↩ Open"),
         (COMPLETION, "cover.image", {"type": "symbol", "src": "return"}),
         (Head("none", "No match for zz"), "action", ""),
         (Head("none", "No match for zz"), "cover.image", {"type": "symbol", "src": "magnifyingglass"}),
@@ -111,3 +111,22 @@ def test_rows_keep_distinct_uids():
 def test_every_row_fills_the_same_cell_properties():
     keys = {frozenset(cells.row_of(row)) for row in (BOOK, STEP, BATCH, COMPLETION)}
     assert len(keys) == 1, "a reused cell should be overwritten whole, whatever row it showed before"
+
+
+@pytest.mark.parametrize(
+    ("mods", "lines"),
+    [
+        ((), ["↩ menu · Open", "⇧↩ menu for every book found"]),
+        ((Mod("alt", "reveal", "Reveal in Finder"), Mod("ctrl", "like", "More like this")), ["⌘⌥↩ Reveal in Finder", "⌃↩ More like this"]),
+        ((Mod("hyper", "dance", "Dance"),), []),
+    ],
+)
+def test_the_pane_names_every_key_the_row_answers(mods, lines):
+    shown = cells.row_of(BOOK._replace(mods=mods))["action"].split("\n")
+    assert [line for line in lines if line in shown] == lines, f"a row with {mods} should name {lines}"
+    assert len(shown) == 2 + sum(mod.key in cells.MOD_KEYS for mod in mods), "and no key it does not answer"
+
+
+def test_a_row_that_is_not_a_book_names_its_own_keys():
+    step = STEP._replace(mods=(Mod("cmd", "pick_standard", "Choose…"),))
+    assert cells.row_of(step)["action"] == "↩ Apply\n⌘↩ Choose the spelling", "⌘↩ means what that row makes of it"

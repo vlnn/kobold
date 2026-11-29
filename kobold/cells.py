@@ -35,6 +35,8 @@ HEAD_SYMBOLS = {
     "accept tags": "checkmark.circle",
     "accept standards": "checkmark.circle",
     "model": "cpu",
+    "go": "arrow.right.circle",
+    "help": "questionmark.circle",
 }
 VERB_SYMBOLS = {
     "apply": "wand.and.stars",
@@ -67,7 +69,30 @@ LABELS = {
     "keep_apart": "Keep apart",
     "pick_standard": "Choose the spelling",
     "empty_trash": "Empty the trash",
+    "fix": "Fix",
+    "look": "Quick Look",
+    "copy": "Copy its path",
+    "every": "For every book found",
 }
+DO_SYMBOLS = {
+    "open": "book",
+    "to_nook": "arrow.down.circle",
+    "done": "checkmark.circle",
+    "pick": "tag",
+    "fix": "wand.and.stars",
+    "stamp": "pencil",
+    "remove": "trash",
+    "like": "sparkles",
+    "reveal": "folder",
+    "look": "eye",
+    "copy": "doc.on.doc",
+    "every": "square.stack.3d.up.fill",
+    "ask": "sparkles",
+    "accept_tags": "checkmark.circle",
+}
+MOD_KEYS = {"cmd": "⌘↩", "ctrl": "⌃↩", "alt": "⌘⌥↩"}
+FOR_EVERY = "⇧↩ menu for every book found"
+QUICK_LOOK = "⌘Y Quick Look"
 READING = {"finished": 1.0}
 NOT_OPENED = "not opened yet"
 
@@ -98,6 +123,27 @@ def where(facts: dict) -> str:
 
 def action(verb: str | None) -> str:
     return f"↩ {LABELS.get(verb, verb)}" if verb else ""
+
+
+def menu_action(verb: str | None) -> str:
+    return f"↩ menu · {LABELS.get(verb, verb)}" if verb else "↩ menu"
+
+
+def key_lines(mods) -> list:
+    return [f"{MOD_KEYS[mod.key]} {LABELS.get(mod.verb, mod.subtitle)}" for mod in mods if mod.key in MOD_KEYS]
+
+
+def can_be_looked_at(mods) -> bool:
+    return any(mod.verb == "open" for mod in mods)
+
+
+def book_keys(item: Item) -> str:
+    look = [QUICK_LOOK] if can_be_looked_at(item.mods) else []
+    return "\n".join([menu_action(item.verb), FOR_EVERY, *key_lines(item.mods), *look])
+
+
+def plain_keys(item: Item) -> str:
+    return "\n".join([action(item.verb), *key_lines(item.mods)])
 
 
 def lights(places: list) -> dict:
@@ -148,7 +194,7 @@ def book_cell(item: Item, lead: str, facts: dict) -> dict:
     places = facts.get("places", [])
     colour = PLACE_COLOURS.get(places[0] if places else "", QUIET)
     reading = facts.get("reading", "")
-    plain = cell(item.id, item.title, "", cover(item.icon), action(item.verb), item.locator or "")
+    plain = cell(item.id, item.title, "", cover(item.icon), book_keys(item), item.locator or "")
     return {
         **plain,
         "subtitle.text": joined(
@@ -168,7 +214,7 @@ def book_cell(item: Item, lead: str, facts: dict) -> dict:
 
 def plain_cell(item: Item) -> dict:
     image = symbol(VERB_SYMBOLS.get(item.verb, "doc"))
-    return cell(item.id, item.title, item.subtitle, image, action(item.verb), item.locator or "")
+    return cell(item.id, item.title, item.subtitle, image, plain_keys(item), item.locator or "")
 
 
 @singledispatch
@@ -183,12 +229,17 @@ def item_cell(row: Item) -> dict:
 
 
 def head_action(row: Head) -> str:
-    return "↩ Complete" if row.complete else action(row.verb)
+    return "↩ Open" if row.complete else action(row.verb)
+
+
+def head_symbol(row: Head) -> str:
+    group = row.name.split(":")[0]
+    return DO_SYMBOLS.get(row.verb, "circle") if group == "do" else HEAD_SYMBOLS.get(group, "circle")
 
 
 @row_of.register(Head)
 def head_cell(row: Head) -> dict:
-    image = symbol(HEAD_SYMBOLS.get(row.name.split(":")[0], "circle"))
+    image = symbol(head_symbol(row))
     return cell(f"head:{row.name}", row.title, row.subtitle, image, head_action(row))
 
 

@@ -20,10 +20,10 @@ Format support: epub and fb2 are read for metadata and cover; mobi, azw, azw3, p
 Nothing on the device. Alfred runs `kb` afresh for every key, and a card or disk that has gone to sleep makes whoever asks it wait until it is awake, so the nook and the vault are declared to hoard as storages that sleep:
 
 - **Where the nook and the vault folders are, and that they are reachable**, is what the last update recorded in the index, as long as that update reached all of them. An update that found the device missing records that too, and then every keystroke looks for it, so plugging it in shows at once; a missing device answers immediately.
-- **Each nook book's progress, the vault's genre folders and KOReader's last book** (the seed of a bare `kb like`) are noted by every update in `seen.json` in the cache folder, and read from there while the device is left asleep. Clearing the cache leaves rows without progress until the next update.
+- **Each nook book's progress, the vault's genre folders and KOReader's last book** (the seed of **More like the last book**) are noted by every update in `seen.json` in the cache folder, and read from there while the device is left asleep. Clearing the cache leaves rows without progress until the next update.
 - **The library folders** are looked at on every keystroke as before; they are on the Mac's own disk.
 
-An update is the background one, started by `kb update` or by a `kb` typed more than ten minutes after the last, and the one that ends every ↩ that changes something: to the nook, `kb done`, `kb remove`, `kb fix`, undo. Those read the device as it is, and so does `kb fix` while it lists its plan.
+An update is the background one, started by **Update the index** or by a `kb` typed more than ten minutes after the last, and the one that ends every ↩ that changes something: to the nook, `kb done`, `kb remove`, `kb fix`, undo. Those read the device as it is, and so does `kb fix` while it lists its plan.
 
 Set the environment variable `KOBOLD_TIMING=1` in the workflow (the `[x]` panel) to see what was read and how long it took: every listing of the device root and every sidecar read prints a `kobold timing:` line, with a total when the run ends. Keystrokes print to Alfred's debugger, the background update to `worker.log`, where a first line of several seconds is the device waking up.
 
@@ -33,19 +33,34 @@ Set the environment variable `KOBOLD_TIMING=1` in the workflow (the `[x]` panel)
 
 | Mode | Run by | Answers with |
 | --- | --- | --- |
-| `search <typed>` | opening the window, a pause in typing | the rows, the first one selected and shown in the pane, the shelf counts |
-| `tick <typed> <selected> <fingerprint> <watch>` | the pulse, once a second while a job runs | the job bar; the rows only if they changed, keeping the selection |
-| `act <key> <typed> <row> <back>` | ↩ and its modifiers, double-click | what `hoard.py act` would do, then the list it leads to and a line for the footer |
-| `look <typed> <row>` | ⌘Y | nothing; hands the file to `qlmanage` |
+| `search <typed> <view>` | opening the window, a pause in typing | the rows, the first one selected and shown in the pane, the counters with the filters in use marked |
+| `tick <typed> <selected> <fingerprint> <watch> <view>` | the pulse, once a second while a job runs | the job bar; the rows only if they changed, keeping the selection |
+| `menu one\|all <typed> <row> <view> <back> <backview>` | ↩, double-click, ⇧↩ | the menu view for the book, or for every book found; on a row that is not a book, what `act default` answers |
+| `act <key> <typed> <row> <view> <back> <backview>` | ⌘↩ ⌘⌥↩ ⌃↩, and `menu` on a row that is not a book | what `hoard.py act` would do for the verb on that key, or for the menu entry, then the list it leads to and a line for the footer |
+| `toggle <filter> <text>` | a click on a header counter | the search with that filter typed or removed |
+| `leave <view> <back> <backview>` | ⎋ | the search the view interrupted, or `finish` when there is no view |
+| `look <typed> <row> <view>` | ⌘Y | nothing; hands the file to `qlmanage` |
 
-The rows are hoard's own, from `api.filter`, so the window lists and does exactly what `kbc` does. Two things are layered on top:
+The search field never reaches hoard as typed, because hoard reads a first word as a command. Three things stand between them:
+
+- **A search is a command of its own.** `kobold.query` takes the `+place`, `-place` and `±untagged` words out of what was typed, and `kobold.selection` asks hoard for `found <the other words>`, where `found` is a command that exists only for that call (as home's does), with the places as its `on` and `off` and the genre test as its `keep`. So `nook` or `fix` among the words are only words, and `batch:found <words>` hands a kind verb every book found, past the 40 rows.
+- **A view is hidden state.** The lists hoard keeps behind a command (`stats`, `fix`, `std`, `name`, `model`, `rnd`, `like #<id>`, the pickers `tag #<id>` and `std #<key>`) are opened by a row or a follow-up and kept in the `view` variable; hoard is asked for `<view> <typed>`. `kobold.views` says which views typing narrows; in the others typing leaves for a search. `back` and `backview` hold what ⎋, or a pick, returns to.
+- **Actions are rows.** `kobold.actions` matches a lone word against the action names, loosely, and puts hoard's own `update` or `undo` head, or a row that opens a view, above the books. Whether hoard offers `std`, `name`, `model` or `like` here is read from the completions it answers to their first two letters.
+
+A focused text field keeps ↩, ⇧↩ and ⌥↩ to itself; only ⌘ and ⌃ combinations reach the root view's `shortcuts`. So ↩ is the field's `actioned` event, and ⇧↩ is caught as what it types: the field is `multiline`, where ⇧↩ breaks the line, and every `changed` runs `scripts/shifted`, a shell shim that answers nothing unless the text holds a line break and then hands over to `window shifted`, which opens the menu for every book found and takes the break out of the field. A search that arrives with a break in it answers nothing, so it cannot redraw the list under that menu. ⌘⇧↩ does the same through a plain shortcut. ↩ and ⌘⇧↩ share `actions/menu-one.json` and `actions/menu-all.json`; the header counters are borderless buttons, the control a click belongs on.
+
+Alfred UI has no event for a modifier being held, so the pane cannot follow the keys as Alfred's result subtitles do: `kobold.cells` writes every key a row answers into its `action`, one a line, and the label has their height reserved. The mosaic of covers (`kobold.mosaic`) is a third pane beside the book and the stats, filled like the stats when the view is the menu for every book found.
+
+The menus are `kobold.menus`, and a menu is a view too, `menu #<id> <lead verb>` or `menu #* <the search>`: its entries are rows of the list, so Alfred's own selection, ↑ ↓ and typing work on them, and no popup is involved. A book's entries come from its `mods` and from `can` among its facts (`kobold.places.offers`); the ⇧↩ menu counts the same offers over every book found, in a `keep` that tallies as hoard walks them (`selection.census`). **Fix** is hoard's `apply` of `plan:<words>` on a kind whose `lint` sees only the chosen books and drops the steps without a book, so the journal and undo know it as any other fix. One genre for all goes through hoard's `#*<words>` and `#**<words>` targets, which know words and nothing else: hence no such entry beside a place filter.
+
+Besides that the rows are hoard's own, from `api.filter`, with two things layered on top:
 
 - **Facts instead of a subtitle.** The window's kind is `KIND` with `subtitle` replaced by `kobold.facts.packed`, which returns the same facts as JSON behind a marker byte; `kobold.cells` turns them into a row's colours, bar and texts. Rows hoard writes itself (heads, fix steps, genre choices) have no marker and get a symbol.
 - **Home.** An empty query asks hoard for a command that exists only for that call and keeps the wanted ids and the nook books in progress (`kobold.home`), 40 at most because hoard cuts a command there, then orders them: the nook books with progress first, the one read last on top, a finished one with `done` as its ↩, then one timeline of openings and additions. Every update notes in `seen.json`, beside the progress, when each nook book was last read: the date of its sidecar, which KOReader rewrites as you read, and KOReader's history when it is under the device root (it is not when KOReader lives on other storage than the books); the window's own openings are in `opened.json` in the data folder. The index knows which update first saw a book but not when that update ran, so `kobold.runs` notes each run's time in `runs.json` as the window meets it; a book of an untimed run, or of the first build, falls back to its file date.
 
-The side pane follows the selection without a script: `actions/show-selected.json` copies the selected row's values into the pane. It is generated from `kobold.pane.PANE`, and a test fails when the two drift. `kobold.dashboard` builds the `stats` bars from the index; books finished per month are the `done` rows of hoard's journal, so they count what kobold filed and was not undone. A `stats` search fills one panel per scope (`kobold.scope`: the overview and each place); every row carries which panels to hide, so the same selection action swaps them as the cursor moves.
+The side pane follows the selection without a script: `actions/show-selected.json` copies the selected row's values into the pane. It is generated from `kobold.pane.PANE`, and a test fails when the two drift. `kobold.dashboard` builds the `stats` bars from the index; books finished per month are the `done` rows of hoard's journal, so they count what kobold filed and was not undone. The `stats` view fills one panel per scope (`kobold.scope`: the overview and each place); every row carries which panels to hide, so the same selection action swaps them as the cursor moves.
 
-A verb's follow-up (`kb tag #<id> ` after ↩ on an untagged book) is shown in the window instead of reopening Alfred's search bar. The window passes `follow_up=` to `api.act` (hoard 1.12) and takes the query from there.
+A verb's follow-up (`kb tag #<id> ` after *To the nook* on an untagged book) becomes the view instead of reopening Alfred's search bar. The window passes `follow_up=` to `api.act` (hoard 1.12) and takes the query from there; a bare `kb tag`, for several untagged books, becomes the search `+nook +untagged`.
 
 Two races are closed in the script. Searches run in the background, so each claims a token in the cache folder before it looks and prints nothing if a newer search has claimed since: an answer to what is no longer typed never replaces the list. And only a tick stops the pulse, and not for five seconds after ↩ started a job (`watch`), so the worker has time to show up.
 
@@ -55,7 +70,7 @@ Two races are closed in the script. Searches run in the background, so each clai
 
 Alfred's workflow data folder, `~/Library/Application Support/Alfred/Workflow Data/com.anokhin.kobold`, holds `kobold.sqlite`: the index, your genres, the standard spellings, the model's answers and the last 300 exchanges with it, the vectors and the undo journal, `opened.json`: the books opened from the window, `runs.json`: when each update ran, and `kobold-rules.sqlite`: each book's subjects and the genre rules learned from your picks. Both survive workflow updates and cache clears. The cache folder, `~/Library/Caches/com.runningwithcrayons.Alfred/Workflow Data/com.anokhin.kobold`, holds the covers, `seen.json` and `worker.log`, where background updates and model passes write what went wrong.
 
-**Upgrading from 0.5:** 0.6 is kobold rebuilt on hoard. **Device root** and **Library folders** carry over; the first `kb update` builds the new index. Not carried over: genres from `catalogue.tsv` (vault books get theirs from their folders again, nook books need one set), the model's answers and vectors, and the model settings, which are now **Chat model server**, **Embeddings server** and their keys. `books.db`, `oracle.tsv`, `oracle.log`, `vectors.db`, `journal.jsonl` and `covers/` in the data folder are no longer read; delete them when you like. Gone for now: `kb catalogue`, `kb classify` (use `kb tag`), the `kbi` keyword (use `kb lib`), searching by folder, path, subject or language, the green nook frame and pdf thumbnails.
+**Upgrading from 0.5:** 0.6 is kobold rebuilt on hoard. **Device root** and **Library folders** carry over; the first update builds the new index. Not carried over: genres from `catalogue.tsv` (vault books get theirs from their folders again, nook books need one set), the model's answers and vectors, and the model settings, which are now **Chat model server**, **Embeddings server** and their keys. `books.db`, `oracle.tsv`, `oracle.log`, `vectors.db`, `journal.jsonl` and `covers/` in the data folder are no longer read; delete them when you like. Gone for now: `kb catalogue`, `kb classify` (use `kb tag`), the `kbi` keyword (use `kb lib`), searching by folder, path, subject or language, the green nook frame and pdf thumbnails.
 
 ## From a terminal
 
@@ -68,7 +83,7 @@ export alfred_workflow_data="$HOME/Library/Application Support/Alfred/Workflow D
 export alfred_workflow_cache="$HOME/Library/Caches/com.runningwithcrayons.Alfred/Workflow Data/com.anokhin.kobold"
 uv run python -m hoard kobold update
 uv run python -m hoard kobold filter --text delany
-uv run python -m hoard kobold plan                  kb fix's steps, nothing moved
+uv run python -m hoard kobold plan                  the tidy steps, nothing moved
 uv run python -m hoard kobold ask name --dry-run    what the model would be sent
 uv run python -m hoard kobold doctor                Python, SQLite, folders, settings and servers
 ```

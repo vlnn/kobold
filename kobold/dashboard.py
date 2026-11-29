@@ -26,7 +26,12 @@ FIELDS_IN = "SELECT fields_json FROM entities WHERE id IN (SELECT id FROM sighti
 FORMAT = KIND.fields.index("format")
 FILED = "SELECT id, at FROM journal WHERE verb = 'done' AND at >= ?"
 MONTHS = 6
+UNTAGGED = "SELECT count(*) FROM entities e WHERE NOT EXISTS (SELECT 1 FROM tags t WHERE t.id = e.id)"
 SMALL = {"size": "small"}
+
+
+def untagged_count(con) -> int:
+    return con.execute(UNTAGGED).fetchone()[0]
 
 
 def shelf_counts(con) -> dict:
