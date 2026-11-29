@@ -75,3 +75,28 @@ def test_fix_paths_moves_nfd_named_mirrored_sidecar(tmp_path: Path):
     assert (tmp_path / KOREADER_DIR / "docsettings" / "mnt" / "sd" / "01_Fiction" / "Čapek.sdr" / "metadata.epub.lua").exists(), (
         "an NFD-named mirrored sidecar should follow its book"
     )
+
+
+def test_fix_paths_follows_a_list_of_moves_in_order(tmp_path: Path):
+    settings = tmp_path / KOREADER_DIR / "settings"
+    settings.mkdir(parents=True)
+    (settings / "history.lua").write_text('return { { ["file"] = "/mnt/sd/a/x.epub" }, { ["file"] = "/mnt/sd/b/y.epub" } }')
+    fix_paths(tmp_path, [("a/x.epub", "c/x.epub"), ("b/y.epub", "a/x.epub")])
+    assert (settings / "history.lua").read_text() == 'return { { ["file"] = "/mnt/sd/c/x.epub" }, { ["file"] = "/mnt/sd/a/x.epub" } }', (
+        "each move should be applied after the ones before it"
+    )
+
+
+def test_a_batch_looks_through_the_mirrored_sidecars_once(tmp_path: Path, mocker):
+    docsettings = tmp_path / KOREADER_DIR / "docsettings" / "mnt" / "sd"
+    for name in ("a", "b"):
+        (docsettings / "00_Inbox" / f"{name}.sdr").mkdir(parents=True)
+    listed = mocker.spy(Path, "rglob")
+    fix_paths(
+        tmp_path,
+        [("00_Inbox/a.epub", "01_Fiction/a.epub"), ("00_Inbox/b.epub", "01_Fiction/b.epub"), ("01_Fiction/a.epub", "02_Read/a.epub")],
+    )
+    assert listed.call_count == 1, "the docsettings tree should be walked once for the batch, not once for every book"
+    assert sorted(str(p.relative_to(docsettings)) for p in docsettings.rglob("*.sdr")) == ["01_Fiction/b.sdr", "02_Read/a.sdr"], (
+        "and a sidecar moved earlier in the batch should be found where it went"
+    )

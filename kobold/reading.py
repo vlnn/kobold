@@ -4,6 +4,7 @@ from pathlib import Path
 
 from hoard.contract import Entity
 
+from kobold import contents
 from kobold.metadata import is_sound, read_book
 from kobold.model import Book
 from kobold.scan import is_book, is_junk
@@ -38,8 +39,7 @@ def fields_of(book: Book) -> tuple:
 
 
 def text_of(book: Book) -> str:
-    lines = [("Subjects", "; ".join(book.subjects)), ("Description", book.description), ("Text", book.sample)]
-    return "\n".join(f"{label}: {value}" for label, value in lines if value)
+    return contents.as_text(contents.of(book))
 
 
 def cover_of(book: Book) -> bytes:
@@ -69,6 +69,5 @@ def read_library_book(path: str) -> Entity | None:
 
 def evidence(entity: Entity) -> str:
     authors, series, year, _ = entity.fields
-    lines = [("Title", entity.title), ("Authors", authors), ("Series", series), ("Year", year)]
-    described = [f"{label}: {value}" for label, value in lines if value]
-    return "\n".join([*described, entity.text] if entity.text else described)
+    described = contents.labelled(zip(contents.DESCRIBED, (entity.title, authors, series, year)))
+    return "\n".join(part for part in (described, entity.text) if part)

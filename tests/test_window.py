@@ -5,7 +5,7 @@ import pytest
 from hoard import api
 from hoard.items import Head, Items
 
-from kobold import KIND, cells, latest, menus, scope, views, window
+from kobold import KIND, cells, latest, menus, scope, verbs, views, window
 
 NOW = 1_700_100_000
 
@@ -576,3 +576,19 @@ def test_a_fix_for_all_leaves_the_books_the_filter_left_out(shelved, kobo):
     document = window.act("default", "", "head:do:fix:", "menu #* +nook", "+nook", ctx=shelved)
     assert document == {}, "the nook is never tidied, so its menu has no fix to pick"
     assert vault_files(kobo) == before, "and the vault book was not asked about"
+
+
+def test_a_tick_in_the_tidy_view_leaves_the_device_alone_while_a_job_runs(shelved, mocker):
+    mocker.patch("hoard._worker.running", return_value=True)
+    planned = mocker.spy(verbs, "lint")
+    document = window.tick("", "", "stale", "", "fix", shelved)
+    assert planned.call_count == 0, "a plan walks the device for junk: not once a second beside the update that is reading it"
+    assert document["pulse"] == {"interval": window.BEAT}, "the job should still be watched"
+    assert ids(document)["job"]["colour"] == window.ACCENT and "books" not in ids(document), "and only its bar redrawn"
+
+
+def test_the_tidy_view_is_planned_again_once_the_job_is_over(shelved, mocker):
+    planned = mocker.spy(verbs, "lint")
+    document = window.tick("", "", "stale", "", "fix", shelved)
+    assert planned.call_count == 1, "what the update changed should show"
+    assert "books" in ids(document) and document["pulse"] == {"interval": 0}, "in a redrawn list, with the pulse at rest"

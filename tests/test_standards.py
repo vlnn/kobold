@@ -148,8 +148,16 @@ def test_links_join_the_standards_of_merge_groups_and_come_after_the_merges():
     ], "each script merges its own variants first; the link joins what each script settles on"
 
 
-def test_an_existing_author_folder_names_the_standard(tmp_path):
-    ctx = device_with(tmp_path, "01_Fiction/02_Sci-Fi/Le Guin, Ursula K.")
+def test_an_existing_author_folder_names_the_standard(tmp_path, context_with):
+    from hoard import api
+    from hoard.testing import make_epub
+
+    from kobold import KIND
+
+    make_epub(tmp_path / "kobo" / "01_Fiction/02_Sci-Fi/Le Guin, Ursula K." / "The Dispossessed.epub", title="The Dispossessed")
+    (tmp_path / "kobo" / "Nook").mkdir()
+    ctx = api.context(KIND, context_with(KOBOLD_ROOT=str(tmp_path / "kobo"), KOBOLD_SOURCES=str(tmp_path / "library")))
+    api.update(KIND, ctx)
     found = authors(spelled(("Ursula K. Le Guin", 5), ("Guin, Ursula K. Le", 1), ("Le Guin, Ursula K.", 1)), ctx)
     assert found[0].standard == "Le Guin, Ursula K.", "the vault's folder should win over a more common spelling"
 

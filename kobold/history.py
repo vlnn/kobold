@@ -4,10 +4,10 @@ import re
 from itertools import islice
 from pathlib import Path
 
-from kobold.identity import fingerprint
+from kobold import index
 from kobold.koreader import settings_dir
 from kobold.paths import nfc
-from kobold.places import NOOK
+from kobold.places import DEVICE, NOOK
 from kobold.roots import device_root
 from kobold.seen import asleep, recall
 
@@ -16,6 +16,7 @@ FILE = re.compile(r'\["file"\]\s*=\s*"((?:[^"\\]|\\.)*)"')
 TIME = re.compile(r'\["time"\]\s*=\s*(\d+)')
 ESCAPE = re.compile(r"\\(.)")
 REMEMBERED = 12
+ON_DEVICE = "SELECT locator, id FROM sightings WHERE storage IN (?, ?) AND locator IS NOT NULL"
 
 
 def unescape(lua: str) -> str:
@@ -71,10 +72,14 @@ def read_opened(founds, ctx, limit: int = REMEMBERED) -> list[list]:
     return list(islice((pair for pair in indexed if pair[0]), limit))
 
 
+def device_ids(ctx) -> dict[str, str]:
+    return {nfc(locator): book for locator, book in index.rows(ctx, ON_DEVICE, DEVICE)}
+
+
 def read_last_opened_id(ctx) -> str | None:
     root = Path(device_root(ctx))
     rel = last_opened(root) if root.is_dir() else None
-    return fingerprint(root / rel) if rel else None
+    return device_ids(ctx).get(nfc(str(root / rel))) if rel else None
 
 
 def last_opened_seen(ctx) -> str | None:

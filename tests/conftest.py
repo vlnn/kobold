@@ -14,6 +14,14 @@ def alfred(mocker):
     return mocker.patch("hoard._requery.reopen")
 
 
+@pytest.fixture(autouse=True)
+def no_moves_left_over():
+    from kobold import sidecars
+
+    yield
+    sidecars.PENDING.clear()
+
+
 BASE_ROW = {
     "title": "Deep Work",
     "authors": "Cal Newport",

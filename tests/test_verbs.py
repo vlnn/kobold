@@ -1,3 +1,4 @@
+import os
 import shutil
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from hoard.items import Item
 from hoard.render import text
 from hoard.testing import make_epub
 
-from kobold import KIND
+from kobold import KIND, selection
 from kobold.model import Row
 from kobold.verbs import placed_row, row_of
 
@@ -255,9 +256,25 @@ def test_row_of_carries_only_what_naming_reads(device):
 
 def test_placed_row_adds_where_the_file_is(device):
     found = dhalgren_found(device)
-    placed = placed_row(found, found.nearest.locator, "vault", device)
+    placed = placed_row(found, found.nearest, device)
     assert isinstance(placed, Row), "a placed row should still be a row for naming"
     assert (placed.place, placed.folder, placed.rel_path) == ("vault", "01_Fiction/02_Sci-Fi", "01_Fiction/02_Sci-Fi/dhalgren.epub"), (
         "placement should add the place and the path from the device root"
     )
-    assert placed.norm_title == "dhalgren" and placed.size > 0, "the normalised title and the size on disk should be filled in"
+    assert placed.norm_title == "dhalgren" and placed.size == found.nearest.size > 0, (
+        "the normalised title and the size the index noted should be filled in"
+    )
+
+
+def test_a_plan_is_made_from_the_index_alone(device, ctx, mocker):
+    stat = mocker.spy(os, "stat")
+    steps = api.plan(selection.fixing(lambda found: True), "", ctx)
+    assert steps, "the vault book should have a home to go to"
+    assert not [call for call in stat.call_args_list if str(call.args[0]).endswith(".epub")], (
+        "the index noted every book's size; asking the card again for each is thousands of questions on a real vault"
+    )
+
+
+def test_a_book_deleted_behind_the_index_does_not_break_the_plan(device, ctx):
+    (device / "01_Fiction" / "02_Sci-Fi" / "dhalgren.epub").unlink()
+    assert isinstance(api.plan(KIND, "", ctx), list), "a stale row should be skipped when its step is applied, not stop every other fix"

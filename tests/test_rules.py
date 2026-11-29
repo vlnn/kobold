@@ -153,3 +153,75 @@ def test_a_tagged_book_leaving_its_shelf_is_not_remembered(tmp_path):
     ctx = context(tmp_path)
     rules.leaving_shelf(found("Ubik", "vault", "01_Fiction/02_Sci-Fi", tags=("fiction/fantasy",), root=str(tmp_path / "kobo")), ctx)
     assert rules.suggest([found("Ubik", "nook", "Nook", root=str(tmp_path / "kobo"))], ctx) == [], "a tag already says where it belongs"
+
+
+def statements(ctx, work) -> list:
+    asked = []
+    with rules.store(ctx) as con:
+        con.set_trace_callback(asked.append)
+    try:
+        work()
+    finally:
+        with rules.store(ctx) as con:
+            con.set_trace_callback(None)
+    return [statement for statement in asked if statement.lstrip().upper().startswith("SELECT")]
+
+
+def test_the_store_is_opened_once_for_a_whole_update(tmp_path, mocker):
+    ctx = context(tmp_path)
+    connected = mocker.spy(rules.sqlite3, "connect")
+    for title in ("One", "Two", "Three"):
+        with rules.store(ctx) as con:
+            rules.remember(con, title, ["Paranoia"])
+    assert connected.call_count == 1, "opening and closing a database for every book costs more than what is written"
+    with rules.store(ctx) as con:
+        assert rules.subjects_of(con, "Three") == ["Paranoia"], "and what was written should be there"
+
+
+def test_a_failed_write_is_not_kept(tmp_path):
+    ctx = context(tmp_path)
+    with pytest.raises(RuntimeError), rules.store(ctx) as con:
+        rules.remember(con, "One", ["Paranoia"])
+        raise RuntimeError("card gone")
+    with rules.store(ctx) as con:
+        assert rules.subjects_of(con, "One") == [], "half a change should not be committed by the next one"
+
+
+@pytest.mark.parametrize("count", [3, 30])
+def test_suggesting_asks_the_store_the_same_few_questions_however_many_books(tmp_path, count):
+    ctx = context(tmp_path)
+    books = [found(f"Book {n}") for n in range(count)]
+    with rules.store(ctx) as con:
+        for book in books:
+            rules.remember(con, book.entity.id, ["FICTION / Science Fiction"])
+    asked = statements(ctx, lambda: rules.suggest(books, ctx))
+    assert len(asked) <= 4, f"{count} books should not mean {len(asked)} questions: every update suggests for the whole library"
+
+
+def test_a_shelf_is_worked_out_once_for_each_book(tmp_path, mocker):
+    ctx = context(tmp_path)
+    books = [found(title, "vault", "01_Fiction/02_Sci-Fi", root=str(tmp_path / "kobo")) for title in ("Ubik", "Valis")] + [found("Nova")]
+    shelf_of = mocker.spy(rules, "shelf_of")
+    rules.suggest(books, ctx)
+    assert shelf_of.call_count == len(books), "the folder of a book is the same wherever suggest needs it"
+
+
+@pytest.mark.parametrize(
+    ("counts", "expected"),
+    [
+        ({"fiction/b": 2, "fiction/a": 2}, ("fiction/a", 2)),
+        ({"fiction/b": 3, "fiction/a": 2}, ("fiction/b", 3)),
+        ({"fiction/b": 1}, None),
+    ],
+)
+def test_the_rule_of_a_subject_is_its_most_picked_genre_and_ties_go_to_the_first_name(tmp_path, counts, expected):
+    with rules.store(context(tmp_path)) as con:
+        for genre, count in counts.items():
+            rules.learn(con, "paranoia", genre, count)
+        assert rules.best_rules(con).get("paranoia") == expected, f"{counts} should make the rule {expected}"
+
+
+def test_the_store_commits_without_waiting_for_the_disk(tmp_path):
+    with rules.store(context(tmp_path)) as con:
+        settings = con.execute("PRAGMA journal_mode").fetchone()[0], con.execute("PRAGMA synchronous").fetchone()[0]
+    assert settings == ("wal", 1), "an update commits once a book, so a commit should cost a write, not a sync"

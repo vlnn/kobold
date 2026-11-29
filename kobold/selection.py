@@ -7,7 +7,7 @@ from hoard import api
 from hoard.contract import Command, Plan, everything
 from hoard.items import Item
 
-from kobold import KIND
+from kobold import KIND, verbs
 from kobold.facts import WINDOW_KIND
 from kobold.places import has_genre, offers
 from kobold.query import Query
@@ -50,7 +50,7 @@ def acting_on(query: Query):
 
 def fixing(keep: Callable):
     def lint(founds, ctx) -> Plan:
-        return Plan(tuple(step for step in KIND.lint([found for found in founds if keep(found)], ctx).steps if step.id))
+        return Plan(tuple(verbs.book_steps([found for found in founds if keep(found)], ctx)))
 
     return KIND._replace(lint=lint)
 

@@ -4,6 +4,8 @@ from typing import NamedTuple
 
 SEARCH = ""
 STATS = "stats"
+FIX = "fix"
+READING_THE_DEVICE = (FIX,)
 HELP = "help"
 MENU = "menu"
 EVERY = "#*"
@@ -35,6 +37,10 @@ def name_of(view: str) -> str:
 def is_picker(view: str) -> bool:
     words = view.split()
     return len(words) > 1 and words[1].startswith("#")
+
+
+def reads_the_device(view: str) -> bool:
+    return name_of(view) in READING_THE_DEVICE
 
 
 def narrows(view: str) -> bool:

@@ -26,14 +26,18 @@ def spellings(path: str) -> set[str]:
     return {unicodedata.normalize(form, path) for form in ("NFC", "NFD")}
 
 
-def rewrite_lua(text: str, moves: dict[str, str]) -> str:
-    for src, dst in moves.items():
+def in_order(moves) -> list:
+    return list(moves.items()) if isinstance(moves, dict) else list(moves)
+
+
+def rewrite_lua(text: str, moves) -> str:
+    for src, dst in in_order(moves):
         for spelling in spellings(src):
             text = text.replace(f'/{spelling}"', f'/{dst}"')
     return text
 
 
-def rewrite_file(path: Path, moves: dict[str, str]) -> bool:
+def rewrite_file(path: Path, moves) -> bool:
     original = path.read_text(encoding="utf-8")
     updated = rewrite_lua(original, moves)
     if updated == original:
@@ -52,21 +56,26 @@ def ends_with_sidecar_of(path: Path, src: str) -> bool:
     return nfc(path.as_posix()).endswith(nfc(tail))
 
 
-def mirrored_candidates(root: Path, src: str) -> list[Path]:
-    return [p for p in docsettings_dir(root).rglob("*" + SIDECAR_SUFFIX) if p.is_dir() and ends_with_sidecar_of(p, src)]
+def mirrored_sidecars(root: Path) -> list[Path]:
+    return [p for p in docsettings_dir(root).rglob("*" + SIDECAR_SUFFIX) if p.is_dir()]
 
 
-def move_mirrored_sidecars(root: Path, moves: dict[str, str]) -> None:
+def moved_mirror(found: Path, src: str, dst: str) -> Path:
+    base = found.parents[len(Path(mirrored_sidecar(src)).parts) - 1]
+    target = base / mirrored_sidecar(dst)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    os.replace(found, target)
+    return target
+
+
+def move_mirrored_sidecars(root: Path, moves) -> None:
     if not docsettings_dir(root).is_dir():
         return
-    for src, dst in moves.items():
-        for found in mirrored_candidates(root, src):
-            base = found.parents[len(Path(mirrored_sidecar(src)).parts) - 1]
-            target = base / mirrored_sidecar(dst)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(found, target)
+    known = mirrored_sidecars(root)
+    for src, dst in in_order(moves):
+        known = [moved_mirror(path, src, dst) if ends_with_sidecar_of(path, src) else path for path in known]
 
 
-def fix_paths(root: Path, moves: dict[str, str]) -> list[Path]:
+def fix_paths(root: Path, moves) -> list[Path]:
     move_mirrored_sidecars(root, moves)
     return [p for p in settings_files(root) if rewrite_file(p, moves)]

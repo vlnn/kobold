@@ -5,13 +5,14 @@ import sqlite3
 from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
-from pathlib import Path
+from functools import lru_cache
+from typing import NamedTuple
 
 from hoard.contract import TAGS, Change, Context, Found, Suggestion
 
+from kobold import contents
 from kobold.folders import genre_from_folder
 from kobold.genres import known_genres
-from kobold.metadata import read_contents
 from kobold.places import VAULT
 from kobold.seed import SEED
 from kobold.standards import genre_key, loosened
@@ -33,6 +34,7 @@ CREATE TABLE IF NOT EXISTS rules(subject TEXT, genre TEXT, count INTEGER, PRIMAR
 CREATE TABLE IF NOT EXISTS bootstrapped(id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS shelved(id TEXT PRIMARY KEY, genre TEXT);
 """
+CHEAP_COMMITS = "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;"
 SHELF_SOURCE = "shelf"
 SHELF_CONFIDENCE = 0.9
 
@@ -70,15 +72,22 @@ def resolve_genre(genre: str, known: list) -> str:
     return exact[0] if exact else by_leaf[0] if len(by_leaf) == 1 else genre
 
 
+@lru_cache(maxsize=1)
+def opened(path: str) -> sqlite3.Connection:
+    con = sqlite3.connect(path, timeout=5)
+    con.executescript(CHEAP_COMMITS + SCHEMA)
+    return con
+
+
 @contextmanager
 def store(ctx: Context) -> Iterator[sqlite3.Connection]:
-    con = sqlite3.connect(os.path.join(ctx.data, STORE), timeout=5)
-    con.executescript(SCHEMA)
+    con = opened(os.path.join(ctx.data, STORE))
     try:
         yield con
         con.commit()
-    finally:
-        con.close()
+    except BaseException:
+        con.rollback()
+        raise
 
 
 def remember(con: sqlite3.Connection, entity_id: str, subjects: list) -> None:
@@ -97,26 +106,41 @@ def learn(con: sqlite3.Connection, subject: str, genre: str, delta: int) -> None
     )
 
 
-def learned(con: sqlite3.Connection, key: str) -> tuple | None:
-    row = con.execute("SELECT genre, count FROM rules WHERE subject = ? ORDER BY count DESC, genre LIMIT 1", (key,)).fetchone()
-    return row if row and row[1] >= RULE_MIN else None
+def best_rules(con: sqlite3.Connection) -> dict:
+    ranked = con.execute("SELECT subject, genre, count FROM rules WHERE count >= ? ORDER BY count, genre DESC", (RULE_MIN,))
+    return {subject: (genre, count) for subject, genre, count in ranked}
 
 
-def candidate(con: sqlite3.Connection, key: str, known: list) -> tuple | None:
-    rule = learned(con, key)
-    if rule:
-        return rule[0], confidence(rule[1], False)
-    return (resolve_genre(SEED[key], known), SEED_CONFIDENCE) if key in SEED else None
+def all_subjects(con: sqlite3.Connection) -> dict:
+    found: dict = {}
+    for entity_id, subject in con.execute("SELECT id, subject FROM subjects ORDER BY rowid"):
+        found.setdefault(entity_id, []).append(subject)
+    return found
+
+
+def all_shelved(con: sqlite3.Connection) -> dict:
+    return dict(con.execute("SELECT id, genre FROM shelved"))
+
+
+def keys_in(subjects: list) -> list:
+    return [key for subject in subjects for key in subject_keys(subject)]
 
 
 def keys_of(con: sqlite3.Connection, entity_id: str) -> list:
-    return [key for subject in subjects_of(con, entity_id) for key in subject_keys(subject)]
+    return keys_in(subjects_of(con, entity_id))
 
 
-def candidates_of(con: sqlite3.Connection, entity_id: str, known: list) -> list:
+def candidate(learned: dict, key: str, known: list) -> tuple | None:
+    if key in learned:
+        genre, count = learned[key]
+        return genre, confidence(count, False)
+    return (resolve_genre(SEED[key], known), SEED_CONFIDENCE) if key in SEED else None
+
+
+def candidates_of(keys: list, learned: dict, known: list) -> list:
     found = {}
-    for key in keys_of(con, entity_id):
-        if (pair := candidate(con, key, known)) and pair[0] not in found:
+    for key in keys:
+        if (pair := candidate(learned, key, known)) and pair[0] not in found:
             found[pair[0]] = pair
     return list(found.values())
 
@@ -128,37 +152,50 @@ def shelf_of(found: Found, ctx: Context) -> str:
     return genre_from_folder(folder) if folder else ""
 
 
-def vault_counts(founds: list, ctx: Context) -> Counter:
-    return Counter(shelf for found in founds if found.on(VAULT) and (shelf := shelf_of(found, ctx)))
+def shelves_of(founds: list, ctx: Context) -> dict:
+    return {found.entity.id: shelf_of(found, ctx) for found in founds}
 
 
-def bootstrap(con: sqlite3.Connection, founds: list, ctx: Context) -> None:
+def vault_counts(founds: list, shelves: dict) -> Counter:
+    return Counter(shelf for found in founds if found.on(VAULT) and (shelf := shelves[found.entity.id]))
+
+
+def teaches(found: Found) -> bool:
+    return found.on(VAULT) and not found.tags
+
+
+def bootstrap(con: sqlite3.Connection, founds: list, shelves: dict, subjects: dict) -> None:
     done = {i for (i,) in con.execute("SELECT id FROM bootstrapped")}
-    for found in founds:
-        shelf = shelf_of(found, ctx) if found.on(VAULT) and not found.tags else ""
-        if not shelf or found.entity.id in done:
-            continue
-        for key in keys_of(con, found.entity.id):
-            learn(con, key, shelf, 1)
-        con.execute("INSERT INTO bootstrapped(id) VALUES (?)", (found.entity.id,))
+    fresh = [found for found in founds if teaches(found) and shelves[found.entity.id] and found.entity.id not in done]
+    for found in fresh:
+        for key in keys_in(subjects.get(found.entity.id, [])):
+            learn(con, key, shelves[found.entity.id], 1)
+    con.executemany("INSERT INTO bootstrapped(id) VALUES (?)", [(found.entity.id,) for found in fresh])
 
 
 def remember_shelf(con: sqlite3.Connection, entity_id: str, genre: str) -> None:
     con.execute("INSERT OR REPLACE INTO shelved(id, genre) VALUES (?, ?)", (entity_id, genre))
 
 
-def shelved(con: sqlite3.Connection, entity_id: str) -> tuple | None:
-    row = con.execute("SELECT genre FROM shelved WHERE id = ?", (entity_id,)).fetchone()
-    return (row[0], SHELF_CONFIDENCE, SHELF_SOURCE) if row else None
-
-
-def by_subjects(con: sqlite3.Connection, entity_id: str, known: list, counts: Counter) -> tuple | None:
-    picked = pick_genre(candidates_of(con, entity_id, known), counts)
+def by_subjects(keys: list, learned: dict, known: list, counts: Counter) -> tuple | None:
+    picked = pick_genre(candidates_of(keys, learned, known), counts)
     return (picked[0], picked[1], SOURCE) if picked else None
 
 
-def suggestion_for(con: sqlite3.Connection, found: Found, known: list, counts: Counter, ctx: Context) -> Suggestion | None:
-    picked = shelved(con, found.entity.id) or by_subjects(con, found.entity.id, known, counts)
+class Store(NamedTuple):
+    subjects: dict
+    learned: dict
+    shelved: dict
+
+
+def picked_for(entity_id: str, read: Store, known: list, counts: Counter) -> tuple | None:
+    if entity_id in read.shelved:
+        return read.shelved[entity_id], SHELF_CONFIDENCE, SHELF_SOURCE
+    return by_subjects(keys_in(read.subjects.get(entity_id, [])), read.learned, known, counts)
+
+
+def suggestion_for(found: Found, read: Store, known: list, counts: Counter, ctx: Context) -> Suggestion | None:
+    picked = picked_for(found.entity.id, read, known, counts)
     return Suggestion(found.entity.id, ctx.standard(TAGS, picked[0]), picked[1], picked[2]) if picked else None
 
 
@@ -170,11 +207,14 @@ def leaving_shelf(found: Found, ctx: Context) -> None:
 
 
 def suggest(founds, ctx: Context) -> list:
-    known, counts = known_genres(ctx), vault_counts(founds, ctx)
+    shelves = shelves_of(founds, ctx)
+    known, counts = known_genres(ctx), vault_counts(founds, shelves)
     with store(ctx) as con:
-        bootstrap(con, founds, ctx)
-        made = (suggestion_for(con, found, known, counts, ctx) for found in founds if not shelf_of(found, ctx))
-        return [suggestion for suggestion in made if suggestion]
+        subjects = all_subjects(con)
+        bootstrap(con, founds, shelves, subjects)
+        read = Store(subjects, best_rules(con), all_shelved(con))
+    made = (suggestion_for(found, read, known, counts, ctx) for found in founds if not shelves[found.entity.id])
+    return [suggestion for suggestion in made if suggestion]
 
 
 def hand_tags(entries) -> list:
@@ -192,18 +232,8 @@ def tagged(found: Found, change: Change, ctx: Context) -> None:
                 learn(con, key, genre, 1)
 
 
-def subjects_at(path: Path) -> list:
-    try:
-        return list(read_contents(path).subjects)
-    except Exception:
-        return []
-
-
 def subjects(found: Found, ctx: Context) -> str:
-    nearest = found.nearest
-    if nearest is None or not nearest.reachable or not nearest.locator:
-        return ""
-    read = subjects_at(Path(nearest.locator))
+    read = list(contents.stored(found.entity.id, ctx).subjects)
     with store(ctx) as con:
         remember(con, found.entity.id, read)
-    return "; ".join(read)
+    return contents.SEPARATOR.join(read)

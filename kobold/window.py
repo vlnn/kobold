@@ -25,6 +25,7 @@ SEARCH = "search"
 ACCENT = "controlAccentColor"
 ALARM = "systemRedColor"
 DEFAULT = "default"
+UPDATE = "update"
 OPEN = "open"
 HANDED_OVER = (OPEN, "reveal")
 HEAD = "head:"
@@ -293,9 +294,17 @@ def tick(
     module: str | None = None,
     now: float | None = None,
 ) -> dict:
+    moment_now = time.time() if now is None else now
+    job = job_alone(ctx, module) if views.reads_the_device(view) else None
+    if job is not None:
+        return {"update": {"ids": job_of(job)}, "pulse": pulse_for(job, watch, moment_now)}
     items = listed(typed, view, ctx, module)
-    beat = pulse_for(items, watch, time.time() if now is None else now)
-    return {**ticked(items, Spot(typed, view), picked, seen, ctx), "pulse": beat}
+    return {**ticked(items, Spot(typed, view), picked, seen, ctx), "pulse": pulse_for(items, watch, moment_now)}
+
+
+def job_alone(ctx, module: str | None) -> Items | None:
+    asked = api.filter(KIND, UPDATE, ctx, module)
+    return asked if is_working(asked) else None
 
 
 def is_head(uid: str) -> bool:

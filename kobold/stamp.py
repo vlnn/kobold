@@ -11,7 +11,7 @@ from xml.sax.saxutils import escape
 from hoard.alfred.settings import is_on
 from hoard.contract import TAGS, Change
 
-from kobold.metadata import NS, opf_path, read_book
+from kobold.metadata import NS, opf_path, read_subjects
 from kobold.paths import relative_path
 from kobold.places import device_sightings, stampable
 from kobold.roots import device_root
@@ -130,7 +130,7 @@ def write_subjects(path: Path, subjects: Sequence[str]) -> list[str]:
     writer = WRITERS.get(book_format(path))
     if writer is None:
         raise ValueError(f"cannot stamp a {book_format(path) or path.suffix.lstrip('.')} file")
-    before = read_book(path, path.parent).subjects
+    before = read_subjects(path)
     if before != list(subjects):
         writer(path, subjects)
     return before

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import atexit
 import os
 from pathlib import Path
 
@@ -9,6 +10,8 @@ from kobold.roots import device_root
 from kobold.scan import is_book
 
 TEMP_SUFFIX = ".kobold-renaming"
+# what KOReader's own files have yet to be told: they are rewritten once a batch, by settle
+PENDING: dict[Path, list] = {}
 
 
 def same_name(a: str, b: str) -> bool:
@@ -106,4 +109,13 @@ def escort(before: str, after: str, ctx) -> None:
         return
     carry_sidecar(source, target)
     prune_empty_dirs(source.parent, root)
-    fix_paths(root, {relative_path(source, root): relative_path(target, root)})
+    PENDING.setdefault(root, []).append((relative_path(source, root), relative_path(target, root)))
+
+
+def settle() -> None:
+    while PENDING:
+        root, moves = PENDING.popitem()
+        fix_paths(root, moves)
+
+
+atexit.register(settle)

@@ -5,7 +5,6 @@ import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from itertools import combinations
-from pathlib import Path
 from typing import NamedTuple
 
 from hoard.contract import Context, Spelling, Standard
@@ -15,8 +14,7 @@ from kobold.folders import genre_from_folder
 from kobold.genres import known_genres
 from kobold.naming import author_folder, known_authors, surname_first
 from kobold.phonetic import fits_into, givens_fit, plain_latin, sound_key, without_marks
-from kobold.scan import is_book
-from kobold.vault import vault_folders, vault_walk
+from kobold.vault import books_by_folder, vault_folders
 
 CYRILLIC_LETTER = re.compile(r"[Ѐ-ӿ]")
 NAME_PUNCTUATION = re.compile(r"[\s.,\-‐–—_()\"]+")
@@ -275,9 +273,8 @@ def genre_of(spelling: Spelling, weights: Counter) -> Genre | None:
 
 def folder_books(ctx: Context) -> Counter:
     counts = Counter()
-    for folder, files in vault_walk(ctx):
-        books = sum(1 for name in files if is_book(Path(name)))
-        if books and (genre := genre_from_folder(folder)):
+    for folder, books in books_by_folder(ctx).items():
+        if genre := genre_from_folder(folder):
             counts[genre] += books
     return counts
 
