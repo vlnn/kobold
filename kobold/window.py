@@ -283,15 +283,8 @@ def hinted(view: str) -> dict:
     return {"query": {"placeholder": views.hint(view)}}
 
 
-TAB = "\t"
-
-
 def is_shifted(text: str) -> bool:
     return "\n" in text or "\r" in text
-
-
-def is_keyed(text: str) -> bool:
-    return is_shifted(text) or TAB in text
 
 
 def unbroken(text: str) -> str:
@@ -299,7 +292,7 @@ def unbroken(text: str) -> str:
 
 
 def search(typed: str = "", view: str = views.SEARCH, ctx=None, module: str | None = None) -> dict:
-    if is_keyed(typed):
+    if is_shifted(typed):
         return {}
     spot = Spot(typed, views.kept(view, typed))
     items = listed(spot.typed, spot.view, ctx, module)
@@ -553,13 +546,6 @@ def expand(typed: str = "", uid: str = "", view: str = views.SEARCH, ctx=None) -
     return moved(there, spot, "", ctx) if there else {}
 
 
-def tabbed(text: str = "", uid: str = "", view: str = views.SEARCH, ctx=None) -> dict:
-    typed = text.replace(TAB, "")
-    document = expand(typed, uid, view, ctx) or {"update": {"ids": {}}}
-    document["update"]["ids"].setdefault("query", {}).setdefault("text", typed)
-    return document
-
-
 def toggle(name: str = "", typed: str = "", view: str = views.SEARCH, ctx=None) -> dict:
     narrowed = toggled(typed, name) if name in FILTERS else typed
     stays = view if is_stats(view) else views.SEARCH
@@ -592,13 +578,12 @@ MODES = {
     "look": lambda *args: look(*args[:3]),
     "toggle": lambda *args: toggle(*args[:3]),
     "expand": lambda *args: expand(*args[:3]),
-    "tabbed": lambda *args: tabbed(*args[:3]),
     "leave": lambda *args: leave(*args[:3]),
 }
 
 
 def unknown(*args) -> dict:
-    raise ValueError("usage: window search|tick|act|menu|shifted|look|toggle|expand|tabbed|leave …")
+    raise ValueError("usage: window search|tick|act|menu|shifted|look|toggle|expand|leave …")
 
 
 def newest_only(work: Callable[[], dict]) -> dict:

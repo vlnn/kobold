@@ -1,7 +1,6 @@
 #!/bin/sh
-# a multiline field types what ⇧↩ and ⇥ are, a line break and a tab: only then is there anything to answer
+# a multiline field puts a line break where ⇧↩ was pressed: only then is there anything to answer
 case "$1" in
 *"
 "*) exec "$(dirname "$0")/window" shifted "$@" ;;
-*"	"*) exec "$(dirname "$0")/window" tabbed "$@" ;;
 esac

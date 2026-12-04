@@ -206,9 +206,13 @@ def test_a_counter_is_a_button_that_toggles_its_filter(name):
     assert counter["events"][0]["action"]["args"][:2] == ["toggle", name], f"and should toggle +{name}"
 
 
-def test_tab_expands_the_selected_row():
-    action = root_shortcuts()["⇥"]
-    assert (action["src"], action["async"]) == ("scripts/window", True), "⇥ should ask the window script, off the UI thread"
+def test_tab_is_left_to_the_field():
+    assert "⇥" not in root_shortcuts(), "a focused field moves focus on ⇥ before a shortcut sees it"
+
+
+def test_the_right_arrow_expands_the_selected_row():
+    action = root_shortcuts()["→"]
+    assert (action["src"], action["async"]) == ("scripts/window", True), "→ should ask the window script, off the UI thread"
     assert action["args"] == ["expand", "{value:query.text}", "{value:books.selected.uid}", "{var:view}"], (
         "with the text as it is now, the row under the cursor and the view"
     )
@@ -216,7 +220,7 @@ def test_tab_expands_the_selected_row():
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    [("no\tva", "tabbed no\tva uid"), ("no\nva", "shifted no\nva uid"), ("nova", "")],
+    [("no\nva", "shifted no\nva uid"), ("nova", ""), ("no\tva", "")],
 )
 def test_the_shim_hands_over_only_a_key_the_field_typed(tmp_path, text, expected):
     shutil.copy(BUNDLE / "scripts" / "shifted", tmp_path / "shifted")

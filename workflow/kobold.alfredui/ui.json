@@ -210,7 +210,7 @@
           ]
         },
         {
-          "shortcut": "⇥",
+          "shortcut": "→",
           "action": {
             "type": "script",
             "src": "scripts/window",

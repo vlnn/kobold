@@ -121,7 +121,7 @@ These keys skip the menu:
 | ⌃↩ | books like it |
 | ⌘Y | Quick Look |
 | ⌥⌘C | copy its path |
-| ⇥ | put the row in the field: a book becomes a search for its title, with the `+filters` already typed kept; an action row opens as with ↩; in the stats, `nook`, `vault` or `library` becomes its filter |
+| → | put the row in the field: a book becomes a search for its title, with the `+filters` already typed kept; an action row opens as with ↩; in the stats, `nook`, `vault` or `library` becomes its filter. The caret no longer steps right with →; ⌥→ and ⌘→ still move it |
 | ↑ ↓ | move through the list; ⌘↑ ⌘↓ jump to its ends |
 | ⎋ | back to the search from a picker or a list; in a search, closes the window |
 
