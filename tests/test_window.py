@@ -603,6 +603,8 @@ def test_quick_look_hands_the_file_to_qlmanage(shelved, mocker):
         ["menu", "all", "", ""],
         ["toggle", "nook", ""],
         ["toggle", "nook", "", "stats"],
+        ["expand", "", "head:none"],
+        ["tabbed", "zzzz\t", "head:none"],
         ["shifted", "ubik\n", ""],
         ["leave"],
         ["dance"],
@@ -673,3 +675,64 @@ def test_the_tidy_view_is_planned_again_once_the_job_is_over(shelved, mocker):
     document = window.tick("", "", "stale", "", "fix", shelved)
     assert planned.call_count == 1, "what the update changed should show"
     assert "books" in ids(document) and document["pulse"] == {"interval": 0}, "in a redrawn list, with the pulse at rest"
+
+
+def went(document: dict) -> tuple:
+    return document["variables"]["view"], ids(document)["query"]["text"]
+
+
+@pytest.mark.parametrize(
+    ("typed", "view", "expected"),
+    [
+        ("", "", ("", "Nova ")),
+        ("no", "", ("", "Nova ")),
+        ("delany +library", "", ("", "Nova +library ")),
+        ("delany -nook", "stats", ("stats", "Nova -nook ")),
+    ],
+)
+def test_tab_puts_the_book_under_the_cursor_in_the_field(shelved, typed, view, expected):
+    document = window.expand(typed, uid_of(shelved, typed, "Nova", view), view, ctx=shelved)
+    assert went(document) == expected, f"⇥ on Nova after {typed!r} should leave {expected}"
+    assert titles(document) == ["Nova"], "and the list should be that book alone"
+
+
+def test_tab_on_an_action_row_opens_its_list(shelved):
+    assert went(window.expand("stats", "head:go:stats", ctx=shelved)) == ("stats", ""), "⇥ should complete Stats as ↩ does"
+
+
+@pytest.mark.parametrize(("place", "counted"), [("nook", "Shelves · 1 book"), ("library", "Shelves · 2 books")])
+def test_tab_on_a_place_of_the_stats_narrows_them_to_it(shelved, place, counted):
+    document = window.expand("", f"head:stats:{place}", "stats", ctx=shelved)
+    assert went(document) == ("stats", f"+{place} "), f"⇥ on {place} should type its filter"
+    assert counted in panel_texts(document), "and the dashboard should count that place alone"
+
+
+@pytest.mark.parametrize(
+    ("typed", "uid", "view"),
+    [("zzzz", "head:none", ""), ("", "head:stats", "stats"), ("", "head:stats:hoard", "stats"), ("", "head:help:0", "help")],
+)
+def test_tab_does_nothing_on_a_row_with_nothing_to_expand(shelved, typed, uid, view):
+    assert window.expand(typed, uid, view, ctx=shelved) == {}, f"⇥ on {uid} should leave the window as it is"
+
+
+def test_tab_does_nothing_in_a_menu(shelved):
+    nova = uid_of(shelved, "nova", "Nova")
+    opened_menu = window.menu("one", "nova", nova, ctx=shelved)
+    first = rows_of(opened_menu)[0]["uid"]
+    assert window.expand("", first, opened_menu["variables"]["view"], ctx=shelved) == {}, "a menu entry is not something to search for"
+
+
+@pytest.mark.parametrize("text", ["no\t", "\tno", "n\to"])
+def test_a_typed_tab_expands_the_row_and_leaves_the_field(shelved, text):
+    document = window.tabbed(text, uid_of(shelved, "no", "Nova"), ctx=shelved)
+    assert went(document) == ("", "Nova "), "a tab the field kept should do what ⇥ does, and not stay in the text"
+
+
+def test_a_typed_tab_with_nothing_to_expand_is_taken_out(shelved):
+    assert window.tabbed("zzzz\t", "head:none", ctx=shelved) == {"update": {"ids": {"query": {"text": "zzzz"}}}}, (
+        "the tab should leave the field even when it does nothing"
+    )
+
+
+def test_a_search_waits_for_a_typed_tab_to_be_answered(shelved):
+    assert window.search("no\t", ctx=shelved) == {}, "the text with the tab in it is not a search"

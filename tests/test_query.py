@@ -1,5 +1,6 @@
 import pytest
 
+from kobold import query
 from kobold.query import Query, is_bare, parsed, signs, toggled
 
 
@@ -49,3 +50,11 @@ def test_a_click_on_a_counter_toggles_its_filter(typed, name, expected):
 
 def test_signs_say_which_filters_are_on():
     assert signs("+nook -vault dune") == {"nook": "+", "vault": "-"}, "the header should know which counters to mark"
+
+
+@pytest.mark.parametrize(
+    ("typed", "expected"),
+    [("delany +nook", "+nook"), ("+nook dune -vault", "+nook -vault"), ("dune", ""), ("", ""), ("a + b", "")],
+)
+def test_the_filters_of_a_search_are_told_from_its_words(typed, expected):
+    assert query.filters_of(typed) == expected, f"{typed!r} should keep {expected!r} as its filters"

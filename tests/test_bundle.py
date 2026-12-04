@@ -1,5 +1,7 @@
 import json
 import os
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -202,3 +204,23 @@ def test_a_counter_is_a_button_that_toggles_its_filter(name):
     counter = component(f"n_{name}")
     assert (counter["type"], counter["bordered"]) == ("button", False), "a click belongs on a button, drawn as plain text"
     assert counter["events"][0]["action"]["args"][:2] == ["toggle", name], f"and should toggle +{name}"
+
+
+def test_tab_expands_the_selected_row():
+    action = root_shortcuts()["⇥"]
+    assert (action["src"], action["async"]) == ("scripts/window", True), "⇥ should ask the window script, off the UI thread"
+    assert action["args"] == ["expand", "{value:query.text}", "{value:books.selected.uid}", "{var:view}"], (
+        "with the text as it is now, the row under the cursor and the view"
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("no\tva", "tabbed no\tva uid"), ("no\nva", "shifted no\nva uid"), ("nova", "")],
+)
+def test_the_shim_hands_over_only_a_key_the_field_typed(tmp_path, text, expected):
+    shutil.copy(BUNDLE / "scripts" / "shifted", tmp_path / "shifted")
+    (tmp_path / "window").write_text('#!/bin/sh\nprintf "%s" "$*"\n')
+    (tmp_path / "window").chmod(0o755)
+    answered = subprocess.run([tmp_path / "shifted", text, "uid"], capture_output=True, text=True, check=True).stdout
+    assert answered == expected, f"{text!r} should be answered with {expected!r}"

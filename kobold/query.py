@@ -31,6 +31,10 @@ def signs(typed: str) -> dict:
     return {named(token): token[0] for token in typed.split() if is_filter(token) and named(token)}
 
 
+def filters_of(typed: str) -> str:
+    return " ".join(token for token in typed.split() if is_filter(token))
+
+
 def words_of(typed: str) -> str:
     return " ".join(token for token in typed.split() if not is_filter(token))
 
