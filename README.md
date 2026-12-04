@@ -134,7 +134,7 @@ Type the name of one of these, even roughly (`upd`, `sts`, `spell`), and it is t
 | --- | --- | --- |
 | `update`, `refresh` | Update the index | reads every place again, in the background |
 | `undo` | Undo *the last batch* | undoes it |
-| `stats` | Stats | counts per place and when each was last read; the side pane draws bars for the shelves, what you are reading, books finished per month, genres and formats; move the cursor to `nook`, `vault` or `library` and the bars narrow to that place |
+| `stats` | Stats | counts per place and when each was last read; the side pane draws bars for the shelves, what you are reading, books finished per month, genres and formats; move the cursor to `nook`, `vault` or `library` and the bars narrow to that place; type words or `+nook +vault +library +untagged` there and the list becomes the books found, the bars count every one of them, not only the 40 listed, and ↩ and ⇧↩ work on them as in a search |
 | `fix`, `tidy`, `trash` | Tidy the device | what tidying would do, one step per row, **Apply N** on top, **Empty the trash** below |
 | `std`, `spellings` | Spellings | author and genre spellings that look like one; ↩ makes one the standard, **Accept N** takes them all |
 | `name` | Names | the model's unsure titles and authors; ↩ accepts one |

@@ -409,12 +409,92 @@ def test_every_row_says_which_panel_to_show(shelved, name):
     )
 
 
-def test_typing_in_the_stats_goes_back_to_searching(shelved):
-    document = window.search("ubik", "stats", shelved)
+def panel_texts(document: dict, name: str = "all") -> list:
+    return [part.get("text") for part in flat(ids(document)[scope.view(name)]["components"])]
+
+
+def flat(components) -> list:
+    return [inner for component in components for inner in (component, *flat(component.get("components", ())))]
+
+
+def test_typing_in_the_stats_narrows_them(shelved):
+    document = window.search("delany", "stats", shelved)
     shown = ids(document)
-    assert (shown["bookpane"]["hidden"], shown["statspane"]["hidden"]) == (False, True), "a search should show the book pane"
-    assert document["variables"]["view"] == "", "typing should leave a list it cannot narrow"
-    assert shown["query"]["placeholder"] == views.SEARCH_HINT, "and the field should say it searches again"
+    assert document["variables"]["view"] == "stats", "typing should stay in the stats"
+    assert (shown["bookpane"]["hidden"], shown["statspane"]["hidden"]) == (True, False), "with the dashboard still beside"
+    assert sorted(titles(document)) == ["Dhalgren", "Nova"], "the list should be the books the words found"
+    assert "Shelves · 2 books" in panel_texts(document), "and the dashboard should count those books alone"
+
+
+@pytest.mark.parametrize(
+    ("typed", "expected"), [("+nook", "Shelves · 1 book"), ("delany -vault", "Shelves · 1 book"), ("+library", "Shelves · 2 books")]
+)
+def test_filters_narrow_the_stats_as_they_narrow_a_search(shelved, typed, expected):
+    assert expected in panel_texts(window.search(typed, "stats", shelved)), f"{typed!r} should count {expected}"
+
+
+def test_narrowed_stats_stay_on_one_panel_wherever_the_cursor_is(shelved):
+    document = window.search("delany", "stats", shelved)
+    assert all(not row[scope.key("all")] for row in rows_of(document)), "every found book should show the panel of the search"
+    assert shown_panels(document) == ["all"], "which is the one shown"
+
+
+def test_stats_of_nothing_say_so(shelved):
+    document = window.search("zzzz", "stats", shelved)
+    assert titles(document) == ["No match for zzzz"], "the list should say nothing matched"
+    assert panel_texts(document) == ["No books found"], "and so should the dashboard"
+
+
+def test_narrowed_stats_offer_no_actions(shelved):
+    assert titles(window.search("stats", "stats", shelved)) == ["No match for stats"], (
+        "words in the stats are a search for books, not for actions"
+    )
+
+
+def test_a_redraw_keeps_the_stats_narrowed(shelved):
+    document = window.tick("delany", "", "stale", "", "stats", shelved)
+    assert "Shelves · 2 books" in panel_texts(document), "a tick should count the same books the search did"
+
+
+def test_emptying_the_field_brings_the_whole_stats_back(shelved):
+    document = window.search("", "stats", shelved)
+    assert "Shelves" in panel_texts(document), "with nothing typed the stats are of everything"
+    assert titles(document)[1:4] == ["nook: 1", "vault: 1", "library: 2"], "and the rows are the places again"
+
+
+def test_the_stats_say_they_can_be_narrowed(shelved):
+    document = window.menu("one", "stats", "head:go:stats", ctx=shelved)
+    assert ids(document)["query"]["placeholder"] == views.hint("stats"), "the field should say what typing does here"
+    assert "narrow" in views.hint("stats"), "which is to narrow the stats"
+
+
+@pytest.mark.parametrize(("typed", "name", "expected"), [("", "nook", "+nook "), ("delany +nook", "nook", "delany ")])
+def test_a_click_on_a_counter_narrows_the_stats(shelved, typed, name, expected):
+    document = window.toggle(name, typed, "stats", ctx=shelved)
+    assert (document["variables"]["view"], ids(document)["query"]["text"]) == ("stats", expected), (
+        "a filter clicked in the stats should stay there"
+    )
+
+
+def test_a_click_on_a_counter_elsewhere_still_searches(shelved):
+    assert window.toggle("nook", "", "help", ctx=shelved)["variables"]["view"] == "", "only the stats keep a filter to themselves"
+
+
+def test_the_counters_mark_the_filters_of_narrowed_stats(shelved):
+    assert ids(window.search("+nook", "stats", shelved))["n_nook"]["text"].startswith("+nook"), "the counter should show the filter is on"
+
+
+def test_a_book_in_the_stats_has_its_menu_and_comes_back(shelved):
+    nova = uid_of(shelved, "delany", "Nova", "stats")
+    document = window.menu("one", "delany", nova, "stats", ctx=shelved)
+    assert where(document) == (f"menu #{nova} to_nook", "delany", "stats"), "the menu should remember the stats it came from"
+    back = window.leave(*where(document), ctx=shelved)
+    assert (back["variables"]["view"], ids(back)["query"]["text"]) == ("stats", "delany"), "⎋ should return to the narrowed stats"
+
+
+def test_the_menu_for_all_takes_the_books_of_narrowed_stats(shelved):
+    document = window.menu("all", "delany", "", "stats", ctx=shelved)
+    assert where(document) == ("menu #* delany", "delany", "stats"), "⇧↩ should take what the stats count and remember where it was"
 
 
 def test_return_on_an_action_row_opens_its_list(shelved):
@@ -522,6 +602,7 @@ def test_quick_look_hands_the_file_to_qlmanage(shelved, mocker):
         ["menu", "one", "", "head:none"],
         ["menu", "all", "", ""],
         ["toggle", "nook", ""],
+        ["toggle", "nook", "", "stats"],
         ["shifted", "ubik\n", ""],
         ["leave"],
         ["dance"],

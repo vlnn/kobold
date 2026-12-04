@@ -134,7 +134,8 @@
                     "args": [
                       "toggle",
                       "library",
-                      "{value:query.text}"
+                      "{value:query.text}",
+                      "{var:view}"
                     ]
                   }
                 }
@@ -172,7 +173,8 @@
                     "args": [
                       "toggle",
                       "nook",
-                      "{value:query.text}"
+                      "{value:query.text}",
+                      "{var:view}"
                     ]
                   }
                 }
@@ -210,7 +212,8 @@
                     "args": [
                       "toggle",
                       "vault",
-                      "{value:query.text}"
+                      "{value:query.text}",
+                      "{var:view}"
                     ]
                   }
                 }
@@ -248,7 +251,8 @@
                     "args": [
                       "toggle",
                       "untagged",
-                      "{value:query.text}"
+                      "{value:query.text}",
+                      "{var:view}"
                     ]
                   }
                 }
