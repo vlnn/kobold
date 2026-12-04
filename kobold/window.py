@@ -66,9 +66,17 @@ def found(typed: str, ctx=None, module: str | None = None) -> Items:
     return at_home or with_actions(api.filter(selection.kind_for(query), selection.asked(query), ctx, module), typed, query, ctx)
 
 
+def books_found(typed: str, ctx=None, module: str | None = None) -> Items:
+    query = parsed(typed)
+    items = api.filter(selection.kind_for(query), selection.asked(query), ctx, module)
+    return Items(tuple(no_match(typed) if is_none(row) else row for row in items.rows), rerun=items.rerun)
+
+
 def listed(typed: str, view: str = views.SEARCH, ctx=None, module: str | None = None) -> Items:
     if view == views.HELP:
         return Items(guide.rows(ctx))
+    if narrows_stats(Spot(typed, view)):
+        return books_found(typed, ctx, module)
     if views.is_menu(view):
         return Items(menus.narrowed(offered_by(view, ctx), typed))
     if view:
@@ -174,6 +182,14 @@ def is_stats(view: str) -> bool:
     return views.name_of(view) == views.STATS
 
 
+def narrows_stats(spot: Spot) -> bool:
+    return is_stats(spot.view) and bool(spot.typed.strip())
+
+
+def takes_filters(view: str) -> bool:
+    return not view or is_stats(view)
+
+
 def is_for_all(view: str) -> bool:
     return views.is_menu(view) and views.takes_all(view)
 
@@ -184,9 +200,18 @@ def pane_for(view: str) -> str:
     return mosaic.PANE if is_for_all(view) else BOOK_PANE
 
 
-def stats_panels(con, ctx) -> dict:
+def whole_stats(con, ctx) -> dict:
     settings = api.settings(KIND, ctx)
     return {scope.view(name): {"components": dashboard.panel(con, settings, name)} for name in scope.SCOPES}
+
+
+def found_stats(con, ctx, typed: str) -> dict:
+    founds = selection.gathered(parsed(typed), ctx)
+    return {scope.view(scope.OVERVIEW): {"components": dashboard.found_panel(founds, con, api.settings(KIND, ctx))}}
+
+
+def stats_panels(con, ctx, spot: Spot) -> dict:
+    return found_stats(con, ctx, spot.typed) if narrows_stats(spot) else whole_stats(con, ctx)
 
 
 def covers_of(query: Query, ctx) -> tuple:
@@ -199,9 +224,9 @@ def mosaic_panel(view: str, ctx) -> dict:
     return {mosaic.PANE: {"components": mosaic.panel(*covers_of(parsed(views.searched(view)), ctx))}}
 
 
-def panes(con, ctx, view: str) -> dict:
-    shown = pane_for(view)
-    filled = {STATS_PANE: lambda: stats_panels(con, ctx), mosaic.PANE: lambda: mosaic_panel(view, ctx)}.get(shown, dict)()
+def panes(con, ctx, spot: Spot) -> dict:
+    shown = pane_for(spot.view)
+    filled = {STATS_PANE: lambda: stats_panels(con, ctx, spot), mosaic.PANE: lambda: mosaic_panel(spot.view, ctx)}.get(shown, dict)()
     return merged({pane: {"hidden": pane != shown} for pane in PANES}, filled)
 
 
@@ -210,13 +235,13 @@ def lays_out(view: str) -> bool:
 
 
 def marks(spot: Spot) -> dict:
-    return {} if spot.view else signs(spot.typed)
+    return signs(spot.typed) if takes_filters(spot.view) else {}
 
 
 def surroundings(ctx, spot: Spot) -> dict:
     con = opened_index(ctx)
     try:
-        return {**counters(con, marks(spot)), **panes(con, ctx, spot.view)}
+        return {**counters(con, marks(spot)), **panes(con, ctx, spot)}
     finally:
         con.close()
 
@@ -462,7 +487,7 @@ def opened_menu(view: str, spot: Spot, ctx) -> dict:
 
 def menu_for_all(spot: Spot, ctx) -> dict:
     query = parsed(spot.typed)
-    if spot.view or is_bare(query):
+    if not takes_filters(spot.view) or is_bare(query):
         return told(NEEDS_A_SEARCH)
     if not selection.census(query, ctx)[selection.BOOKS]:
         return told(NO_BOOKS)
@@ -493,9 +518,10 @@ def look(typed: str = "", uid: str = "", view: str = views.SEARCH, ctx=None) -> 
     return {}
 
 
-def toggle(name: str = "", typed: str = "", ctx=None) -> dict:
+def toggle(name: str = "", typed: str = "", view: str = views.SEARCH, ctx=None) -> dict:
     narrowed = toggled(typed, name) if name in FILTERS else typed
-    return moved(Spot(f"{narrowed} " if narrowed else ""), Spot(typed, "?"), "", ctx)
+    stays = view if is_stats(view) else views.SEARCH
+    return moved(Spot(f"{narrowed} " if narrowed else "", stays), Spot(typed, "?"), "", ctx)
 
 
 def leave(view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None) -> dict:
@@ -522,7 +548,7 @@ MODES = {
     "menu": lambda *args: menu(*args[:6]),
     "shifted": lambda *args: shifted(*args[:5]),
     "look": lambda *args: look(*args[:3]),
-    "toggle": lambda *args: toggle(*args[:2]),
+    "toggle": lambda *args: toggle(*args[:3]),
     "leave": lambda *args: leave(*args[:3]),
 }
 

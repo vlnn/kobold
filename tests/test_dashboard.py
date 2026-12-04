@@ -3,7 +3,8 @@ import time
 import pytest
 from hoard import api
 
-from kobold import KIND, dashboard, scope
+from kobold import KIND, dashboard, scope, selection
+from kobold.query import parsed
 
 
 @pytest.fixture
@@ -171,3 +172,83 @@ def test_no_panel_has_more_lines_than_the_fullest(con, shelved, mocker):
     journalled(con, [("done", "a", time.time())])
     longest = max(len(full_panel(con, shelved, mocker, name)) for name in scope.SCOPES)
     assert longest == dashboard.most_lines(), "the fullest panel of any scope should be what most_lines counts"
+
+
+def gathered(shelved, typed: str) -> list:
+    return selection.gathered(parsed(typed), shelved)
+
+
+def texts_of_found(con, shelved, typed: str) -> list:
+    return [part.get("text") for part in flat(dashboard.found_panel(gathered(shelved, typed), con, shelved))]
+
+
+@pytest.mark.parametrize(
+    ("typed", "expected"),
+    [
+        ("", {"nook": 1, "vault": 1, "library": 2}),
+        ("delany", {"nook": 0, "vault": 1, "library": 2}),
+        ("+nook", {"nook": 1, "vault": 0, "library": 0}),
+        ("zzzz", {"nook": 0, "vault": 0, "library": 0}),
+    ],
+)
+def test_found_books_are_counted_in_each_place(shelved, typed, expected):
+    assert dashboard.shelves_of(gathered(shelved, typed)) == expected, f"{typed!r} should count {expected}"
+
+
+def test_found_books_are_counted_by_format(shelved):
+    assert dashboard.formats_of(gathered(shelved, "delany")) == [("EPUB", 2)], "two found epubs should be one bar of two"
+
+
+def test_found_books_are_counted_by_genre(shelved):
+    tagged = [found._replace(tags=tags) for found, tags in zip(gathered(shelved, ""), (("history",), ("fiction",), ("fiction", "history")))]
+    assert dashboard.genres_of(tagged) == [("fiction", 2), ("history", 2)], "genres should come largest first, then by name"
+    assert dashboard.genres_of(tagged, top=1) == [("fiction", 2)], "and no more of them than there is room for"
+
+
+@pytest.mark.parametrize(("typed", "expected"), [("ubik", [("ubik", "40%")]), ("delany", []), ("", [("ubik", "40%")])])
+def test_only_found_books_are_read_now(shelved, typed, expected):
+    assert dashboard.reading_of(gathered(shelved, typed), shelved) == expected, f"{typed!r} should be reading {expected}"
+
+
+def test_only_found_books_are_counted_as_finished(con, shelved):
+    nova, ubik = (gathered(shelved, word)[0].entity.id for word in ("nova", "ubik"))
+    journalled(con, [("done", nova, MID_NOVEMBER - DAY), ("done", ubik, MID_NOVEMBER - DAY)])
+    assert dashboard.finished_by_month(con, MID_NOVEMBER, {nova})[-1] == ("2023-11", 1), (
+        "a finished book outside the search should not count"
+    )
+
+
+@pytest.mark.parametrize(
+    ("typed", "text"),
+    [
+        ("delany", "Shelves · 2 books"),
+        ("ubik", "Shelves · 1 book"),
+        ("ubik", "Reading now"),
+        ("delany", "Formats"),
+        ("zzzz", "No books found"),
+    ],
+)
+def test_the_panel_of_a_search_shows(con, shelved, typed, text):
+    assert text in texts_of_found(con, shelved, typed), f"the stats of {typed!r} should show {text}"
+
+
+def test_the_panel_of_a_search_reads_nothing_it_did_not_find(con, shelved):
+    assert "Reading now" not in texts_of_found(con, shelved, "delany"), "no found book is being read, so the section should stay out"
+
+
+def test_the_panel_of_a_search_names_every_component_once(con, shelved):
+    ids = [part["id"] for part in flat(dashboard.found_panel(gathered(shelved, ""), con, shelved)) if "id" in part]
+    assert len(ids) == len(set(ids)), "Alfred needs every id in the window to be unique"
+
+
+def test_the_panel_of_a_search_is_no_longer_than_the_fullest(con, shelved, mocker):
+    many = [(f"name {n}", n + 1) for n in range(dashboard.DEEP)]
+    journalled(con, [("done", found.entity.id, time.time()) for found in gathered(shelved, "")])
+    mocker.patch.object(
+        dashboard, "reading_of", side_effect=lambda founds, ctx, top=dashboard.TOP: [(title, "40%") for title, _ in many[:top]]
+    )
+    mocker.patch.object(dashboard, "genres_of", side_effect=lambda founds, top=dashboard.TOP: many[:top])
+    mocker.patch.object(dashboard, "formats_of", side_effect=lambda founds, top=dashboard.TOP: many[:top])
+    assert len(dashboard.found_panel(gathered(shelved, ""), con, shelved)) <= dashboard.most_lines(), (
+        "the stats of a search should fit the pane the window was sized for"
+    )

@@ -39,9 +39,12 @@ def shelf_counts(con) -> dict:
     return {storage.name: counted.get(storage.name, 0) for storage in KIND.storages}
 
 
-def format_of(fields_json: str) -> str:
-    label = json.loads(fields_json)[FORMAT]
+def format_word(label: str) -> str:
     return label.split(" ")[0] if label else "?"
+
+
+def format_of(fields_json: str) -> str:
+    return format_word(json.loads(fields_json)[FORMAT])
 
 
 def fields_in(con, place: str | None):
@@ -74,9 +77,9 @@ def month_of(at: float) -> str:
     return time.strftime("%Y-%m", time.localtime(at))
 
 
-def finished_by_month(con, now: float) -> list:
+def finished_by_month(con, now: float, among: set | None = None) -> list:
     months = months_back(now)
-    filed = {(month_of(at), book) for book, at in con.execute(FILED, (month_start(*months[0]),))}
+    filed = {(month_of(at), book) for book, at in con.execute(FILED, (month_start(*months[0]),)) if among is None or book in among}
     counted = Counter(month for month, _ in filed)
     return [(f"{year}-{month:02d}", counted[f"{year}-{month:02d}"]) for year, month in months]
 
@@ -85,9 +88,43 @@ def stem(locator: str) -> str:
     return os.path.splitext(os.path.basename(locator))[0]
 
 
-def reading_now(ctx, top: int = TOP) -> list:
+def progress_seen(ctx) -> dict:
     seen = recall(ctx)
-    return sorted((stem(locator), label) for locator, label in seen.progress.items())[:top] if seen else []
+    return seen.progress if seen else {}
+
+
+def titled(progress: dict, top: int) -> list:
+    return sorted((stem(locator), label) for locator, label in progress.items())[:top]
+
+
+def reading_now(ctx, top: int = TOP) -> list:
+    return titled(progress_seen(ctx), top)
+
+
+def locators_of(founds) -> set:
+    return {sighting.locator for found in founds for sighting in found.sightings}
+
+
+def reading_of(founds, ctx, top: int = TOP) -> list:
+    theirs = locators_of(founds)
+    return titled({locator: label for locator, label in progress_seen(ctx).items() if locator in theirs}, top)
+
+
+def shelves_of(founds) -> dict:
+    counted = Counter(storage for found in founds for storage in found.storages)
+    return {storage.name: counted[storage.name] for storage in KIND.storages}
+
+
+def largest(counted: Counter, top: int) -> list:
+    return sorted(counted.items(), key=lambda pair: (-pair[1], pair[0]))[:top]
+
+
+def genres_of(founds, top: int = TOP) -> list:
+    return largest(Counter(tag for found in founds for tag in found.tags), top)
+
+
+def formats_of(founds, top: int = TOP) -> list:
+    return largest(Counter(format_word(found.entity.fields[FORMAT]) for found in founds), top)
 
 
 def heading(section: str, text: str) -> dict:
@@ -230,3 +267,29 @@ def panel(con, ctx, name: str = OVERVIEW) -> list:
         for kind, title, lines in sections_of(name)
         for part in section(f"{name}_{kind}", title, lines(f"{name}_{kind}", name, con, ctx))
     ]
+
+
+FOUND = "found"
+NO_BOOKS = "No books found"
+
+
+def books(count: int) -> str:
+    return "1 book" if count == 1 else f"{count} books"
+
+
+def found_sections(founds, con, ctx, now: float) -> tuple:
+    finished = finished_by_month(con, now, {found.entity.id for found in founds})
+    return (
+        ("shelf", f"Shelves · {books(len(founds))}", shelf_bars(f"{FOUND}_shelf", shelves_of(founds), PLACES)),
+        ("reading", "Reading now", reading_bars(f"{FOUND}_reading", reading_of(founds, ctx))),
+        ("finished", "Finished", finished_bars(f"{FOUND}_finished", finished)),
+        ("genre", "Genres", bars(f"{FOUND}_genre", genres_of(founds), "systemPurpleColor")),
+        ("format", "Formats", bars(f"{FOUND}_format", formats_of(founds), "systemTealColor")),
+    )
+
+
+def found_panel(founds, con, ctx, now: float | None = None) -> list:
+    if not founds:
+        return [heading(f"{FOUND}_none", NO_BOOKS)]
+    sections = found_sections(founds, con, ctx, time.time() if now is None else now)
+    return [part for kind, title, lines in sections for part in section(f"{FOUND}_{kind}", title, lines)]

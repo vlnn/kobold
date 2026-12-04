@@ -55,18 +55,21 @@ def fixing(keep: Callable):
     return KIND._replace(lint=lint)
 
 
-def census(query: Query, ctx=None) -> Counter:
-    counted: Counter = Counter()
+def gathered(query: Query, ctx=None) -> list:
+    founds: list = []
     kept = keeps(query)
 
-    def tallied(found) -> bool:
-        if not kept(found):
-            return False
-        counted.update((BOOKS, *offers(found)))
-        return True
+    def noted(found) -> bool:
+        wanted = kept(found)
+        founds.extend([found] if wanted else [])
+        return wanted
 
-    api.filter(kind_for(query, keep=tallied), asked(query), ctx)
-    return counted
+    api.filter(kind_for(query, keep=noted), asked(query), ctx)
+    return founds
+
+
+def census(query: Query, ctx=None) -> Counter:
+    return Counter(counted for found in gathered(query, ctx) for counted in (BOOKS, *offers(found)))
 
 
 def book(uid: str, ctx=None) -> Item | None:

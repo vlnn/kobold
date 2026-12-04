@@ -69,3 +69,12 @@ def test_fixing_one_book_plans_only_its_steps(shelved):
     its_own = api.plan(selection.fixing(selection.only(dhalgren.id)), "", shelved)
     assert everything_else == [], "a plan that keeps no book should have no step, junk included"
     assert {step.id for step in its_own} <= {dhalgren.id}, "a plan for one book should not touch another"
+
+
+@pytest.mark.parametrize(
+    ("typed", "expected"),
+    [("", ["Dhalgren", "Nova", "Ubik"]), ("delany", ["Dhalgren", "Nova"]), ("+nook", ["Ubik"]), ("delany -vault", ["Nova"]), ("zzzz", [])],
+)
+def test_every_book_of_a_search_is_gathered(shelved, typed, expected):
+    gathered = sorted(found.entity.title for found in selection.gathered(parsed(typed), shelved))
+    assert gathered == expected, f"{typed!r} should gather {expected}"

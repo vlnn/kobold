@@ -9,7 +9,7 @@ READING_THE_DEVICE = (FIX,)
 HELP = "help"
 MENU = "menu"
 EVERY = "#*"
-NARROWED = ("tag", "retag", "std", "name", "fix", MENU)
+NARROWED = ("tag", "retag", "std", "name", "fix", MENU, STATS)
 UNTAGGED_IN_NOOK = "+nook +untagged"
 BACK = "⎋ back to the search"
 SEARCH_HINT = "Search books · +nook +vault +library +untagged · help"
@@ -19,6 +19,7 @@ HINTS = {
     "std": f"Type to narrow the spellings · {BACK}",
     "name": f"Type to narrow the names · {BACK}",
     "fix": f"Type to narrow the steps · {BACK}",
+    STATS: f"Type to narrow the stats · +nook +vault +library +untagged · {BACK}",
     MENU: f"Pick what to do · type to narrow · {BACK}",
 }
 

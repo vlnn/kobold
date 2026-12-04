@@ -71,7 +71,7 @@ def test_a_follow_up_becomes_a_view(then, expected):
 
 @pytest.mark.parametrize(
     ("view", "typed", "expected"),
-    [("stats", "", "stats"), ("stats", "dune", ""), ("tag #abc", "sci", "tag #abc"), ("like #abc", "x", ""), ("", "x", "")],
+    [("stats", "", "stats"), ("stats", "dune", "stats"), ("tag #abc", "sci", "tag #abc"), ("like #abc", "x", ""), ("", "x", "")],
 )
 def test_typing_leaves_a_view_that_typing_cannot_narrow(view, typed, expected):
     assert views.kept(view, typed) == expected, f"typing {typed!r} in {view!r} should leave {expected!r}"
