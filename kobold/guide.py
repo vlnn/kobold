@@ -12,6 +12,7 @@ LINES = (
     ("↩ on a book", "a menu of what can be done with it: open, to the nook, finish, genre, fix, stamp, remove, more like it"),
     ("⇧↩ or ⌘⇧↩", "the same menu for every book the search found; so does the last row of a book's menu"),
     ("⌘↩ genre · ⌘⌥↩ reveal · ⌃↩ more like it", "straight to it, past the menu · ⌘Y Quick Look · ⌥⌘C copy the path"),
+    ("→ on a row", "puts it in the field: a book becomes a search for its title, an action opens, a place in the stats becomes its filter"),
     ("⎋", "back to the search from a list such as this one"),
     (
         "update, undo, stats, tidy, spellings, names, models, random",

@@ -15,7 +15,7 @@ from kobold import KIND, actions, cells, dashboard, guide, home, latest, menus, 
 from kobold.facts import WINDOW_KIND, unpacked
 from kobold.menus import ALL, COPY, EVERY, FIX, LOOK, ONE
 from kobold.pane import pane_of
-from kobold.query import FILTERS, UNTAGGED, Query, is_bare, is_narrowed, parsed, signs, toggled
+from kobold.query import FILTERS, UNTAGGED, Query, filters_of, is_bare, is_narrowed, parsed, signs, toggled, words_of
 from kobold.views import Spot
 
 MODULE = "kobold"
@@ -518,6 +518,34 @@ def look(typed: str = "", uid: str = "", view: str = views.SEARCH, ctx=None) -> 
     return {}
 
 
+def searches_books(view: str) -> bool:
+    return is_stats(view) or not views.narrows(view)
+
+
+def of_book(book: Item, spot: Spot) -> Spot:
+    asked = " ".join(part for part in (words_of(book.title), filters_of(spot.typed)) if part)
+    return Spot(f"{asked} ", spot.view if is_stats(spot.view) else views.SEARCH)
+
+
+def of_place(uid: str) -> Spot | None:
+    place = scope.scope_of(uid)
+    return Spot(f"+{place} ", views.STATS) if place in scope.PLACES else None
+
+
+def expanded(row, uid: str, spot: Spot) -> Spot | None:
+    if isinstance(row, Item):
+        return of_book(row, spot) if searches_books(spot.view) else None
+    if isinstance(row, Head) and row.complete:
+        return Spot(view=row.complete)
+    return of_place(uid) if is_stats(spot.view) else None
+
+
+def expand(typed: str = "", uid: str = "", view: str = views.SEARCH, ctx=None) -> dict:
+    spot = Spot(typed, view)
+    there = expanded(chosen(spot, uid, ctx), uid, spot)
+    return moved(there, spot, "", ctx) if there else {}
+
+
 def toggle(name: str = "", typed: str = "", view: str = views.SEARCH, ctx=None) -> dict:
     narrowed = toggled(typed, name) if name in FILTERS else typed
     stays = view if is_stats(view) else views.SEARCH
@@ -549,12 +577,13 @@ MODES = {
     "shifted": lambda *args: shifted(*args[:5]),
     "look": lambda *args: look(*args[:3]),
     "toggle": lambda *args: toggle(*args[:3]),
+    "expand": lambda *args: expand(*args[:3]),
     "leave": lambda *args: leave(*args[:3]),
 }
 
 
 def unknown(*args) -> dict:
-    raise ValueError("usage: window search|tick|act|menu|shifted|look|toggle|leave …")
+    raise ValueError("usage: window search|tick|act|menu|shifted|look|toggle|expand|leave …")
 
 
 def newest_only(work: Callable[[], dict]) -> dict:

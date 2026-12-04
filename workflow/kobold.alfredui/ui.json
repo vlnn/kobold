@@ -210,6 +210,20 @@
           ]
         },
         {
+          "shortcut": "→",
+          "action": {
+            "type": "script",
+            "src": "scripts/window",
+            "async": true,
+            "args": [
+              "expand",
+              "{value:query.text}",
+              "{value:books.selected.uid}",
+              "{var:view}"
+            ]
+          }
+        },
+        {
           "shortcut": "⌘Y",
           "action": {
             "type": "script",
