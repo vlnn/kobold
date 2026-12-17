@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath
 from hoard import api
 from hoard.contract import TAGS, TRASH, Change, Outcome, Plan, Step
 
-from kobold import KIND, rules
+from kobold import KIND, explain, rules
 from kobold.genres import genre_of
 from kobold.lint import exact_duplicates, title_duplicates
 from kobold.model import Operation, Placed, Row
@@ -89,6 +89,7 @@ def to_nook(founds, ctx) -> Outcome:
     brought = [found for found in founds if found.entity.id in steps]
     leaving_shelf(brought, ctx)
     changes = carried_out(list(steps.values()), ctx)
+    explain.on_arrival([(found, steps[found.entity.id].after) for found in brought], ctx)
     return Outcome(changes, picker_for([found for found in brought if not found.on(VAULT)]))
 
 

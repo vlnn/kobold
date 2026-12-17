@@ -45,6 +45,7 @@ def offers(found) -> list:
         ("done", found.on(NOOK)),
         ("fix", found.on(VAULT)),
         ("stamp", stampable(found)),
+        ("explain", found.on(NOOK)),
         ("remove", removable(found)),
     )
     return [verb for verb, fits in offered if fits]

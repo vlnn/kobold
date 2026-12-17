@@ -1,0 +1,186 @@
+import pytest
+
+from kobold import companion
+from kobold.companion import Lookups, Reading
+from kobold.wikidata import Person, Work
+from tests import stardict_reader
+
+TEXT = (
+    "I, Tiberius Claudius Drusus Nero Germanicus, was a sickly child. My grandmother Livia ruled us all. "
+    "My father Drusus died young, and my brother Germanicus was the best of us. "
+    + "Then Castor struck Postumus. " * 6
+    + "Livia's law held. The Will of Rome was strong, and Octavus by Octavus we climbed."
+)
+CAST = {
+    "c": Person("c", "Claudius", "male", -9, fathers=("d",), about="fourth Roman emperor", roles=("character", "narrator"), human=True),
+    "l": Person(
+        "l",
+        "Livia",
+        "female",
+        -58,
+        aliases=("Livia Drusilla", "Julia Augusta"),
+        about="first Roman empress",
+        roles=("character",),
+        human=True,
+    ),
+    "e": Person("e", "Roman Empire", about="period of Ancient Rome", roles=("subject",)),
+}
+FAMILY = {
+    "c": Person("c", "Claudius", "male", -9, fathers=("d",), human=True),
+    "d": Person("d", "Nero Claudius Drusus", "male", -37, mothers=("l",), human=True),
+    "l": Person("l", "Livia", "female", -58, aliases=("Livia Drusilla",), human=True),
+    "g": Person("g", "Germanicus", "male", -14, fathers=("d",), human=True),
+    "t": Person("t", "Tiberius", "male", -41, mothers=("l",), children=("k",), human=True),
+    "k": Person("k", "Drusus Julius Caesar", "male", -12, human=True),
+    "p": Person("p", "Agrippa Postumus", "male", -11, human=True),
+    "x": Person("x", "Sporus", "male", human=True),
+}
+
+
+def reading(text=TEXT, language="en", title="I, Claudius", authors="Graves, Robert") -> Reading:
+    return Reading("f00", title, authors, language, text)
+
+
+def lookups(ask=None, works=None) -> Lookups:
+    found = [Work("Q9", ("John Mortimer",)), Work("Q135215", ("Robert Graves",))] if works is None else works
+    return Lookups(works=lambda *_: found, cast=lambda *_: CAST, family=lambda *_: FAMILY, ask=ask)
+
+
+def by_headword(subjects) -> dict:
+    return {each.headword: each for each in companion.articles(subjects)}
+
+
+@pytest.fixture
+def explained():
+    subjects, _ = companion.subjects_for(reading(), lookups())
+    return by_headword(subjects)
+
+
+@pytest.mark.parametrize(
+    ("authors", "expected"),
+    [("Graves, Robert", "Q135215"), ("Robert Graves", "Q135215"), ("Mortimer, John", "Q9"), ("Semenov", None), ("", None)],
+)
+def test_a_work_is_chosen_by_a_shared_author_name(authors, expected):
+    works = [Work("Q9", ("John Mortimer",)), Work("Q135215", ("Robert Graves", "Роберт Грейвс"))]
+    chosen = companion.chosen_work(works, authors)
+    assert (chosen.id if chosen else None) == expected, f"{authors!r} should pick {expected}"
+
+
+@pytest.mark.parametrize(
+    ("roles", "human", "found"),
+    [(("character", "narrator"), True, "c"), (("narrator",), True, ""), (("character",), True, ""), (("character", "narrator"), False, "")],
+)
+def test_the_root_is_a_narrator_who_is_also_in_the_story(roles, human, found):
+    cast = {"c": Person("c", "Claudius", roles=roles, human=human)}
+    assert companion.narrator_of(cast) == found, "an audiobook reader narrates too, but is not a character"
+
+
+def test_a_book_wikidata_does_not_know_has_no_cast():
+    assert companion.detected(reading(), lookups(works=[])) == companion.Cast({}), "nothing found means nobody to explain"
+
+
+def test_the_family_of_the_narrator_joins_the_listed_cast():
+    cast = companion.detected(reading(), lookups())
+    assert cast.root == "c" and set(cast.people) == set(FAMILY) | {"e"}, "the family walk and the work's own list are one cast"
+    assert cast.people["l"].roles == ("character",), "a relative who is also listed keeps the role"
+
+
+@pytest.mark.parametrize(
+    ("headword", "expected"),
+    [
+        ("Claudius", "<b>Claudius</b>, born 10 BC<br>Tells the story<br>Parents: Nero Claudius Drusus"),
+        ("Livia", "<b>Livia</b>, born 59 BC<br>Claudius's paternal grandmother"),
+        ("Germanicus", "<b>Germanicus</b>, born 15 BC<br>Claudius's brother<br>Parents: Nero Claudius Drusus"),
+    ],
+)
+def test_a_relative_is_described_by_kinship_and_not_by_what_became_of_them(explained, headword, expected):
+    assert explained[headword].html == expected, f"{headword} should be told from the narrator's side, without the description"
+
+
+def test_a_name_part_shared_by_several_lists_them_nearest_first(explained):
+    assert explained["Drusus"].html == (
+        "<i>Several share this name, nearest first:</i>"
+        "<hr><b>Nero Claudius Drusus</b>, born 38 BC<br>Claudius's father<br>Parents: Livia"
+        "<hr><b>Drusus Julius Caesar</b>, born 13 BC<br>Claudius's paternal cousin<br>Parents: Tiberius"
+    ), "the father comes before the cousin under the name both carry"
+
+
+def test_someone_the_book_never_names_gets_no_article(explained):
+    assert "Sporus" not in explained and "Roman Empire" not in explained, "only names found in the text are explained"
+
+
+def test_only_forms_found_in_the_text_are_lookup_words(explained):
+    assert explained["Livia"].synonyms == (), "an alias the book never uses is not a lookup word"
+
+
+def test_no_more_than_four_share_an_article():
+    crowd = [companion.Subject(str(n), f"Julia {n}", f"<b>Julia {n}</b>", ("Julia",), near=n) for n in range(6)]
+    assert by_headword(crowd)["Julia"].html.count("<b>") == companion.MOST_SHARING, "a popup lists the nearest few"
+
+
+def test_someone_outside_the_family_is_described_by_wikidata():
+    stranger = Person("s", "Штірліц", "male", about="радянський розвідник", roles=("character",))
+    looked = Lookups(works=lambda *_: [Work("Q1", ("Юліан Семенов",))], cast=lambda *_: {"s": stranger}, family=lambda *_: {})
+    book = reading("Мюллер дивився на Штірліца. Штірліцу це не подобалося.", "uk", "Сімнадцять спалахів весни", "Юліан Семенов")
+    subjects, _ = companion.subjects_for(book, looked)
+    (article,) = companion.articles(subjects)
+    assert article.html == "<b>Штірліц</b><br>радянський розвідник", "with no narrator to relate to, the description is what there is"
+    assert (article.headword, article.synonyms) == ("Штірліц", ("Штірліца", "Штірліцу")), (
+        "the forms the name takes in the text all lead to it"
+    )
+
+
+def test_the_model_is_asked_about_names_nobody_claims(mocker):
+    ask = mocker.Mock(return_value={"names": [{"name": "Castor", "id": "k"}, {"name": "Postumus", "id": "p"}]})
+    subjects, guesses = companion.subjects_for(reading(), lookups(ask))
+    shown = ask.call_args.args[1]
+    asked_about = [line.split(":")[0] for line in shown.split("Names:\n")[1].splitlines()]
+    assert asked_about == ["Castor"], "Postumus is part of a known name, Castor is a stranger"
+    assert guesses == {"Castor": "k"}, "only an answer about an asked name is kept"
+    castor = by_headword(subjects)["Drusus Julius Caesar"]
+    assert castor.synonyms == ("Castor",) and "In the book: Castor (guessed)" in castor.html, (
+        "a guessed name leads to its person and is shown as a guess"
+    )
+
+
+def test_remembered_guesses_are_used_without_asking_again(mocker):
+    ask = mocker.Mock()
+    subjects, guesses = companion.subjects_for(reading(), lookups(ask), remembered={"Castor": "k"})
+    ask.assert_not_called()
+    assert guesses == {"Castor": "k"} and by_headword(subjects)["Drusus Julius Caesar"].synonyms == ("Castor",), (
+        "what the model said once is kept"
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "belongs"),
+    [("I, Claudius - who is who.epub", True), ("i claudius.tsv", True), ("I, Claudius.pdf", False), ("Claudius the God.epub", False)],
+)
+def test_a_glossary_belongs_to_the_book_its_name_starts_with(tmp_path, name, belongs):
+    assert companion.belongs_to(tmp_path / name, reading()) == belongs, (
+        f"{name} should {'be' if belongs else 'not be'} read for I, Claudius"
+    )
+
+
+def test_glossary_entries_the_book_uses_become_articles(tmp_path):
+    (tmp_path / "I, Claudius - terms.tsv").write_text("Octavus\tThe lowest rank.\nSextus\tNever mentioned.\n", encoding="utf-8")
+    (tmp_path / "Other book.tsv").write_text("Will\tNot for this book.\n", encoding="utf-8")
+    subjects, _ = companion.subjects_for(reading(), lookups(works=[]), str(tmp_path))
+    assert {each.headword: each.html for each in companion.articles(subjects)} == {
+        "Octavus": "<b>Octavus</b><br>The lowest rank.<br><i>I, Claudius - terms</i>"
+    }, "only this book's glossary, and only the terms its text holds"
+
+
+def test_a_missing_glossary_folder_is_no_trouble():
+    assert companion.glossary_subjects(reading(), "/nowhere/at/all") == [], "the folder is optional"
+
+
+def test_the_written_dictionary_answers_and_lists_its_terms(tmp_path):
+    subjects, _ = companion.subjects_for(reading(), lookups())
+    companion.write_companion(reading(), subjects, tmp_path)
+    found = stardict_reader.lookup(tmp_path, "f00")
+    rows = [line.split("\t") for line in (tmp_path / "f00.terms.tsv").read_text(encoding="utf-8").splitlines()]
+    assert "Claudius's brother" in found["Germanicus"], "the dictionary is named after the book's id and answers"
+    assert {term for term, _ in rows} == set(found), "the plugin marks exactly the words the dictionary answers"
+    assert (tmp_path / "f00.books.txt").read_text(encoding="utf-8") == "I, Claudius\n", "the plugin matches the book by its title"
+    assert stardict_reader.info(tmp_path, "f00")["bookname"] == "I, Claudius (kobold)", "KOReader shows whose dictionary it is"

@@ -6,7 +6,12 @@ requires-python = ">=3.9"
 dependencies = ["hoard>=1.12.0"]
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-mock>=3.14", "ruff>=0.8"]
+dev = [
+    "lupa>=2.2",
+    "pytest>=8",
+    "pytest-mock>=3.14",
+    "ruff>=0.8",
+]
 
 [tool.uv]
 package = false

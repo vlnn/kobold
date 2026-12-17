@@ -28,3 +28,16 @@ label = "Stamp the genre on finish"
 type = "checkbox"
 default = true
 description = "When kb done files a book, write its genre into the epub or fb2 so KOReader's genre menu sees it. Undo takes it out again."
+
+[[configuration]]
+variable = "KOBOLD_DICTIONARIES"
+label = "Make a dictionary for each nook book"
+type = "checkbox"
+default = true
+description = "When a book goes to the nook, look its people up on Wikidata and put a who-is-who dictionary into KOReader. It is removed when the book leaves the nook."
+
+[[configuration]]
+variable = "KOBOLD_COMPANIONS"
+label = "Companion glossaries"
+type = "text"
+description = "A folder of companion books and glossaries (epub, html, tsv). A file whose name starts with a book's title is read into that book's dictionary."

@@ -206,6 +206,10 @@ Everything above works with no model. With llama.cpp's `llama-server` on the Mac
 
 Reading progress comes from each book's `.sdr` sidecar, and every move carries the sidecar along and rewrites KOReader's history, collections and bookmarks, so nothing is lost on `kb done` or undo. [docs/koreader.md](docs/koreader.md) says what has to live under the device root for that to work.
 
+## Dictionaries
+
+A book that goes to the nook gets a who-is-who dictionary in KOReader: long-press a name and it says who that is, by kinship to the narrator when there is one. kobold makes it on the Mac from the book's own text, Wikidata, the chat model if you have one, and any companion glossary you keep in a folder; nothing about a book is stored in this repository. A KOReader plugin underlines each name where it is first mentioned. [docs/companion.md](docs/companion.md).
+
 ## Under the hood
 
 How the vault tree is read (genre → author → series), where the index and the rules live, upgrading from 0.5, and the same commands from a terminal: [docs/internals.md](docs/internals.md).

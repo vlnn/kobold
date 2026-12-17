@@ -14,6 +14,22 @@ def alfred(mocker):
     return mocker.patch("hoard._requery.reopen")
 
 
+def nobody(*_asked):
+    return {}
+
+
+def no_works(*_asked):
+    return []
+
+
+@pytest.fixture(autouse=True)
+def wikidata_unasked(mocker):
+    from kobold import companion
+
+    offline = companion.Lookups(works=no_works, cast=nobody, family=nobody)
+    return mocker.patch("kobold.explain.lookups_for", return_value=offline)
+
+
 @pytest.fixture(autouse=True)
 def no_moves_left_over():
     from kobold import sidecars

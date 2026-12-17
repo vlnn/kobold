@@ -31,6 +31,7 @@ KIND = Kind(
         "done": Verb("Finish", lazy("kobold.verbs", "done"), UNDO),
         "remove": Verb("Remove", lazy("kobold.verbs", "remove"), UNDO),
         "stamp": Verb("Stamp", lazy("kobold.stamp", "stamp"), lazy("kobold.stamp", "undo")),
+        "explain": Verb("Dictionary", lazy("kobold.explain", "explain")),
     },
     lint=lazy("kobold.verbs", "lint"),
     derive={"subjects": lazy("kobold.rules", "subjects")},
@@ -56,5 +57,6 @@ KIND = Kind(
         "remove": REMOVE,
         "trash": REMOVE,
         "stamp": Command("Stamp", "stamp", keep=stampable),
+        "dict": Command("Dictionary", "explain", keep=in_nook),
     },
 )

@@ -1,0 +1,68 @@
+import pytest
+
+from kobold.stardict import Article, stardict_order, write_dictionary
+from tests import stardict_reader
+
+LIVIA = Article("Livia", "<b>Livia</b> grandmother", ("Livia Drusilla",))
+DRUSUS = Article("Drusus", "<b>Drusus</b> father")
+AUGUSTUS = Article("augustus", "<b>Augustus</b> great-uncle", ("Octavian", "Livia"))
+
+
+@pytest.fixture
+def written(tmp_path):
+    write_dictionary([LIVIA, DRUSUS, AUGUSTUS], tmp_path, "claudius", "Claudius family")
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("words", "expected"),
+    [
+        (["b", "A", "a"], ["A", "a", "b"]),
+        (["Livia", "augustus", "Drusus"], ["augustus", "Drusus", "Livia"]),
+        (["Юлія", "Zeta", "alpha"], ["alpha", "Zeta", "Юлія"]),
+    ],
+)
+def test_words_are_ordered_as_stardict_compares_them(words, expected):
+    assert sorted(words, key=stardict_order) == expected, f"{words} should sort ignoring ASCII case, then by bytes"
+
+
+def test_the_index_lists_headwords_in_stardict_order(written):
+    assert stardict_reader.headwords(written, "claudius") == ["augustus", "Drusus", "Livia"], "the index should be sorted for binary search"
+
+
+@pytest.mark.parametrize(
+    ("word", "expected"),
+    [
+        ("Livia", LIVIA.html),
+        ("Drusus", DRUSUS.html),
+        ("augustus", AUGUSTUS.html),
+        ("Livia Drusilla", LIVIA.html),
+        ("Octavian", AUGUSTUS.html),
+    ],
+)
+def test_a_headword_or_synonym_reads_back_its_article(written, word, expected):
+    assert stardict_reader.lookup(written, "claudius")[word] == expected, f"{word!r} should lead to its own article"
+
+
+def test_a_synonym_that_is_a_headword_elsewhere_is_left_out(written):
+    assert stardict_reader.info(written, "claudius")["synwordcount"] == "2", "a headword should not also be a synonym of another article"
+
+
+def test_the_info_file_describes_what_was_written(written):
+    described = stardict_reader.info(written, "claudius")
+    index_size = (written / "claudius.idx").stat().st_size
+    expected = {
+        "version": "2.4.2",
+        "bookname": "Claudius family",
+        "wordcount": "3",
+        "idxfilesize": str(index_size),
+        "sametypesequence": "h",
+    }
+    assert {key: described[key] for key in expected} == expected, "the .ifo should match the files beside it"
+
+
+def test_definitions_keep_non_ascii_text(tmp_path):
+    write_dictionary([Article("Штірліц", "<b>Штірліц</b> розвідник")], tmp_path, "spring", "Spring")
+    assert stardict_reader.lookup(tmp_path, "spring")["Штірліц"] == "<b>Штірліц</b> розвідник", (
+        "sizes should be counted in bytes, not characters"
+    )
