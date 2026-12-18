@@ -52,6 +52,8 @@ When a book opens that carries a dictionary in its sidecar, the plugin does two 
 
 Each such place gets a dashed underline. Looking a name up, under any of its spellings, removes its underline for that book. **First mentions** in the tools menu switches it off for a book, brings the underlines back, searches again from the page you are on, or shows the same status kobold is told. The search can take a while in a long book, and runs again when the dictionary has been remade.
 
+On a card or drive that is not Mac-formatted, macOS leaves a `._name` file beside each file it writes. The plugin and kobold pass over every name that starts with a dot.
+
 It works in reflowable books, not in pdf or djvu. Its logic is in `firstmention_core.lua` and is tested from pytest under LuaJIT (`lupa`), with KOReader's own modules replaced by stand-ins.
 
 ## In the code
