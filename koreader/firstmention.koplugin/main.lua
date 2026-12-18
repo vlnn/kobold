@@ -14,6 +14,7 @@ local _ = require("gettext")
 local SETTING = "firstmention"
 local SHELF = "kobold"
 local SOURCE = "source.txt"
+local CONNECTED = "connected.txt"
 local DISABLED = "dicts_disabled"
 local MAX_HITS = 5000
 local MAX_PASSES = 8
@@ -83,7 +84,7 @@ end
 function FirstMention:copyChanged(from, to)
     util.makePath(to)
     for _, name in ipairs(names_in(from)) do
-        if core.differs(lfs.attributes(from .. "/" .. name), lfs.attributes(to .. "/" .. name)) then
+        if name ~= CONNECTED and core.differs(lfs.attributes(from .. "/" .. name), lfs.attributes(to .. "/" .. name)) then
             write_file(to .. "/" .. name, read_file(from .. "/" .. name))
         end
     end
@@ -123,6 +124,13 @@ function FirstMention:clearOrphans()
     end
 end
 
+function FirstMention:tellKobold(carried)
+    local mark = carried .. "/" .. CONNECTED
+    if not lfs.attributes(mark) then
+        write_file(mark, os.date("%Y-%m-%d %H:%M") .. "\n")
+    end
+end
+
 function FirstMention:install()
     local carried = self:carried()
     local stem = self:stemOf(carried)
@@ -132,6 +140,7 @@ function FirstMention:install()
     local installed = self:shelf() .. "/" .. stem
     self:copyChanged(carried, installed)
     self:keepForItsBook(installed .. "/" .. stem .. ".ifo", core.bookname(read_file(carried .. "/" .. stem .. ".ifo")))
+    self:tellKobold(carried)
     return carried .. "/" .. stem .. ".terms.tsv"
 end
 

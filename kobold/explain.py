@@ -12,20 +12,15 @@ from hoard.alfred.settings import is_on
 
 from kobold import booktext, companion
 from kobold.callings import chat_of
+from kobold.connected import shelf_of
 from kobold.metadata import read_book
-from kobold.paths import sidecar_of
 from kobold.places import NOOK
 
 WANTED = "KOBOLD_DICTIONARIES"
 GLOSSARIES = "KOBOLD_COMPANIONS"
-SHELF = "kobold"
 REMEMBERED = "companions.json"
 LOG = "dictionary.log"
 GUESSED = "guessed"
-
-
-def shelf_of(book: Path) -> Path:
-    return sidecar_of(book) / SHELF
 
 
 def wanted(ctx) -> bool:

@@ -5,7 +5,7 @@ from hoard import api
 from hoard.items import Item
 from hoard.testing import make_epub
 
-from kobold import KIND, companion, explain, sidecars
+from kobold import KIND, companion, connected, explain, sidecars
 from kobold.wikidata import Person, Work
 from tests import stardict_reader
 
@@ -214,3 +214,12 @@ def test_the_command_line_makes_a_dictionary_and_says_each_step(device, mocker, 
     said = capsys.readouterr().out
     assert "'I, Claudius' by 'Robert Graves'" in said and "Wikidata work Q135215" in said, "the book as read and what was found for it"
     assert (device / "Nook" / "claudius.sdr" / "kobold" / "claudius.ifo").exists(), "the dictionary is written beside the book"
+
+
+def test_a_remade_dictionary_has_to_be_connected_again(ctx, device, wikidata_unasked):
+    wikidata_unasked.return_value = online()
+    book = device / "Nook" / "claudius.epub"
+    act(ctx, "explain", "I, Claudius")
+    (connected.shelf_of(book) / connected.MARK).write_text("2026-12-18 10:00")
+    act(ctx, "explain", "I, Claudius")
+    assert connected.note_at(book) == connected.WAITING, "the reader has not seen the new dictionary yet"

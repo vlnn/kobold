@@ -47,6 +47,7 @@ It prints the title, author and language as read from the file and each step aft
 When a book opens that carries a dictionary in its sidecar, the plugin does two things.
 
 - **It installs the dictionary on the device**: the files are copied into KOReader's `data/dict/kobold/<book id>/`, again whenever kobold has remade them. The dictionary is set as preferred for this book and switched off for all others, so a name in another book is not answered from it. A copy whose book is gone from the device is removed the next time any book opens.
+- **It tells kobold**: it leaves `connected.txt` in the sidecar's `kobold` folder, which syncs back with the book. The side pane of a nook book then reads **✓ dictionary in use on the reader**; before that it reads **○ dictionary made · open the book on the reader to connect it**, and **– no dictionary** when none was made. A remade dictionary has to be connected again.
 - **It underlines first mentions**: it searches the book once for the words in the `*.terms.tsv` and remembers, in the book's sidecar, where each headword first appears.
 
 The first mention of each name gets a dashed underline. Looking a name up, under any of its spellings, removes its underline for that book. **First mentions** in the tools menu switches it off for a book, brings the underlines back, or searches again; it also searches again when the dictionary has been remade.

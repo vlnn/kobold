@@ -152,7 +152,7 @@ TOPICS = (
             "Long-press a name in KOReader and it says who that is, by kinship to the narrator when there is one.",
             "Make its dictionary builds it again: after you put a glossary for the book into the companions folder, "
             "or when Wikidata could not be reached. The dictionary is kept in the book's sidecar and travels with it; "
-            "the firstmention plugin in KOReader puts it to use.",
+            "the firstmention plugin in KOReader puts it to use, and the side pane says when it has.",
             "A chat model, when one is set up, is asked which person an unclaimed name means; such names are marked as guessed.",
         ),
         (

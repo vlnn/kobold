@@ -14,6 +14,7 @@
     "s_ring": "{value:self.selected.ring}",
     "s_track": "{value:self.selected.track}",
     "s_reading": "{value:self.selected.reading}",
+    "s_dictionary": "{value:self.selected.dictionary}",
     "s_action": "{value:self.selected.action}",
     "s_locator": "{value:self.selected.locator}",
     "s_hide_all": "{value:self.selected.hide_all}",
@@ -55,6 +56,9 @@
         },
         "d_reading": {
           "text": "{var:s_reading}"
+        },
+        "d_dictionary": {
+          "text": "{var:s_dictionary}"
         },
         "d_action": {
           "text": "{var:s_action}"
