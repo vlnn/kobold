@@ -100,10 +100,14 @@ def tried(found, path: Path, ctx) -> None:
     logged(ctx, found.entity.title, said)
 
 
+def missed(found, path: Path, ctx) -> None:
+    logged(ctx, found.entity.title, [f"{path.name} is not in the nook any more: bring the book back first"])
+
+
 def explain(founds, ctx) -> list:
     for found in founds:
         if locator := found.locator_in(NOOK):
-            tried(found, Path(locator), ctx)
+            (tried if os.path.isfile(locator) else missed)(found, Path(locator), ctx)
     return []
 
 

@@ -5,7 +5,7 @@ import pytest
 from hoard import api
 from hoard.items import Head, Items
 
-from kobold import KIND, cells, latest, menus, scope, verbs, views, window
+from kobold import KIND, absent, cells, latest, menus, scope, verbs, views, window
 
 NOW = 1_700_100_000
 
@@ -782,3 +782,31 @@ def test_the_menu_of_a_book_still_in_the_nook_leads_with_open(shelved):
     assert menu_titles(window.menu("one", "", uid_of(shelved, "", "Ubik"), ctx=shelved))[0] == "Open", (
         "a book that is there opens as before"
     )
+
+
+@pytest.mark.parametrize(
+    ("locator", "nook"),
+    [
+        ("{nook}/gone.fb2", "{nook}"),
+        ("{nook}/gone.fb2", "{nook}/"),
+        ("{nook}//gone.fb2", "{nook}"),
+        ("{nook}/gone.fb2", "{nook}/../Nook"),
+    ],
+)
+def test_a_missing_nook_file_is_gone_however_the_root_is_spelled(tmp_path, locator, nook):
+    (tmp_path / "Nook").mkdir()
+    placed = str(tmp_path / "Nook")
+    assert absent.is_gone(locator.format(nook=placed), nook.format(nook=placed)), (
+        "a trailing slash in the device root should not hide a removed book"
+    )
+
+
+@pytest.mark.parametrize(
+    ("locator", "why"),
+    [("{nook}/there.fb2", "the file is there"), ("{nook}/deeper/gone.fb2", "it is not a nook file"), ("", "there is no file to speak of")],
+)
+def test_a_file_is_not_gone_when(tmp_path, locator, why):
+    (tmp_path / "Nook").mkdir()
+    (tmp_path / "Nook" / "there.fb2").write_text("")
+    placed = str(tmp_path / "Nook")
+    assert not absent.is_gone(locator.format(nook=placed), placed), f"not gone when {why}"
