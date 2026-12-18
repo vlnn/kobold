@@ -14,7 +14,7 @@ from kobold.lint import exact_duplicates, title_duplicates
 from kobold.model import Operation, Placed, Row
 from kobold.naming import canonical_name, destination, known_authors, shelves
 from kobold.paths import beneath, nfc
-from kobold.places import DEVICE, LIBRARY, NOOK, VAULT, device_sightings, has_genre, is_unfinished, on_device, stampable
+from kobold.places import DEVICE, LIBRARY, NOOK, VAULT, device_sightings, has_genre, is_still_in_nook, is_unfinished, on_device, stampable
 from kobold.plan import DUPS, EXECUTABLE, plan
 from kobold.roots import device_root
 from kobold.scan import PARTIAL_SUFFIX, book_format, iter_junk
@@ -61,7 +61,7 @@ def nook_target(found, locator: str, ctx, authors: frozenset) -> str:
 
 
 def bringing(found, ctx, authors: frozenset) -> Step | None:
-    if found.on(NOOK):
+    if is_still_in_nook(found):
         return None
     if vault := reachable(found, VAULT):
         return Step("move", found.entity.id, vault, nook_target(found, vault, ctx, authors), "to the nook")
@@ -79,7 +79,7 @@ def picker_for(founds) -> str | None:
 
 def leaving_shelf(founds, ctx) -> None:
     for found in founds:
-        if found.on(VAULT) and not found.on(NOOK):
+        if found.on(VAULT) and not is_still_in_nook(found):
             rules.leaving_shelf(found, ctx)
 
 

@@ -23,6 +23,8 @@ Nothing on the device. Alfred runs `kb` afresh for every key, and a card or disk
 - **Each nook book's progress, the vault's genre folders and KOReader's last book** (the seed of **More like the last book**) are noted by every update in `seen.json` in the cache folder, and read from there while the device is left asleep. Clearing the cache leaves rows without progress until the next update.
 - **The library folders** are looked at on every keystroke as before; they are on the Mac's own disk.
 
+A book removed on the reader stays in the list as a nook book until the next update, since the list does not look at the card. ↩ does look: when the file is gone and the nook is there, **Open** becomes **To the nook** for a book the vault or the library still has, and starts an update for a book with no other copy. **To the nook** itself checks the file too, so it copies again over a stale index. A sidecar the reader left behind is kept, and a dictionary in it is replaced only when a new one was made.
+
 An update is the background one, started by **Update the index** or by a `kb` typed more than ten minutes after the last, and the one that ends every ↩ that changes something: to the nook, `kb done`, `kb remove`, `kb fix`, undo. Those read the device as it is, and so does `kb fix` while it lists its plan.
 
 ## What an action reads

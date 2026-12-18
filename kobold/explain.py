@@ -58,8 +58,10 @@ def lookups_for(ctx) -> companion.Lookups:
 
 
 def replaced(folder: Path, reading, subjects: list) -> int:
+    if not subjects:
+        return 0
     shutil.rmtree(folder, ignore_errors=True)
-    return len(companion.write_companion(reading, subjects, folder)) if subjects else 0
+    return len(companion.write_companion(reading, subjects, folder))
 
 
 def explained(reading: companion.Reading, path: Path, ctx, say) -> int:
