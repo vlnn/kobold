@@ -189,6 +189,7 @@ def cell(uid: str, title: str, subtitle: str, image: dict, verb_label: str, loca
         "meta": "",
         "genre": "",
         "reading": "",
+        "dictionary": "",
         **lights([]),
         **hidden_panels(uid),
     }
@@ -212,6 +213,7 @@ def book_cell(item: Item, lead: str, facts: dict) -> dict:
         "meta": joined(facts.get("series", ""), facts.get("year", ""), facts.get("format", "")),
         "genre": joined(lead, facts.get("genre", "")),
         "reading": reading_note(facts),
+        "dictionary": facts.get("dictionary", ""),
         **lights(places),
     }
 

@@ -15,6 +15,7 @@ PANE = (
     ("d_ring", "colour", "ring"),
     ("d_ring", "background", "track"),
     ("d_reading", "text", "reading"),
+    ("d_dictionary", "text", "dictionary"),
     ("d_action", "text", "action"),
     ("d_path", "text", "locator"),
     *((scope.view(name), "hidden", scope.key(name)) for name in scope.SCOPES),

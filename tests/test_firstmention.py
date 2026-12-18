@@ -254,3 +254,21 @@ def test_switching_off_stops_underlining(reader):
     plugin, paint, _ = reader()
     plugin.toggle(plugin)
     assert paint() == 0, "a book switched off should show no marks"
+
+
+def test_connecting_a_dictionary_leaves_a_mark_in_the_sidecar_for_kobold(reader, lua):
+    reader()
+    assert f"{CARRIED}/connected.txt" in files(lua), "the mark syncs back with the book, so kobold can show the dictionary is in use"
+    assert f"{INSTALLED}/connected.txt" not in files(lua), "the mark is for the sidecar, not for KOReader's folder"
+
+
+def test_the_mark_is_written_once(reader, lua):
+    reader()
+    stamp = lua.globals().MTIMES[f"{CARRIED}/connected.txt"]
+    reader()
+    assert lua.globals().MTIMES[f"{CARRIED}/connected.txt"] == stamp, "rewriting it on every opening would make the sync busy for nothing"
+
+
+def test_a_book_without_a_dictionary_gets_no_mark(reader, lua):
+    reader("/books/dying inside.epub")
+    assert not any(path.endswith("connected.txt") for path in files(lua)), "nothing was connected"
