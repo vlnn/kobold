@@ -212,7 +212,7 @@ def works_from(response: dict) -> list:
 
 def http_get(url: str) -> str:
     request = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "application/sparql-results+json"})
-    with urllib.request.urlopen(request, timeout=20) as answer:
+    with urllib.request.urlopen(request, timeout=60) as answer:
         return answer.read().decode("utf-8")
 
 

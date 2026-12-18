@@ -183,3 +183,24 @@ def test_the_written_dictionary_answers_and_lists_its_terms(tmp_path):
     assert "Claudius's brother" in found["Germanicus"], "the dictionary is named after the book's id and answers"
     assert {term for term, _ in rows} == set(found), "the plugin marks exactly the words the dictionary answers"
     assert stardict_reader.info(tmp_path, "f00")["bookname"] == "I, Claudius (kobold)", "KOReader shows whose dictionary it is"
+
+
+def test_a_title_is_searched_in_each_language_until_a_work_fits():
+    asked = []
+
+    def works(title, languages):
+        asked.append(languages)
+        return [Work("Q135215", ("Robert Graves",))] if languages[0] == "en" else []
+
+    looked = Lookups(works=works, cast=lambda *_: CAST, family=lambda *_: FAMILY)
+    cast = companion.detected(reading(language="ru"), looked)
+    assert asked == [("ru", "en"), ("en", "ru")] and cast.root == "c", "a file that names the wrong language should still find its book"
+
+
+def test_the_model_is_asked_about_people_by_name_and_kinship_only(mocker):
+    ask = mocker.Mock(return_value={"names": []})
+    companion.subjects_for(reading(), lookups(ask))
+    shown = ask.call_args.args[1]
+    assert "l: Livia — Claudius's paternal grandmother" in shown and "first Roman empress" not in shown, (
+        "a short line per person keeps the question small"
+    )

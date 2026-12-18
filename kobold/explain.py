@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import shutil
 import sys
+import time
 from pathlib import Path
 
 from hoard.alfred.settings import is_on
@@ -18,6 +20,7 @@ WANTED = "KOBOLD_DICTIONARIES"
 GLOSSARIES = "KOBOLD_COMPANIONS"
 SHELF = "kobold"
 REMEMBERED = "companions.json"
+LOG = "dictionary.log"
 GUESSED = "guessed"
 
 
@@ -64,24 +67,40 @@ def replaced(folder: Path, reading, subjects: list) -> int:
     return len(companion.write_companion(reading, subjects, folder)) if subjects else 0
 
 
-def explained(found, path: Path, ctx) -> int:
-    reading = reading_of(found, path)
+def explained(reading: companion.Reading, path: Path, ctx, say) -> int:
     if not reading.text:
+        say(f"no text could be read from {path.name}")
         return 0
-    subjects, guesses = companion.subjects_for(reading, lookups_for(ctx), ctx.setting(GLOSSARIES), guesses_kept(ctx, reading.id))
-    note(ctx, reading.id, guesses)
+    kept = guesses_kept(ctx, reading.id)
+    subjects, guesses = companion.subjects_for(reading, lookups_for(ctx), ctx.setting(GLOSSARIES), kept, say)
+    if guesses is not None:
+        note(ctx, reading.id, guesses)
     return replaced(shelf_of(path), reading, subjects)
 
 
-def told(title: str, count: int) -> None:
-    print(f"dictionary: {title}: {count} articles" if count else f"dictionary: {title}: nothing to explain", file=sys.stderr)
+def log_path(ctx) -> Path:
+    return Path(ctx.data) / LOG
+
+
+def logged(ctx, title: str, lines: list) -> None:
+    stamped = [f"{time.strftime('%Y-%m-%d %H:%M')}  {title}: {line}" for line in lines]
+    print("\n".join(f"dictionary: {line}" for line in stamped), file=sys.stderr)
+    log_path(ctx).parent.mkdir(parents=True, exist_ok=True)
+    with log_path(ctx).open("a", encoding="utf-8") as log:
+        log.write("".join(f"{line}\n" for line in stamped))
+
+
+def outcome(count: int, path: Path) -> str:
+    return f"{count} articles in {shelf_of(path)}" if count else "nothing to explain, no dictionary written"
 
 
 def tried(found, path: Path, ctx) -> None:
+    said: list = []
     try:
-        told(found.entity.title, explained(found, path, ctx))
+        said.append(outcome(explained(reading_of(found, path), path, ctx, said.append), path))
     except Exception as error:  # a dictionary is a nicety; a book must still arrive without one
-        print(f"dictionary: {found.entity.title}: {error}", file=sys.stderr)
+        said.append(f"failed: {error!r}")
+    logged(ctx, found.entity.title, said)
 
 
 def explain(founds, ctx) -> list:
@@ -96,3 +115,27 @@ def on_arrival(arrivals, ctx) -> None:
         for found, target in arrivals:
             if os.path.isfile(target):
                 tried(found, Path(target), ctx)
+
+
+def reading_at(path: Path) -> companion.Reading:
+    book = read_book(path, path.parent)
+    return companion.Reading(path.stem, book.title, ", ".join(book.authors), book.language, booktext.text_of(path))
+
+
+def arguments(argv=None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="kobold.explain", description="Make one book's dictionary and say each step.")
+    parser.add_argument("book", type=Path, help="an epub or fb2 file")
+    parser.add_argument("--companions", default="", help="a folder of glossaries for it")
+    return parser.parse_args(argv)
+
+
+def main(argv=None) -> None:
+    chosen = arguments(argv)
+    reading = reading_at(chosen.book)
+    print(f"{reading.title!r} by {reading.authors!r}, language {reading.language!r}, {len(reading.text)} characters of text")
+    subjects, _ = companion.subjects_for(reading, companion.Lookups(), chosen.companions, None, print)
+    print(outcome(replaced(shelf_of(chosen.book), reading, subjects), chosen.book))
+
+
+if __name__ == "__main__":
+    main()
