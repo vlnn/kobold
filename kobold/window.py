@@ -11,7 +11,7 @@ from typing import Callable
 from hoard import api, cli
 from hoard.items import Head, Item, Items
 
-from kobold import KIND, actions, cells, dashboard, guide, home, latest, menus, mosaic, opened, scope, selection, views
+from kobold import KIND, absent, actions, cells, dashboard, guide, home, latest, menus, mosaic, opened, scope, selection, views
 from kobold.facts import WINDOW_KIND, unpacked
 from kobold.menus import ALL, COPY, EVERY, FIX, LOOK, ONE
 from kobold.pane import pane_of
@@ -392,6 +392,10 @@ def carried_out(verb: str, arg: str, ctx) -> tuple:
     return (started(verb), None) if verb in cli.BACKGROUND else acted(KIND, verb, [arg], ctx)
 
 
+def as_it_stands(verb: str | None, row, ctx) -> str | None:
+    return absent.standing_in(verb, row, api.context(KIND, ctx)) if verb == OPEN else verb
+
+
 def without_keyword(query: str) -> str:
     keyword = f"{KIND.keyword} "
     return query[len(keyword) :] if query.startswith(keyword) else query
@@ -449,7 +453,7 @@ def copied(locator: str, spot: Spot, ctx) -> dict:
 def for_one(verb: str, row: Item, ctx) -> tuple:
     if verb == FIX:
         return acted(selection.fixing(selection.only(row.id)), "apply", ["plan:"], ctx)
-    return acted(KIND, verb, [row.id], ctx)
+    return carried_out(verb, row.id, ctx)
 
 
 def for_all(verb: str, arg: str, query: Query, ctx) -> tuple:
@@ -475,6 +479,7 @@ def done_to_book(verb: str, spot: Spot, ctx) -> dict:
     if verb == LOOK:
         previewed(book)
         return moved(next_spot(spot, None), spot, "", ctx)
+    verb = as_it_stands(verb, book, ctx)
     return finished(verb, for_one(verb, book, ctx), book, spot, ctx)
 
 
@@ -503,7 +508,7 @@ def act(
         return read(row, spot, ctx) if key == DEFAULT else {}
     if isinstance(row, Head) and row.complete and key == DEFAULT:
         return moved(Spot(view=row.complete), spot, "", ctx)
-    verb = verb_for(row, key) if row else None
+    verb = as_it_stands(verb_for(row, key), row, ctx) if row else None
     if not verb:
         return {}
     return finished(verb, carried_out(verb, arg_for(row), ctx), row, spot, ctx)

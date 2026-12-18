@@ -106,6 +106,41 @@ def test_a_library_book_is_copied_into_the_nook(ctx, device, library, alfred):
     assert not (device / "Nook" / "Delany, Samuel R. - Nova (1968).epub").exists(), "undoing an import removes the copy"
 
 
+NOVA_IN_NOOK = "Nook/Delany, Samuel R. - Nova (1968).epub"
+
+
+@pytest.fixture
+def removed_on_the_reader(ctx, device, alfred) -> Path:
+    act(ctx, "to_nook", "Nova")
+    (device / NOVA_IN_NOOK).unlink()
+    return device / NOVA_IN_NOOK
+
+
+def test_a_row_of_a_book_removed_on_the_reader_still_comes_from_the_index(ctx, removed_on_the_reader):
+    assert books(ctx)["Nova"].verb == "open", "listing leaves the card asleep, so the row waits for the next update"
+
+
+def test_a_book_removed_on_the_reader_is_copied_to_the_nook_again(ctx, removed_on_the_reader, library):
+    assert act(ctx, "to_nook", "Nova") == "To the nook: Nova", "the notification should name the book"
+    assert removed_on_the_reader.is_file(), "the copy should be back in the nook"
+    assert (library / "Delany" / "Nova.epub").is_file(), "the library keeps its file"
+
+
+def test_a_book_removed_on_the_reader_comes_back_beside_the_sidecar_it_left(ctx, removed_on_the_reader):
+    kept = removed_on_the_reader.with_suffix(".sdr") / "kobold" / "f00.ifo"
+    kept.parent.mkdir(parents=True)
+    kept.write_text("left by the reader")
+    act(ctx, "to_nook", "Nova")
+    assert removed_on_the_reader.is_file() and kept.is_file(), (
+        "the book returns beside its sidecar, and a rebuild that finds nothing keeps the dictionary there"
+    )
+
+
+def test_a_book_in_a_nook_that_is_not_connected_is_not_taken_for_removed(ctx, removed_on_the_reader, device, tmp_path):
+    device.rename(tmp_path / "unplugged")
+    assert act(ctx, "to_nook", "Nova") == "To the nook: nothing to do", "without the reader there is no telling, so the index is believed"
+
+
 def test_a_nook_book_is_already_there(ctx):
     assert act(ctx, "to_nook", "Ubik") == "To the nook: nothing to do", "a nook book should stay where it is"
 

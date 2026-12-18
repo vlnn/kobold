@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 NOOK, VAULT, LIBRARY = "nook", "vault", "library"
 DEVICE = (NOOK, VAULT)
 UNFINISHED = "unfinished"
@@ -28,6 +30,15 @@ def has_genre(found) -> bool:
 
 def in_nook(found) -> bool:
     return found.on(NOOK)
+
+
+def is_gone(sighting) -> bool:
+    return bool(sighting.reachable and sighting.locator) and not os.path.exists(sighting.locator)
+
+
+def is_still_in_nook(found) -> bool:
+    # for a verb to ask: the index keeps a book removed on the reader until the next update
+    return any(sighting.storage == NOOK and not is_gone(sighting) for sighting in found.sightings)
 
 
 def removable(found) -> bool:

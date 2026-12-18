@@ -719,3 +719,44 @@ def test_the_arrow_does_nothing_in_a_menu(shelved):
     opened_menu = window.menu("one", "nova", nova, ctx=shelved)
     first = rows_of(opened_menu)[0]["uid"]
     assert window.expand("", first, opened_menu["variables"]["view"], ctx=shelved) == {}, "a menu entry is not something to search for"
+
+
+NOVA_IN_NOOK = "Nook/Delany, Samuel R. - Nova (1968).epub"
+
+
+@pytest.fixture
+def nova_removed_on_the_reader(shelved, kobo) -> str:
+    api.act(KIND, "to_nook", [uid_of(shelved, "", "Nova")], shelved, follow_up=lambda then: None)
+    (kobo / NOVA_IN_NOOK).unlink()
+    return uid_of(shelved, "", "Nova")
+
+
+def test_return_on_a_book_removed_on_the_reader_brings_it_back(shelved, kobo, opened, nova_removed_on_the_reader):
+    document = window.act("default", "", nova_removed_on_the_reader, ctx=shelved)
+    opened.assert_not_called()
+    assert (kobo / NOVA_IN_NOOK).is_file(), "↩ should do what it does for a book that is not in the nook"
+    assert ids(document)["status"]["text"] == "To the nook: Nova", "and the footer should say so"
+
+
+def test_open_in_the_menu_of_a_book_removed_on_the_reader_brings_it_back(shelved, kobo, opened, nova_removed_on_the_reader):
+    chosen_from(window.menu("one", "", nova_removed_on_the_reader, ctx=shelved), "Open", shelved)
+    opened.assert_not_called()
+    assert (kobo / NOVA_IN_NOOK).is_file(), "the menu's Open should bring it back as ↩ does"
+
+
+def test_return_on_a_book_gone_for_good_updates_the_index(shelved, kobo, opened, mocker):
+    spawn = mocker.patch("hoard._worker.spawn", return_value=True)
+    ubik = uid_of(shelved, "", "Ubik")
+    (kobo / "Nook" / "ubik.epub").unlink()
+    document = window.act("default", "", ubik, ctx=shelved)
+    opened.assert_not_called()
+    assert spawn.call_args.args[:2] == ("kobold", "update"), "a book with no other copy should leave the list"
+    assert ids(document)["status"]["text"] == "Updating the index", "and the footer should say what is going on"
+
+
+def test_return_on_a_nook_book_is_left_to_the_index_when_the_reader_is_away(shelved, kobo, opened, tmp_path, mocker):
+    spawn = mocker.patch("hoard._worker.spawn", return_value=True)
+    ubik = uid_of(shelved, "", "Ubik")
+    kobo.rename(tmp_path / "unplugged")
+    window.act("default", "", ubik, ctx=shelved)
+    spawn.assert_not_called()
