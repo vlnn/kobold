@@ -222,7 +222,7 @@ def book_cell(item: Item, lead: str, facts: dict) -> dict:
 
 
 def plain_cell(item: Item) -> dict:
-    image = symbol(VERB_SYMBOLS.get(item.verb, "doc"))
+    image = cover(item.icon) if item.icon else symbol(VERB_SYMBOLS.get(item.verb, "doc"))
     return cell(item.id, item.title, item.subtitle, image, plain_keys(item), item.locator or "")
 
 
