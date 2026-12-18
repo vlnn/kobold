@@ -1,7 +1,5 @@
 local core = {}
 
-local POSSESSIVES = { ["'s"] = true, ["\226\128\153s"] = true }
-
 function core.trimmed(text)
     return (text:gsub("^%s+", ""):gsub("%s+$", ""))
 end
@@ -76,9 +74,19 @@ function core.pattern(terms)
     return table.concat(alternatives, "|")
 end
 
+function core.bare(text)
+    local quoted = (text or ""):gsub("\226\128[\147\148\152\153\156\157\166]", "")
+    local angled = quoted:gsub("\194[\171\187]", "")
+    return (angled:gsub("[%p%s]", ""))
+end
+
+function core.without_possessive(suffix)
+    local plain = (suffix or ""):gsub("^'s", "")
+    return (plain:gsub("^\226\128\153s", ""))
+end
+
 function core.is_whole_word(hit)
-    local suffix = hit.matched_word_suffix
-    return hit.matched_word_prefix == nil and (suffix == nil or POSSESSIVES[suffix] == true)
+    return core.bare(hit.matched_word_prefix) == "" and core.bare(core.without_possessive(hit.matched_word_suffix)) == ""
 end
 
 function core.terms_left(entries, marked)
@@ -91,34 +99,82 @@ function core.terms_left(entries, marked)
     return terms
 end
 
-function core.collect(hits, by_term, marked, marks)
-    local added = 0
-    for _, hit in ipairs(hits) do
-        local headword = by_term[hit.matched_text]
-        if headword and not marked[headword] and core.is_whole_word(hit) then
-            marked[headword] = true
-            table.insert(marks, { headword = headword, pos0 = hit.start, pos1 = hit["end"] })
-            added = added + 1
+function core.unmarked(terms, by_term, marked)
+    local left = {}
+    for _, term in ipairs(terms) do
+        if not marked[by_term[term]] then
+            table.insert(left, term)
         end
     end
-    return added
+    return left
 end
 
-function core.first_mentions(search, entries, max_hits, max_passes)
-    local by_term = core.headwords_by_term(entries)
-    local marks, marked = {}, {}
-    for _ = 1, max_passes do
-        local terms = core.terms_left(entries, marked)
-        if #terms == 0 then
-            break
+function core.halves(terms)
+    local first, second = {}, {}
+    for index, term in ipairs(terms) do
+        table.insert(index <= #terms / 2 and first or second, term)
+    end
+    return first, second
+end
+
+function core.collect(hits, by_term, marked, marks, counts)
+    for _, hit in ipairs(hits) do
+        local headword = by_term[hit.matched_text]
+        if headword and not marked[headword] and core.is_whole_word(hit) and counts(hit) then
+            marked[headword] = true
+            table.insert(marks, { headword = headword, pos0 = hit.start, pos1 = hit["end"] })
         end
-        local hits = search(core.pattern(terms)) or {}
-        local added = core.collect(hits, by_term, marked, marks)
-        if added == 0 or #hits < max_hits then
-            break
+    end
+end
+
+function core.narrower(terms, left)
+    if #left > 1 then
+        return { core.halves(left) }
+    end
+    return (#left == 1 and #terms > 1) and { left } or {}
+end
+
+function core.everything()
+    return true
+end
+
+function core.first_mentions(search, entries, max_hits, max_searches, counts)
+    local by_term = core.headwords_by_term(entries)
+    local marks, marked, searches = {}, {}, 0
+    local queue = { core.terms_left(entries, marked) }
+    while #queue > 0 and searches < max_searches do
+        local terms = core.unmarked(table.remove(queue, 1), by_term, marked)
+        if #terms > 0 then
+            searches = searches + 1
+            local hits = search(core.pattern(terms)) or {}
+            core.collect(hits, by_term, marked, marks, counts or core.everything)
+            if #hits >= max_hits then
+                for _, group in ipairs(core.narrower(terms, core.unmarked(terms, by_term, marked))) do
+                    table.insert(queue, group)
+                end
+            end
         end
     end
     return marks
+end
+
+function core.headword_count(entries)
+    local seen, count = {}, 0
+    for _, entry in ipairs(entries) do
+        if not seen[entry.headword] then
+            seen[entry.headword] = true
+            count = count + 1
+        end
+    end
+    return count
+end
+
+function core.report(names, marked, problem)
+    local lines = { "connected", "names " .. names, "marked " .. marked }
+    if problem then
+        table.insert(lines, "problem " .. (problem:gsub("%s+", " ")))
+    end
+    return table.concat(lines, "\n") .. "\n"
 end
 
 function core.still_unexplained(marks, looked_up)

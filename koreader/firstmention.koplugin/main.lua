@@ -17,7 +17,7 @@ local SOURCE = "source.txt"
 local CONNECTED = "connected.txt"
 local DISABLED = "dicts_disabled"
 local MAX_HITS = 5000
-local MAX_PASSES = 8
+local MAX_SEARCHES = 24
 local MATCH_ACROSS_TEXT_NODES = 0x0001
 
 local FirstMention = WidgetContainer:extend{
@@ -124,10 +124,14 @@ function FirstMention:clearOrphans()
     end
 end
 
-function FirstMention:tellKobold(carried)
-    local mark = carried .. "/" .. CONNECTED
-    if not lfs.attributes(mark) then
-        write_file(mark, os.date("%Y-%m-%d %H:%M") .. "\n")
+function FirstMention:tellKobold()
+    if not self.carried_from then
+        return
+    end
+    local mark = self.carried_from .. "/" .. CONNECTED
+    local status = self:status()
+    if read_file(mark) ~= status then
+        write_file(mark, status)
     end
 end
 
@@ -140,7 +144,7 @@ function FirstMention:install()
     local installed = self:shelf() .. "/" .. stem
     self:copyChanged(carried, installed)
     self:keepForItsBook(installed .. "/" .. stem .. ".ifo", core.bookname(read_file(carried .. "/" .. stem .. ".ifo")))
-    self:tellKobold(carried)
+    self.carried_from = carried
     return carried .. "/" .. stem .. ".terms.tsv"
 end
 
@@ -160,12 +164,20 @@ function FirstMention:searchBook(pattern)
     return self.ui.document:findAllText(pattern, false, 0, MAX_HITS, true, MATCH_ACROSS_TEXT_NODES)
 end
 
+function FirstMention:isAhead(top)
+    return function(hit)
+        local at = self.ui.document:getPosFromXPointer(hit.start)
+        return at ~= nil and at >= top
+    end
+end
+
 function FirstMention:findFirstMentions(entries)
-    local notice = InfoMessage:new{ text = _("Finding first mentions… (tap to cancel)") }
+    local notice = InfoMessage:new{ text = _("Finding the names ahead… (tap to cancel)") }
     UIManager:show(notice)
     UIManager:forceRePaint()
+    local ahead = self:isAhead(self.ui.document:getCurrentPos())
     local completed, marks = Trapper:dismissableRunInSubprocess(function()
-        return core.first_mentions(function(pattern) return self:searchBook(pattern) end, entries, MAX_HITS, MAX_PASSES)
+        return core.first_mentions(function(pattern) return self:searchBook(pattern) end, entries, MAX_HITS, MAX_SEARCHES, ahead)
     end, notice)
     UIManager:close(notice)
     return completed and marks or nil
@@ -184,6 +196,7 @@ function FirstMention:refreshMarks(force)
         return
     end
     local entries = core.parse_terms(read_file(terms_file))
+    self.names = core.headword_count(entries)
     self.by_term = core.headwords_by_term(entries)
     local signature = self:signatureOf(terms_file)
     if force or self.settings.signature ~= signature or not self.settings.marks then
@@ -192,6 +205,17 @@ function FirstMention:refreshMarks(force)
             self:rememberMarks(signature, marks)
         end
     end
+end
+
+function FirstMention:status()
+    return core.report(self.names or 0, #(self.settings.marks or {}), self.problem)
+end
+
+function FirstMention:refresh(force)
+    local ok, problem = pcall(self.refreshMarks, self, force)
+    self.problem = not ok and tostring(problem) or nil
+    self:tellKobold()
+    self:repaint()
 end
 
 function FirstMention:save()
@@ -210,10 +234,7 @@ function FirstMention:onReaderReady()
     self.settings.looked_up = self.settings.looked_up or {}
     self.view:registerViewModule(SETTING, { paintTo = function(_, bb) self:paintMarks(bb) end })
     if not self.settings.disabled then
-        UIManager:nextTick(function()
-            self:refreshMarks(false)
-            self:repaint()
-        end)
+        UIManager:nextTick(function() self:refresh(false) end)
     end
 end
 
@@ -264,7 +285,7 @@ function FirstMention:toggle()
     self.settings.disabled = not self.settings.disabled or nil
     self:save()
     if not self.settings.disabled then
-        self:refreshMarks(false)
+        self:refresh(false)
     end
     self:repaint()
 end
@@ -276,8 +297,11 @@ function FirstMention:forgetLookups()
 end
 
 function FirstMention:rescan()
-    self:refreshMarks(true)
-    self:repaint()
+    self:refresh(true)
+end
+
+function FirstMention:showStatus()
+    UIManager:show(InfoMessage:new{ text = self:status() })
 end
 
 function FirstMention:addToMainMenu(menu_items)
@@ -296,8 +320,12 @@ function FirstMention:addToMainMenu(menu_items)
                 callback = function() self:forgetLookups() end,
             },
             {
-                text = _("Search this book again"),
+                text = _("Search again from this page"),
                 callback = function() self:rescan() end,
+            },
+            {
+                text = _("Status"),
+                callback = function() self:showStatus() end,
             },
         },
     }
