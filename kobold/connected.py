@@ -18,7 +18,7 @@ def shelf_of(book: Path) -> Path:
 
 
 def is_made(book: Path) -> bool:
-    return any(shelf_of(book).glob("*.ifo"))
+    return any(not found.name.startswith(".") for found in shelf_of(book).glob("*.ifo"))
 
 
 def told(book: Path) -> dict | None:

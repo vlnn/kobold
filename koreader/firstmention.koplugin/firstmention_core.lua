@@ -23,6 +23,10 @@ function core.parse_terms(text)
     return entries
 end
 
+function core.is_hidden(name)
+    return name:sub(1, 1) == "."
+end
+
 function core.bookname(ifo_text)
     return (ifo_text or ""):match("\nbookname=(.-)\r?\n")
 end
