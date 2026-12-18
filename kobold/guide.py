@@ -162,11 +162,12 @@ TOPICS = (
     ),
     Topic(
         "Covers",
-        "Cover… in a book's menu offers pictures from Open Library, Wikipedia and your own folder · for a whole search it fills in the missing ones",
+        "Cover… in a book's menu offers pictures from Open Library, Wikipedia and your folder · for a whole search it fills in missing ones",
         (
             "Cover… lists the covers Open Library has under the book's title and author, the pictures of the Wikipedia pages "
             "that title finds (the Ukrainian and Russian ones too for a Cyrillic title), and the newest pictures of your "
-            "covers folder when one is set. A Wikipedia picture may be a film poster: its row says which page it is from. Each row shows its picture and size; ↩ puts it into the epub or fb2 on the reader, "
+            "covers folder when one is set. A Wikipedia picture may be a film poster: its row says which page it is from. "
+            "Each row shows its picture and size; ↩ puts it into the epub or fb2 on the reader, "
             "in place of the cover it had. A pdf, djvu or mobi is not rewritten: its picture goes beside it as cover.jpg in "
             "the book's sidecar, where KOReader takes it for the cover. Undo puts everything back as it was.",
             "For every book of a search, Find covers looks only at books with no cover or a poor one: smaller than 300 pixels "
