@@ -14,6 +14,8 @@ SET = "set_cover"
 FOUND = "found.json"
 FOLDER = "KOBOLD_COVERS"
 MOST_OWN = 12
+MOST_PRINTED = 12
+WORKS_OPENED = 2
 AT_ONCE = 8
 NOTHING = Head(
     "none", "No covers found", "Open Library and Wikipedia have none under this title · pictures in the covers folder are offered too"
@@ -39,11 +41,11 @@ def described(candidate: coverlookup.Candidate, picture: bytes) -> str:
     return " · ".join(part for part in (candidate.title, candidate.authors, measured(picture)) if part)
 
 
-def asked(search, title: str, authors: str) -> list:
+def asked(search, *about) -> list:
     try:
-        return search(title, authors)
+        return search(*about)
     except (OSError, ValueError) as error:
-        print(f"cover: {title}: {error!r}", file=sys.stderr)
+        print(f"cover: {about[0]}: {error!r}", file=sys.stderr)
         return []
 
 
@@ -54,16 +56,26 @@ def pictured(candidate: coverlookup.Candidate, look: coverlookup.Lookups) -> byt
         return b""
 
 
-def candidates(title: str, authors: str, look: coverlookup.Lookups, pool) -> list:
-    found = pool.map(lambda search: asked(search, title, authors), (look.search, look.more))
-    return [candidate for answer in found for candidate in answer]
+def printed_as(work: coverlookup.Candidate, wanted: tuple, look: coverlookup.Lookups) -> list:
+    return asked(look.editions, work.key, wanted)
 
 
-def safely_looked_up(title: str, authors: str, look: coverlookup.Lookups, folder: Path) -> list:
+def expanded(works: list, title: str, authors: str) -> list:
+    return (covers.fitting(works, title, authors) or works)[:WORKS_OPENED]
+
+
+def candidates(title: str, authors: str, wanted: tuple, look: coverlookup.Lookups, pool) -> list:
+    works, pages = pool.map(lambda search: asked(search, title, authors), (look.search, look.more))
+    editions = pool.map(lambda work: printed_as(work, wanted, look), expanded(works, title, authors))
+    printed = [edition for answer in editions for edition in answer]
+    return coverlookup.once_each(printed + works)[:MOST_PRINTED] + pages
+
+
+def safely_looked_up(title: str, authors: str, wanted: tuple, look: coverlookup.Lookups, folder: Path) -> list:
     # the window waits for this, so the sources and then the pictures are fetched side by side
     with ThreadPoolExecutor(AT_ONCE) as pool:
-        wanted = candidates(title, authors, look, pool)
-        drawn = zip(wanted, pool.map(lambda candidate: pictured(candidate, look), wanted))
+        offered = candidates(title, authors, wanted, look, pool)
+        drawn = zip(offered, pool.map(lambda candidate: pictured(candidate, look), offered))
         shown = [(candidate, picture) for candidate, picture in drawn if pictures.is_worth_showing(picture)]
     return [[candidate.source, described(candidate, picture), saved(picture, folder, n)] for n, (candidate, picture) in enumerate(shown)]
 
@@ -84,18 +96,19 @@ def own(folder: str) -> list:
     return [row for row, _ in zip(sized, range(MOST_OWN))]
 
 
-def gathered(book: str, title: str, authors: str, ctx, look: coverlookup.Lookups) -> list:
+def gathered(book: str, title: str, authors: str, wanted: tuple, ctx, look: coverlookup.Lookups) -> list:
     folder = covers.picks_of(book, ctx)
     try:
         return json.loads((folder / FOUND).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         folder.mkdir(parents=True, exist_ok=True)
-    offered = safely_looked_up(title, authors, look, folder)
+    offered = safely_looked_up(title, authors, wanted, look, folder)
     (folder / FOUND).write_text(json.dumps(offered, ensure_ascii=False), encoding="utf-8")
     return offered
 
 
-def rows(book: str, title: str, authors: str, ctx) -> tuple:
-    offered = gathered(book, title, authors, ctx, covers.lookups_for(ctx)) + own(ctx.setting(FOLDER))
+def rows(book: str, title: str, authors: str, locator: str | None, ctx) -> tuple:
+    wanted = coverlookup.preferred(title, covers.language_at(Path(locator)) if locator else "")
+    offered = gathered(book, title, authors, wanted, ctx, covers.lookups_for(ctx)) + own(ctx.setting(FOLDER))
     items = tuple(Item(f"cover:{n}", name, note, icon, icon, SET) for n, (name, note, icon) in enumerate(offered))
     return items or (NOTHING,)
