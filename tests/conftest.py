@@ -34,7 +34,7 @@ def wikidata_unasked(mocker):
 def covers_unasked(mocker):
     from kobold import coverlookup
 
-    offline = coverlookup.Lookups(search=lambda *_: [], picture=lambda *_: b"")
+    offline = coverlookup.Lookups(search=lambda *_: [], picture=lambda *_: b"", more=lambda *_: [])
     return mocker.patch("kobold.covers.lookups_for", return_value=offline)
 
 

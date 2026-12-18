@@ -8,12 +8,13 @@ from pathlib import Path
 
 from hoard.contract import Change
 
-from kobold import coverfile, coverlookup, pictures
+from kobold import coverfile, coverlookup, pictures, sidecover
 from kobold.paths import relative_path
 from kobold.places import coverable, device_sightings
 from kobold.roots import device_root
 
 COVER = "cover"
+BESIDE = "sidecar cover"
 KEPT = "cover-undo"
 PICKS = "coverpick"
 PICKED = "picked"
@@ -64,11 +65,12 @@ def looked_up(title: str, authors: str, look: coverlookup.Lookups) -> bytes:
 
 def copies(found) -> list:
     paths = (Path(sighting.locator) for sighting in device_sightings(found))
-    return [path for path in paths if coverfile.takes_a_cover(path) and path.is_file()]
+    return [path for path in paths if path.is_file()]
 
 
 def is_poor(path: Path) -> bool:
-    return bool(pictures.flaw_of(coverfile.current(path)))
+    # a pdf shows its first page, which cannot be judged from here: such books are left to the picker
+    return coverfile.takes_a_cover(path) and bool(pictures.flaw_of(coverfile.current(path)))
 
 
 def kept_folder(ctx) -> Path:
@@ -90,16 +92,33 @@ def kept(path: Path, book: str, ctx) -> str:
     return name
 
 
+def seen_again(path: Path) -> None:
+    # the index reads a book again only when its file has changed
+    os.utime(path)
+
+
+def beside(path: Path, picture: bytes, book: str, root: Path, ctx) -> list:
+    before = sidecover.held(path)
+    if before and before.read_bytes() == picture:
+        return []
+    was = [before.name, kept(before, book, ctx)] if before else None
+    sidecover.write(path, picture)
+    seen_again(path)
+    return [Change(book, BESIDE, [relative_path(path, root), was], [relative_path(path, root), None])]
+
+
 def given(path: Path, picture: bytes, book: str, root: Path, ctx) -> list:
+    if not coverfile.takes_a_cover(path):
+        return beside(path, picture, book, root, ctx)
     if coverfile.current(path) == picture:
         return []
     name = kept(path, book, ctx)
     try:
         coverfile.write_cover(path, picture)
     except (OSError, ValueError) as error:
-        print(f"cover: {path.name}: {error!r}", file=sys.stderr)
+        print(f"cover: {path.name}: {error!r}, so the cover goes beside it", file=sys.stderr)
         (kept_folder(ctx) / name).unlink()
-        return []
+        return beside(path, picture, book, root, ctx)
     return [Change(book, COVER, [relative_path(path, root), name], [relative_path(path, root), None])]
 
 
@@ -126,15 +145,35 @@ def cover(founds, ctx) -> list:
     return [change for found in founds if coverable(found) for change in covered(found, ctx, root, look)]
 
 
+def brought_back(saved: Path, target: Path) -> None:
+    # the kept copy is on the Mac and the book on the card, so it cannot simply be renamed into place
+    shutil.copyfile(saved, target)
+    saved.unlink()
+
+
 def uncover(change: Change, root: Path, ctx) -> None:
     rel_path, name = change.before
     saved = kept_folder(ctx) / name
     if saved.is_file() and (root / rel_path).is_file():
-        os.replace(saved, root / rel_path)
-        forget_thumbnail(change.id, ctx)
+        brought_back(saved, root / rel_path)
+
+
+def unbeside(change: Change, root: Path, ctx) -> None:
+    rel_path, was = change.before
+    book = root / rel_path
+    if not book.is_file():
+        return
+    sidecover.clear(book)
+    if was and (kept_folder(ctx) / was[1]).is_file():
+        brought_back(kept_folder(ctx) / was[1], sidecover.sidecar_of(book) / was[0])
+    seen_again(book)
+
+
+UNDOING = {COVER: uncover, BESIDE: unbeside}
 
 
 def undo(changes, ctx) -> None:
     root = Path(device_root(ctx))
     for change in reversed(list(changes)):
-        uncover(change, root, ctx)
+        UNDOING[change.kind_of_change](change, root, ctx)
+        forget_thumbnail(change.id, ctx)

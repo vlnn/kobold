@@ -162,16 +162,19 @@ TOPICS = (
     ),
     Topic(
         "Covers",
-        "Cover… in a book's menu offers pictures from Open Library and your own folder · for a whole search it fills in the missing ones",
+        "Cover… in a book's menu offers covers from Open Library, Wikipedia and your folder · for a whole search it fills in missing ones",
         (
-            "Cover… lists the covers Open Library has under the book's title and author, and the newest pictures of your "
-            "covers folder when one is set. Each row shows its picture and size; ↩ puts it into the epub or fb2 on the reader, "
-            "in place of the cover it had. Undo puts the file back as it was.",
+            "Cover… lists the covers Open Library has under the book's title and author, the pictures of the Wikipedia pages "
+            "that title finds (the Ukrainian and Russian ones too for a Cyrillic title), and the newest pictures of your "
+            "covers folder when one is set. A Wikipedia picture may be a film poster: its row says which page it is from. "
+            "Each row shows its picture and size; ↩ puts it into the epub or fb2 on the reader, "
+            "in place of the cover it had. A pdf, djvu or mobi is not rewritten: its picture goes beside it as cover.jpg in "
+            "the book's sidecar, where KOReader takes it for the cover. Undo puts everything back as it was.",
             "For every book of a search, Find covers looks only at books with no cover or a poor one: smaller than 300 pixels "
             "on its long side, or not book-shaped. It takes a picture only when Open Library's title and author agree with the "
-            "book's, and leaves the rest to you.",
+            "book's, and leaves the rest to you. A pdf shows its first page, which cannot be judged, so pdfs are left to Cover….",
             "KOReader remembers covers it has shown: long-press the book in its file browser and refresh the cached book "
-            "information to see the new one. Pdf and djvu books take no cover.",
+            "information to see the new one.",
         ),
         (
             ("dhalgren ↩ cov ↩", "the covers on offer for Dhalgren"),

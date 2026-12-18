@@ -13,7 +13,9 @@ SET = "set_cover"
 FOUND = "found.json"
 FOLDER = "KOBOLD_COVERS"
 MOST_OWN = 12
-NOTHING = Head("none", "No covers found", "Open Library has none under this title · pictures in the covers folder are offered too")
+NOTHING = Head(
+    "none", "No covers found", "Open Library and Wikipedia have none under this title · pictures in the covers folder are offered too"
+)
 
 
 def is_usable(picture: bytes) -> bool:
@@ -35,21 +37,28 @@ def described(candidate: coverlookup.Candidate, picture: bytes) -> str:
     return " · ".join(part for part in (candidate.title, candidate.authors, measured(picture)) if part)
 
 
-def looked_up(title: str, authors: str, look: coverlookup.Lookups, folder: Path) -> list:
-    offered = []
-    for candidate in look.search(title, authors):
-        picture = look.picture(candidate.url)
-        if is_usable(picture):
-            offered.append([candidate.source, described(candidate, picture), saved(picture, folder, len(offered))])
-    return offered
-
-
-def safely_looked_up(title: str, authors: str, look: coverlookup.Lookups, folder: Path) -> list:
+def asked(search, title: str, authors: str) -> list:
     try:
-        return looked_up(title, authors, look, folder)
+        return search(title, authors)
     except (OSError, ValueError) as error:
         print(f"cover: {title}: {error!r}", file=sys.stderr)
         return []
+
+
+def pictured(candidate: coverlookup.Candidate, look: coverlookup.Lookups) -> bytes:
+    try:
+        return look.picture(candidate.url)
+    except (OSError, ValueError):
+        return b""
+
+
+def safely_looked_up(title: str, authors: str, look: coverlookup.Lookups, folder: Path) -> list:
+    offered = []
+    for candidate in asked(look.search, title, authors) + asked(look.more, title, authors):
+        picture = pictured(candidate, look)
+        if is_usable(picture):
+            offered.append([candidate.source, described(candidate, picture), saved(picture, folder, len(offered))])
+    return offered
 
 
 def newest(folder: Path) -> list:

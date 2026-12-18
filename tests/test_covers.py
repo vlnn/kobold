@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from hoard import api
 from hoard.items import Head, Item
-from hoard.testing import make_epub
+from hoard.testing import make_epub, make_fb2
 
 from kobold import KIND, coverfile, coverlookup, covers, views, window
 from kobold.coverlookup import Candidate
@@ -37,7 +37,11 @@ def library(tmp_path) -> Path:
 @pytest.fixture
 def online(mocker):
     def offered(*candidates):
-        look = coverlookup.Lookups(search=mocker.Mock(return_value=list(candidates)), picture=mocker.Mock(side_effect=PICTURES.__getitem__))
+        look = coverlookup.Lookups(
+            search=mocker.Mock(return_value=list(candidates)),
+            picture=mocker.Mock(side_effect=PICTURES.__getitem__),
+            more=mocker.Mock(return_value=[]),
+        )
         mocker.patch("kobold.covers.lookups_for", return_value=look)
         return look
 
@@ -124,8 +128,8 @@ def test_the_book_stays_the_same_book_in_the_index(ctx, online):
     assert books(ctx)["Nova"].id == before, "a new cover should not make a new book"
 
 
-@pytest.mark.parametrize(("title", "offered"), [("Nova", True), ("Ubik", True), ("scan", False), ("Dhalgren", False)])
-def test_cover_is_offered_for_epub_and_fb2_on_the_reader(ctx, title, offered):
+@pytest.mark.parametrize(("title", "offered"), [("Nova", True), ("Ubik", True), ("scan", True), ("Dhalgren", False)])
+def test_cover_is_offered_for_every_book_on_the_reader(ctx, title, offered):
     listed = {row.title for row in api.filter(KIND, "cover", ctx).rows if isinstance(row, Item)}
     assert (title in listed) == offered, f"{title} should {'be' if offered else 'not be'} offered a cover"
 
@@ -244,3 +248,110 @@ def test_a_candidate_is_drawn_with_its_picture_in_the_list_and_the_pane(ctx, onl
         "the row, and the pane that copies it, should show the picture and not a stock symbol"
     )
     assert shown["action"], "and the pane should say what ↩ does"
+
+
+PDF = "Nook/scan.pdf"
+SIDE = "Nook/scan.sdr"
+
+
+def pick_for(ctx, title: str, picture: bytes, tmp_path) -> None:
+    chosen = tmp_path / "chosen.jpg"
+    chosen.write_bytes(picture)
+    covers.pick(books(ctx)[title].id, str(chosen), ctx)
+
+
+def test_a_pdf_gets_its_cover_beside_it_where_koreader_looks(ctx, device, tmp_path):
+    before = (device / PDF).read_bytes()
+    pick_for(ctx, "scan", GOOD, tmp_path)
+    assert act(ctx, "cover", "scan") == "Cover: scan", "the notification should name the book"
+    assert (device / SIDE / "cover.jpg").read_bytes() == GOOD, "the picture goes into the sidecar as cover.jpg"
+    assert (device / PDF).read_bytes() == before, "and the pdf itself is not rewritten"
+
+
+def test_kobold_shows_that_cover_for_the_pdf(ctx, tmp_path):
+    assert books(ctx)["scan"].icon is None, "a pdf has no picture of its own"
+    pick_for(ctx, "scan", GOOD, tmp_path)
+    act(ctx, "cover", "scan")
+    assert Path(books(ctx)["scan"].icon).read_bytes() == GOOD, "the window should show what the reader will"
+
+
+def test_the_automatic_pass_leaves_a_pdf_to_the_picker(ctx, device, online):
+    online(Candidate("Open Library", "scan", "", "good"))
+    assert act(ctx, "cover", "scan") == "Cover: nothing to do", "its first page cannot be judged, so nothing is assumed"
+    assert not (device / SIDE).exists(), "and no sidecar is made for it"
+
+
+def test_undo_takes_a_first_sidecar_cover_away(ctx, device, tmp_path):
+    pick_for(ctx, "scan", GOOD, tmp_path)
+    act(ctx, "cover", "scan")
+    api.act(KIND, "undo", [], ctx)
+    assert not (device / SIDE / "cover.jpg").exists(), "there was none before"
+    assert books(ctx)["scan"].icon is None, "and the window forgets it too"
+
+
+def test_undo_puts_the_previous_sidecar_cover_back(ctx, device, tmp_path):
+    (device / SIDE).mkdir()
+    (device / SIDE / "cover.png").write_bytes(OTHER)
+    pick_for(ctx, "scan", GOOD, tmp_path)
+    act(ctx, "cover", "scan")
+    assert [path.name for path in (device / SIDE).iterdir()] == ["cover.jpg"], "the new cover replaces the old"
+    api.act(KIND, "undo", [], ctx)
+    assert {path.name: path.read_bytes() for path in (device / SIDE).iterdir()} == {"cover.png": OTHER}, "undo restores the one you had"
+
+
+def test_a_cover_beside_an_epub_is_the_one_kobold_shows(ctx, device):
+    (device / "Nook" / "ubik.sdr").mkdir()
+    (device / "Nook" / "ubik.sdr" / "cover.png").write_bytes(OTHER)
+    (device / "Nook" / "ubik.epub").touch()
+    api.update(KIND, ctx)
+    assert Path(books(ctx)["Ubik"].icon).read_bytes() == OTHER, "KOReader prefers the sidecar cover, so kobold shows that"
+
+
+def test_a_kept_copy_returns_across_drives(tmp_path, mocker):
+    mocker.patch("os.replace", side_effect=OSError(18, "Cross-device link"))
+    saved, target = tmp_path / "kept.epub", tmp_path / "book.epub"
+    saved.write_text("before")
+    target.write_text("after")
+    covers.brought_back(saved, target)
+    assert target.read_text() == "before" and not saved.exists(), "the Mac's copy is copied onto the card, not renamed there"
+
+
+def test_a_book_that_cannot_be_rewritten_gets_its_cover_beside_it(ctx, device, tmp_path):
+    make_fb2(device / "Nook" / "wide.fb2", title="Wide", body="Text in sixteen bits.", encoding="utf-16")
+    api.update(KIND, ctx)
+    before = (device / "Nook" / "wide.fb2").read_bytes()
+    pick_for(ctx, "Wide", GOOD, tmp_path)
+    assert act(ctx, "cover", "Wide") == "Cover: Wide", "the book should still get its cover"
+    assert (device / "Nook" / "wide.sdr" / "cover.jpg").read_bytes() == GOOD, "in the sidecar, as for a pdf"
+    assert (device / "Nook" / "wide.fb2").read_bytes() == before, "and the file is left as it was"
+
+
+WIKI_NOVA = Candidate("Wikipedia (en)", "Nova (novel)", "1968 novel by Samuel R. Delany", "other")
+
+
+def test_wikipedia_pictures_follow_open_librarys_in_the_picker(ctx, online):
+    online(NOVA).more.return_value = [WIKI_NOVA]
+    _, rows = picker(ctx, "Nova")
+    assert [(row.title, row.subtitle) for row in rows] == [
+        ("Open Library", "Nova · Samuel R. Delany · 400×600"),
+        ("Wikipedia (en)", "Nova (novel) · 1968 novel by Samuel R. Delany · 500×800"),
+    ], "each says where it is from and what page it illustrates"
+
+
+def test_the_automatic_pass_never_takes_a_wikipedia_picture(ctx, device, online):
+    look = online()
+    look.more.return_value = [Candidate("Wikipedia (en)", "Nova", "Samuel R. Delany", "good")]
+    assert act(ctx, "cover", "Nova") == "Cover: nothing to do", "a page's picture may be a film poster, so it is yours to pick"
+    look.more.assert_not_called()
+
+
+def test_one_source_failing_leaves_the_other(ctx, online):
+    look = online(NOVA)
+    look.more.side_effect = OSError("wikipedia is away")
+    assert len(picker(ctx, "Nova")[1]) == 1, "Open Library's candidates should still be listed"
+
+
+def test_a_picture_that_will_not_download_is_left_out(ctx, online):
+    look = online(NOVA, Candidate("Open Library", "Nova", "Samuel R. Delany", "missing"))
+    look.picture.side_effect = lambda url: PICTURES[url] if url in PICTURES else (_ for _ in ()).throw(OSError("404"))
+    assert len(picker(ctx, "Nova")[1]) == 1, "the rest of the list should not be lost with it"
