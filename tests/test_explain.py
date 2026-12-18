@@ -101,7 +101,7 @@ def test_a_failing_lookup_does_not_stop_a_book_arriving(ctx, device, wikidata_un
     assert "Claudius the God" in {path.stem.split(" - ")[-1].split(" (")[0] for path in (device / "Nook").glob("*.epub")}, (
         "the book is in the nook"
     )
-    assert "dictionary: Claudius the God: no network" in capsys.readouterr().err, "what went wrong is said, not raised"
+    assert "Claudius the God: Wikidata could not be asked: no network" in capsys.readouterr().err, "what went wrong is said, not raised"
 
 
 def test_a_dictionary_travels_with_its_book(ctx, device, wikidata_unasked):
@@ -162,3 +162,55 @@ def test_a_glossary_from_the_companions_folder_is_read_in(context_with, device, 
 def test_the_dictionary_command_is_offered_for_nook_books_only(ctx):
     offered = {row.title for row in api.filter(KIND, "dict", ctx).rows if isinstance(row, Item)}
     assert offered == {"I, Claudius", "Nameless"}, "kb dict lists what is in the nook"
+
+
+def test_every_step_is_written_to_a_log_in_the_data_folder(ctx, device, wikidata_unasked):
+    wikidata_unasked.return_value = online()
+    act(ctx, "explain", "I, Claudius")
+    log = explain.log_path(ctx).read_text(encoding="utf-8")
+    assert "I, Claudius: Wikidata work Q135215: 4 listed, narrator Claudius, 4 relatives" in log, "what was found is on record"
+    assert "I, Claudius: people named in the text: 1, glossary entries used: 0" in log, "and what the text held of it"
+    assert f"articles in {device / 'Nook' / 'claudius.sdr' / 'kobold'}" in log, "and where the dictionary went"
+
+
+def test_the_log_says_why_there_is_no_dictionary(ctx):
+    act(ctx, "explain", "I, Claudius")
+    log = explain.log_path(ctx).read_text(encoding="utf-8")
+    assert "Wikidata has no work titled 'I, Claudius' by Robert Graves" in log, "an unknown book is named as such"
+    assert "nothing to explain, no dictionary written" in log, "and the outcome is stated"
+
+
+def test_a_failing_model_does_not_cost_the_dictionary(ctx, device, wikidata_unasked):
+    def broken(*_asked):
+        raise RuntimeError("HTTP 400 Bad Request")
+
+    wikidata_unasked.return_value = online(broken)
+    book = books(ctx)["I, Claudius"].id
+    act(ctx, "explain", "I, Claudius")
+    assert "Livia" in lookup(device, book), "the people Wikidata and the text agree on are still explained"
+    assert "the chat model could not be asked: HTTP 400 Bad Request" in explain.log_path(ctx).read_text(encoding="utf-8"), (
+        "and the log says why"
+    )
+    assert book not in explain.notes(ctx), "a failed question is asked again next time"
+
+
+def test_a_failing_wikidata_still_leaves_the_glossary(context_with, device, library, tmp_path, wikidata_unasked):
+    def offline(*_asked):
+        raise OSError("no network")
+
+    wikidata_unasked.return_value = companion.Lookups(works=offline)
+    folder = tmp_path / "Companions"
+    folder.mkdir()
+    (folder / "I, Claudius.tsv").write_text("Livia\tWife of Augustus.\n", encoding="utf-8")
+    ctx = api.context(KIND, context_with(KOBOLD_ROOT=str(device), KOBOLD_SOURCES=str(library), KOBOLD_COMPANIONS=str(folder)))
+    api.update(KIND, ctx)
+    act(ctx, "explain", "I, Claudius")
+    assert "Wife of Augustus." in lookup(device, books(ctx)["I, Claudius"].id)["Livia"], "your own glossary needs no network"
+
+
+def test_the_command_line_makes_a_dictionary_and_says_each_step(device, mocker, capsys):
+    mocker.patch("kobold.explain.companion.Lookups", return_value=online())
+    explain.main([str(device / "Nook" / "claudius.epub")])
+    said = capsys.readouterr().out
+    assert "'I, Claudius' by 'Robert Graves'" in said and "Wikidata work Q135215" in said, "the book as read and what was found for it"
+    assert (device / "Nook" / "claudius.sdr" / "kobold" / "claudius.ifo").exists(), "the dictionary is written beside the book"

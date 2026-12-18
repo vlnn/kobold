@@ -16,6 +16,7 @@ SHARED = "Several share this name, nearest first:"
 FAR = 1000
 DEPTH = 3
 MOST_SHARING = 4
+MOST_STRANGERS = 25
 SHORTEST_PART = 4
 NARRATOR, CHARACTER, SUBJECT = "narrator", "character", "subject"
 GLOSSARIES = (".epub", ".fb2", ".html", ".htm", ".xhtml", ".tsv", ".txt")
@@ -75,15 +76,38 @@ def with_roles(family: dict, cast: dict) -> dict:
     return {**cast, **kept}
 
 
-def detected(reading: Reading, lookups: Lookups) -> Cast:
+def quiet(_message: str) -> None:
+    return None
+
+
+def search_orders(languages: tuple) -> list:
+    return [languages[turn:] + languages[:turn] for turn in range(len(languages))]
+
+
+def work_for(reading: Reading, lookups: Lookups, languages: tuple):
+    found = (chosen_work(lookups.works(reading.title, order), reading.authors) for order in search_orders(languages))
+    return next((work for work in found if work), None)
+
+
+def detected(reading: Reading, lookups: Lookups, say: Callable = quiet) -> Cast:
     languages = wikidata.languages_for(reading.language)
-    work = chosen_work(lookups.works(reading.title, languages), reading.authors)
+    work = work_for(reading, lookups, languages)
     if work is None:
+        say(f"Wikidata has no work titled {reading.title!r} by {reading.authors or 'an unknown author'}")
         return Cast({})
     cast = lookups.cast(work.id, languages)
     root = narrator_of(cast)
     family = lookups.family(root, DEPTH, languages) if root else {}
+    say(f"Wikidata work {work.id}: {len(cast)} listed, narrator {cast[root].name if root else 'none'}, {len(family)} relatives")
     return Cast(with_roles(family, cast), root)
+
+
+def looked_up(reading: Reading, lookups: Lookups, say: Callable) -> Cast:
+    try:
+        return detected(reading, lookups, say)
+    except (OSError, ValueError, KeyError) as error:
+        say(f"Wikidata could not be asked: {error}")
+        return Cast({})
 
 
 def whole_names(people: dict) -> set:
@@ -171,7 +195,7 @@ def person_subject(person, cast: Cast, paths: dict, reading: Reading, guesses: l
 
 
 def described(person, cast: Cast, paths: dict) -> str:
-    return " — ".join(filter(None, [person.name, relation_line(person, cast, paths), person.about]))
+    return " — ".join(filter(None, [person.name, relation_line(person, cast, paths) or person.about]))
 
 
 def known_names(cast: Cast) -> set:
@@ -183,7 +207,18 @@ def guesses_for(cast: Cast, paths: dict, reading: Reading, ask) -> dict:
     if not ask:
         return {}
     candidates = {person.id: described(person, cast, paths) for person in cast.people.values()}
-    return guessed(candidates, strangers(reading.text, known_names(cast)), ask)
+    return guessed(candidates, strangers(reading.text, known_names(cast), at_most=MOST_STRANGERS), ask)
+
+
+def asked_once(cast: Cast, paths: dict, reading: Reading, ask, say: Callable):
+    try:
+        guesses = guesses_for(cast, paths, reading, ask)
+    except Exception as error:  # a model answers or fails in its own ways; the dictionary is made without it
+        say(f"the chat model could not be asked: {error}")
+        return None
+    if ask:
+        say(f"the chat model placed {len(guesses)} names")
+    return guesses
 
 
 def names_guessed_for(identifier: str, guesses: dict) -> list:
@@ -248,11 +283,13 @@ def articles(subjects: list) -> list:
     return [article(sharing, terms) for sharing, terms in terms_by_holders(holders(subjects)).values()]
 
 
-def subjects_for(reading: Reading, lookups: Lookups, folder: str = "", remembered: dict | None = None) -> tuple:
-    cast = detected(reading, lookups)
+def subjects_for(reading: Reading, lookups: Lookups, folder: str = "", remembered: dict | None = None, say: Callable = quiet) -> tuple:
+    cast = looked_up(reading, lookups, say)
     paths = paths_from(cast.root, cast.people) if cast.root else {}
-    guesses = remembered if remembered is not None else guesses_for(cast, paths, reading, lookups.ask)
-    return people_subjects(cast, reading, guesses) + glossary_subjects(reading, folder), guesses
+    guesses = remembered if remembered is not None else asked_once(cast, paths, reading, lookups.ask, say)
+    people, entries = people_subjects(cast, reading, guesses or {}), glossary_subjects(reading, folder)
+    say(f"people named in the text: {len(people)}, glossary entries used: {len(entries)}")
+    return people + entries, guesses
 
 
 def terms_table(written: list) -> str:

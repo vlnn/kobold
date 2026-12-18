@@ -9,7 +9,15 @@ When a book goes to the nook, kobold makes a small dictionary for it and puts it
 
 A dictionary lives in the book's own sidecar, `<book>.sdr/kobold/`, beside KOReader's reading progress. It is synced with the book and moves with it when the book is finished, fixed or removed; nothing has to be synced from `.adds/koreader`. KOReader itself only reads dictionaries from its own folder, so the plugin below is what puts a book's dictionary to use.
 
-What went right or wrong is one line in `worker.log`: `dictionary: I, Claudius: 61 articles`, `… nothing to explain`, or the error. A failed lookup never stops a book from arriving.
+Every attempt is written to `dictionary.log` in kobold's data folder (Alfred's workflow data folder for kobold): the work found on Wikidata, how many people it lists, how many of them the text names, whether the chat model answered, and where the dictionary went or why there is none. A failed lookup never stops a book from arriving, and one source failing does not stop the others: without Wikidata your glossaries are still used, and without the model only the guessed names are missing.
+
+To watch one book being done, run it from the repository:
+
+```
+uv run python -m kobold.explain "/path/to/Nook/I, Claudius.fb2"
+```
+
+It prints the title, author and language as read from the file and each step after that, and writes the dictionary into the book's sidecar. It does not use the chat model.
 
 ## Where the articles come from
 
