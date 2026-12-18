@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from hoard import api
 from hoard.items import Head, Item
-from hoard.testing import make_epub
+from hoard.testing import make_epub, make_fb2
 
 from kobold import KIND, coverfile, coverlookup, covers, views, window
 from kobold.coverlookup import Candidate
@@ -310,3 +310,13 @@ def test_a_kept_copy_returns_across_drives(tmp_path, mocker):
     target.write_text("after")
     covers.brought_back(saved, target)
     assert target.read_text() == "before" and not saved.exists(), "the Mac's copy is copied onto the card, not renamed there"
+
+
+def test_a_book_that_cannot_be_rewritten_gets_its_cover_beside_it(ctx, device, tmp_path):
+    make_fb2(device / "Nook" / "wide.fb2", title="Wide", body="Text in sixteen bits.", encoding="utf-16")
+    api.update(KIND, ctx)
+    before = (device / "Nook" / "wide.fb2").read_bytes()
+    pick_for(ctx, "Wide", GOOD, tmp_path)
+    assert act(ctx, "cover", "Wide") == "Cover: Wide", "the book should still get its cover"
+    assert (device / "Nook" / "wide.sdr" / "cover.jpg").read_bytes() == GOOD, "in the sidecar, as for a pdf"
+    assert (device / "Nook" / "wide.fb2").read_bytes() == before, "and the file is left as it was"

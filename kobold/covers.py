@@ -116,9 +116,9 @@ def given(path: Path, picture: bytes, book: str, root: Path, ctx) -> list:
     try:
         coverfile.write_cover(path, picture)
     except (OSError, ValueError) as error:
-        print(f"cover: {path.name}: {error!r}", file=sys.stderr)
+        print(f"cover: {path.name}: {error!r}, so the cover goes beside it", file=sys.stderr)
         (kept_folder(ctx) / name).unlink()
-        return []
+        return beside(path, picture, book, root, ctx)
     return [Change(book, COVER, [relative_path(path, root), name], [relative_path(path, root), None])]
 
 
