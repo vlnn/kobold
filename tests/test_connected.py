@@ -34,6 +34,7 @@ def carry(book: Path, *names: str) -> None:
         (("f00.ifo", "f00.dict"), connected.WAITING),
         (("f00.ifo", "f00.dict", "connected.txt"), connected.IN_USE),
         (("connected.txt",), connected.MISSING),
+        (("._f00.ifo",), connected.MISSING),
     ],
 )
 def test_the_sidecar_tells_how_far_a_dictionary_has_come(book, files, expected):

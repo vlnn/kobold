@@ -60,6 +60,16 @@ local function names_in(folder)
     return names
 end
 
+local function shown_in(folder)
+    local shown = {}
+    for _, name in ipairs(names_in(folder)) do
+        if not core.is_hidden(name) then
+            table.insert(shown, name)
+        end
+    end
+    return shown
+end
+
 function FirstMention:init()
     self.ui.menu:registerToMainMenu(self)
 end
@@ -69,7 +79,7 @@ function FirstMention:carried()
 end
 
 function FirstMention:stemOf(folder)
-    for _, name in ipairs(names_in(folder)) do
+    for _, name in ipairs(shown_in(folder)) do
         local stem = name:match("^(.*)%.ifo$")
         if stem then
             return stem
@@ -83,7 +93,7 @@ end
 
 function FirstMention:copyChanged(from, to)
     util.makePath(to)
-    for _, name in ipairs(names_in(from)) do
+    for _, name in ipairs(shown_in(from)) do
         if name ~= CONNECTED and core.differs(lfs.attributes(from .. "/" .. name), lfs.attributes(to .. "/" .. name)) then
             write_file(to .. "/" .. name, read_file(from .. "/" .. name))
         end
@@ -118,7 +128,7 @@ function FirstMention:clearOrphans()
     for _, name in ipairs(names_in(self:shelf())) do
         local installed = self:shelf() .. "/" .. name
         local source = read_file(installed .. "/" .. SOURCE)
-        if source and not is_folder(source) then
+        if source and (core.is_hidden(name) or not is_folder(source)) then
             self:forget(installed)
         end
     end

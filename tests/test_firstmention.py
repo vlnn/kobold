@@ -338,3 +338,43 @@ def test_mentions_before_the_page_being_read_are_not_marked(reader, lua):
 def test_the_status_can_be_read_on_the_device(reader):
     plugin, _, _ = reader()
     assert plugin.status(plugin) == "connected\nnames 3\nmarked 2\n", "the menu shows what kobold is told"
+
+
+APPLE_DOUBLE = "\x00\x05\x16\x07\x00\x02\x00\x00Mac OS X\tATTR\n\x00com.apple.provenance"
+
+
+def with_mac_leftovers(lua) -> None:
+    world = lua.globals()
+    for name in ("f00.ifo", "f00.dict", "f00.terms.tsv"):
+        world.FILES[f"{CARRIED}/._{name}"] = APPLE_DOUBLE
+
+
+def test_the_files_macos_leaves_beside_each_file_are_not_the_dictionary(reader, lua):
+    with_mac_leftovers(lua)
+    plugin, _, saved = reader()
+    assert files(lua)[f"{CARRIED}/connected.txt"] == "connected\nnames 3\nmarked 2\n", (
+        "the real terms are read, not the ._ file that sorts before them"
+    )
+    assert list(plugin.ui.dictionary.preferred_dictionaries.values()) == ["I, Claudius (kobold)"], (
+        "and the real dictionary is the one preferred"
+    )
+
+
+def test_those_files_are_not_copied_into_koreaders_folder(reader, lua):
+    with_mac_leftovers(lua)
+    reader()
+    assert not any("/._" in path for path in files(lua) if path.startswith("/dict/")), "KOReader would take ._f00.ifo for a dictionary"
+
+
+def test_a_copy_installed_under_such_a_name_is_cleared_away(reader, lua):
+    world = lua.globals()
+    world.FILES["/dict/kobold/._f00/f00.ifo"] = IFO
+    world.FILES["/dict/kobold/._f00/source.txt"] = CARRIED
+    reader()
+    left = files(lua)
+    assert "/dict/kobold/._f00/f00.ifo" not in left and f"{INSTALLED}/f00.ifo" in left, "the mistaken copy goes, the right one is installed"
+
+
+@pytest.mark.parametrize(("name", "hidden"), [("._f00.ifo", True), (".DS_Store", True), ("f00.ifo", False), ("f.0.ifo", False)])
+def test_a_name_that_starts_with_a_dot_is_hidden(core, name, hidden):
+    assert core.is_hidden(name) == hidden, f"{name} should {'be' if hidden else 'not be'} passed over"
