@@ -9,6 +9,7 @@ from pathlib import Path
 from hoard.contract import Change
 
 from kobold import coverfile, coverlookup, pictures, sidecover
+from kobold.metadata import read_book
 from kobold.paths import relative_path
 from kobold.places import coverable, device_sightings
 from kobold.roots import device_root
@@ -20,6 +21,7 @@ PICKS = "coverpick"
 PICKED = "picked"
 ICONS = "icons"
 MOST_KEPT = 60
+MOST_TRIED = 5
 
 
 def lookups_for(ctx) -> coverlookup.Lookups:
@@ -55,9 +57,26 @@ def good(pictures_found) -> bytes:
     return next((picture for picture in pictures_found if pictures.is_worth_showing(picture) and not pictures.flaw_of(picture)), b"")
 
 
-def looked_up(title: str, authors: str, look: coverlookup.Lookups) -> bytes:
+def language_at(path: Path) -> str:
     try:
-        return good(look.picture(candidate.url) for candidate in fitting(look.search(title, authors), title, authors))
+        return read_book(path, path.parent).language
+    except Exception:  # an unreadable book has no language to go by
+        return ""
+
+
+def in_own_language(works: list, wanted: tuple, look: coverlookup.Lookups) -> list:
+    printed = look.editions(works[0].key, wanted) if works else []
+    return [edition for edition in printed if edition.language in wanted]
+
+
+def tried_in_order(title: str, authors: str, wanted: tuple, look: coverlookup.Lookups) -> list:
+    works = fitting(look.search(title, authors), title, authors)
+    return coverlookup.once_each(in_own_language(works, wanted, look) + works)[:MOST_TRIED]
+
+
+def looked_up(title: str, authors: str, wanted: tuple, look: coverlookup.Lookups) -> bytes:
+    try:
+        return good(look.picture(candidate.url) for candidate in tried_in_order(title, authors, wanted, look))
     except (OSError, ValueError) as error:
         print(f"cover: {title}: {error!r}", file=sys.stderr)
         return b""
@@ -128,11 +147,16 @@ def forget_thumbnail(book: str, ctx) -> None:
         shown.unlink()
 
 
+def sought(found, path: Path) -> tuple:
+    title = found.entity.title
+    return title, found.entity.fields[0], coverlookup.preferred(title, language_at(path))
+
+
 def covered(found, ctx, root: Path, look: coverlookup.Lookups) -> list:
     book, paths = found.entity.id, copies(found)
     chosen = picked(book, ctx)
     wanting = paths if chosen else [path for path in paths if is_poor(path)]
-    picture = chosen or (looked_up(found.entity.title, found.entity.fields[0], look) if wanting else b"")
+    picture = chosen or (looked_up(*sought(found, wanting[0]), look) if wanting else b"")
     if not picture:
         return []
     forget_picks(book, ctx)

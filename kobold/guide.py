@@ -164,7 +164,8 @@ TOPICS = (
         "Covers",
         "Cover… in a book's menu offers covers from Open Library, Wikipedia and your folder · for a whole search it fills in missing ones",
         (
-            "Cover… lists the covers Open Library has under the book's title and author, the pictures of the Wikipedia pages "
+            "Cover… lists the covers of the book's editions in Open Library, those in the book's own language first, each "
+            "with its publisher, year and language; then the pictures of the Wikipedia pages "
             "that title finds (the Ukrainian and Russian ones too for a Cyrillic title), and the newest pictures of your "
             "covers folder when one is set. A Wikipedia picture may be a film poster: its row says which page it is from. "
             "Each row shows its picture and size; ↩ puts it into the epub or fb2 on the reader, "

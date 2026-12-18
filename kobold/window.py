@@ -130,7 +130,7 @@ def covers_offered(book_id: str, ctx) -> tuple:
     book = selection.book(book_id, ctx)
     if book is None:
         return (menus.GONE,)
-    return coverpick.rows(book.id, book.title, facts_of(book).get("authors", ""), api.settings(KIND, ctx))
+    return coverpick.rows(book.id, book.title, facts_of(book).get("authors", ""), book.locator, api.settings(KIND, ctx))
 
 
 def offered_for_all(query: Query, ctx) -> tuple:

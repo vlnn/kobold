@@ -13,7 +13,8 @@ from tests import pictures_made as made
 
 GOOD, OTHER, TINY, OWN = made.jpeg(400, 600), made.png(500, 800), made.png(60, 90), made.png(300, 450)
 SMALL, BLANK, LINE, PIXEL = made.png(160, 240), made.jpeg(400, 600, detailed=False), made.jpeg(600, 4), made.jpeg(1, 1)
-PICTURES = {"good": GOOD, "other": OTHER, "tiny": TINY, "small": SMALL, "blank": BLANK, "line": LINE, "pixel": PIXEL}
+PRINT = made.jpeg(420, 640)
+PICTURES = {"print": PRINT, "good": GOOD, "other": OTHER, "tiny": TINY, "small": SMALL, "blank": BLANK, "line": LINE, "pixel": PIXEL}
 NOVA = Candidate("Open Library", "Nova", "Samuel R. Delany", "good")
 NOVA_TINY = Candidate("Open Library", "Nova", "Samuel R. Delany", "tiny")
 SUPERNOVA = Candidate("Open Library", "Supernova", "Someone Else", "other")
@@ -43,6 +44,7 @@ def online(mocker):
             search=mocker.Mock(return_value=list(candidates)),
             picture=mocker.Mock(side_effect=PICTURES.__getitem__),
             more=mocker.Mock(return_value=[]),
+            editions=mocker.Mock(return_value=[]),
         )
         mocker.patch("kobold.covers.lookups_for", return_value=look)
         return look
@@ -377,3 +379,61 @@ def test_a_picture_that_will_not_download_is_left_out(ctx, online):
     look = online(NOVA, Candidate("Open Library", "Nova", "Samuel R. Delany", "missing"))
     look.picture.side_effect = lambda url: PICTURES[url] if url in PICTURES else (_ for _ in ()).throw(OSError("404"))
     assert len(picker(ctx, "Nova")[1]) == 1, "the rest of the list should not be lost with it"
+
+
+WORK = Candidate("Open Library", "Nova", "Samuel R. Delany", "tiny", "/works/OL56833W")
+PRINTED = [
+    Candidate("Open Library", "Nova", "Gollancz · 2001 · eng", "print", "/books/OL1M", "eng"),
+    Candidate("Open Library", "Нова", "Folio · 2019 · ukr", "small", "/books/OL2M", "ukr"),
+    Candidate("Open Library", "Nova", "Bantam · 1969 · eng", "good", "/books/OL3M", "eng"),
+]
+
+
+def test_the_picker_lists_the_covers_of_a_works_editions_before_its_own(ctx, online):
+    look = online(WORK, SUPERNOVA)
+    look.editions.return_value = PRINTED
+    _, rows = picker(ctx, "Nova")
+    assert [row.subtitle for row in rows] == [
+        "Nova · Gollancz · 2001 · eng · 420×640",
+        "Нова · Folio · 2019 · ukr · 160×240",
+        "Nova · Bantam · 1969 · eng · 400×600",
+        "Supernova · Someone Else · 500×800",
+    ], "editions in the order they came, then the works themselves; the work's own tiny cover is left out"
+    assert look.editions.call_args.args == ("/works/OL56833W", ("eng",)), (
+        "only the work that is this book is opened, with the book's language"
+    )
+
+
+def test_the_first_work_is_opened_when_none_is_surely_the_book(ctx, online):
+    look = online(Candidate("Open Library", "Supernova", "Someone Else", "other", "/works/OL9W"))
+    picker(ctx, "Nova")
+    assert look.editions.call_args.args[0] == "/works/OL9W", "the best guess still deserves its editions"
+
+
+def test_a_long_list_of_editions_is_cut(ctx, online):
+    look = online(WORK)
+    look.editions.return_value = [
+        Candidate("Open Library", "Nova", f"Press {n}", f"picture {n}", f"/books/OL{n}M", "eng") for n in range(30)
+    ]
+    look.picture.side_effect = lambda url: made.jpeg(400, 600)
+    assert len(picker(ctx, "Nova")[1]) == 12, "a classic with a hundred editions should not flood the list"
+
+
+def test_editions_that_cannot_be_listed_leave_the_works(ctx, online):
+    look = online(NOVA)
+    look.editions.side_effect = OSError("no listing")
+    assert len(picker(ctx, "Nova")[1]) == 1, "the work's own cover is still offered"
+
+
+def test_the_automatic_pass_prefers_an_edition_in_the_books_language(ctx, device, online):
+    look = online(Candidate("Open Library", "Nova", "Samuel R. Delany", "good", "/works/OL56833W"))
+    look.editions.return_value = PRINTED
+    act(ctx, "cover", "Nova")
+    assert cover_in(device, "nova.epub") == PRINT, "the newest English edition's cover comes before the work's default"
+
+
+def test_the_automatic_pass_does_not_take_another_languages_edition(ctx, device, online):
+    look = online(Candidate("Open Library", "Nova", "Samuel R. Delany", "good", "/works/OL56833W"))
+    look.editions.return_value = [PRINTED[1]]
+    act(ctx, "cover", "Nova")
+    assert cover_in(device, "nova.epub") == GOOD, "a Ukrainian cover on an English book is yours to pick, not kobold's"
