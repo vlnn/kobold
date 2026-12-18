@@ -141,7 +141,9 @@ Type the name of one of these, even roughly (`upd`, `sts`, `spell`), and it is t
 | `name` | Names | the model's unsure titles and authors; ↩ accepts one |
 | `model` | Models | what each model server serves; ↩ uses that model |
 | `rnd`, `random` | Random books | ten of them |
-| `help`, `?` | Help | the keys and filters, and all of the above as rows |
+| `help`, `?` | Help | the keys and filters, and all of the above as rows; type to narrow them, and ↩ on a line opens its article |
+
+**Help** is a list like the others. Every line that is not an action has an article: ↩ on the line puts a few paragraphs in the side pane and examples of what to type in the list, and ⎋ goes back to the same lines. Typing narrows the help to the lines that hold every word, and typing over an article searches the help again. In the search, `? genre` puts the help lines on that word above the books.
 
 ## Walkthrough 1: read a book
 
