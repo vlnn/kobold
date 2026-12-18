@@ -243,3 +243,83 @@ def test_a_russian_text_keeps_its_russian_names():
 def test_the_log_opens_with_what_was_read():
     _, said = mislabelled("ru")
     assert said[0] == f"{len(TEXT)} characters of text, language given as 'ru'", "how much text and which language the file claims"
+
+
+def told(people: dict, text: str) -> dict:
+    looked = Lookups(works=lambda *_: [Work("Q1", ("Robert Graves",))], cast=lambda *_: people, family=lambda *_: people)
+    subjects, _ = companion.subjects_for(reading(text), looked)
+    return by_headword(subjects)
+
+
+def person(key: str, name: str, **known) -> Person:
+    return Person(key, name, known.pop("sex", "male"), human=known.pop("human", True), **known)
+
+
+NARRATOR = Person("c", "Claudius", "male", -9, roles=("character", "narrator"), human=True)
+
+
+def test_a_place_or_a_period_is_not_called_by_a_word_of_its_name():
+    people = {"c": NARRATOR, "e": Person("e", "Roman Empire", about="period of Ancient Rome", roles=("subject",))}
+    explained = told(people, "Claudius was a Roman. The Roman Empire was wide, and the Empire was old.")
+    assert explained["Roman Empire"].synonyms == (), "every Roman in the book should not lead to the Empire"
+
+
+@pytest.mark.parametrize(("name", "word"), [("Julia of Mauretania", "Mauretania"), ("Agrippina the Elder", "Elder")])
+def test_what_follows_of_or_the_is_not_a_name(name, word):
+    explained = told({"c": NARRATOR, "j": person("j", name, sex="female")}, f"Claudius met {name}. {word} was far away, said {word}.")
+    assert word not in {term for each in explained.values() for term in (each.headword, *each.synonyms)}, (
+        f"{word} alone should explain nobody"
+    )
+
+
+def test_a_word_too_many_carry_is_nobodys_name_for_short():
+    crowd = {str(n): person(str(n), f"Marcus Number{n}") for n in range(4)}
+    explained = told({"c": NARRATOR, **crowd}, "Claudius knew Marcus Number0 well. Marcus came, Marcus went.")
+    assert "Marcus" not in explained, "a first name four men share says nothing about which one is meant"
+    assert "Marcus Number0" in explained, "the man named in full is still explained"
+
+
+def test_up_to_three_may_share_a_word():
+    trio = {str(n): person(str(n), f"Drusus Number{n}") for n in range(3)}
+    explained = told({"c": NARRATOR, **trio}, "Claudius saw Drusus. Drusus was there.")
+    assert explained["Drusus"].text.startswith(companion.SHARED), "a name a few share lists them"
+
+
+def test_a_two_word_byname_lends_its_words_too():
+    people = {
+        "c": NARRATOR,
+        "l": person("l", "Livia", sex="female", aliases=("Livia Augusta",), children=("c",)),
+        "a": person("a", "Claudia Augusta", sex="female"),
+    }
+    explained = told(people, "Claudius feared Augusta. Augusta ruled, and Livia Augusta knew it.")
+    assert explained["Augusta"].text.split("\n\n")[1].startswith("Livia"), "Augusta is first of all the grandmother the book calls so"
+
+
+def test_a_long_formal_name_lends_none():
+    people = {"c": person("c", "Claudius", aliases=("Tiberius Claudius Drusus Nero Germanicus",), roles=("character", "narrator"))}
+    explained = told(people, "I, Tiberius Claudius Drusus Nero Germanicus, saw Drusus fall.")
+    assert "Drusus" not in explained, "the narrator is not every Drusus in the book"
+
+
+def test_one_father_and_one_mother_at_most():
+    people = {
+        "c": NARRATOR,
+        "p": person("p", "Claudia Pulchra", sex="female", fathers=("f1", "f2"), mothers=("m",)),
+        "f1": person("f1", "Publius Claudius Pulcher", children=("p",)),
+        "f2": person("f2", "Marcus Valerius Messalla Appianus", children=("p",)),
+        "m": person("m", "Claudia Marcella Minor", sex="female", children=("p", "c")),
+    }
+    explained = told(people, "Claudius knew Claudia Pulchra.")
+    assert "Parents: Publius Claudius Pulcher and Claudia Marcella Minor" in explained["Claudia Pulchra"].text, (
+        "two disputed fathers should not both be asserted"
+    )
+
+
+def test_a_parent_known_only_from_their_side_is_still_named():
+    people = {
+        "c": person("c", "Claudius", roles=("character", "narrator"), mothers=("a",)),
+        "a": person("a", "Antonia Minor", sex="female", children=("c", "g")),
+        "g": person("g", "Germanicus"),
+    }
+    explained = told(people, "Claudius loved Germanicus.")
+    assert "Parents: Antonia Minor" in explained["Germanicus"].text, "a mother who lists the child is the child's mother"

@@ -135,7 +135,23 @@ def test_the_books_reading_progress_is_left_alone(ctx, device, wikidata_unasked)
     )
 
 
-def test_the_models_guesses_are_asked_once_and_kept_with_kobolds_data(ctx, device, wikidata_unasked, mocker):
+@pytest.fixture
+def guessing(ctx):
+    return ctx._replace(config={**ctx.config, "KOBOLD_NAME_GUESSES": "1"})
+
+
+def test_the_model_is_not_asked_unless_you_say_so(ctx, device, wikidata_unasked, mocker):
+    ask = mocker.Mock(return_value={"names": [{"name": "Castor", "id": "k"}]})
+    wikidata_unasked.return_value = online(ask)
+    book = books(ctx)["I, Claudius"].id
+    explain.note(ctx, book, {"Castor": "k"})
+    act(ctx, "explain", "I, Claudius")
+    ask.assert_not_called()
+    assert "Castor" not in lookup(device, book), "nor is a guess from an earlier build used: it has named places as people"
+
+
+def test_the_models_guesses_are_asked_once_and_kept_with_kobolds_data(guessing, device, wikidata_unasked, mocker):
+    ctx = guessing
     ask = mocker.Mock(return_value={"names": [{"name": "Castor", "id": "k"}]})
     wikidata_unasked.return_value = online(ask)
     book = books(ctx)["I, Claudius"].id
@@ -180,7 +196,9 @@ def test_the_log_says_why_there_is_no_dictionary(ctx):
     assert "nothing to explain, no dictionary written" in log, "and the outcome is stated"
 
 
-def test_a_failing_model_does_not_cost_the_dictionary(ctx, device, wikidata_unasked):
+def test_a_failing_model_does_not_cost_the_dictionary(guessing, device, wikidata_unasked):
+    ctx = guessing
+
     def broken(*_asked):
         raise RuntimeError("HTTP 400 Bad Request")
 
