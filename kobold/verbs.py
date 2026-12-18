@@ -8,13 +8,25 @@ from pathlib import Path, PurePosixPath
 from hoard import api
 from hoard.contract import TAGS, TRASH, Change, Outcome, Plan, Step
 
-from kobold import KIND, explain, rules
+from kobold import KIND, explain, forgetting, rules
 from kobold.genres import genre_of
 from kobold.lint import exact_duplicates, title_duplicates
 from kobold.model import Operation, Placed, Row
 from kobold.naming import canonical_name, destination, known_authors, shelves
 from kobold.paths import beneath, nfc
-from kobold.places import DEVICE, LIBRARY, NOOK, VAULT, device_sightings, has_genre, is_still_in_nook, is_unfinished, on_device, stampable
+from kobold.places import (
+    DEVICE,
+    LIBRARY,
+    NOOK,
+    VAULT,
+    device_sightings,
+    has_genre,
+    is_lost,
+    is_still_in_nook,
+    is_unfinished,
+    on_device,
+    stampable,
+)
 from kobold.plan import DUPS, EXECUTABLE, plan
 from kobold.roots import device_root
 from kobold.scan import PARTIAL_SUFFIX, book_format, iter_junk
@@ -131,7 +143,8 @@ def set_aside(found) -> list[Step]:
 
 
 def remove(founds, ctx) -> list[Change]:
-    return carried_out([step for found in founds if on_device(found) for step in set_aside(found)], ctx)
+    set_by = carried_out([step for found in founds if on_device(found) for step in set_aside(found)], ctx)
+    return set_by + forgetting.forget([found for found in founds if is_lost(found)], ctx)
 
 
 def undo(changes, ctx) -> None:
@@ -139,7 +152,7 @@ def undo(changes, ctx) -> None:
     for change in reversed(list(changes)):
         if change.kind_of_change == SUBJECTS:
             unstamp(change, root)
-    api.restore(KIND, [change for change in changes if change.kind_of_change != SUBJECTS], ctx)
+    api.restore(KIND, [change for change in changes if change.kind_of_change != SUBJECTS and not forgetting.is_forgetting(change)], ctx)
 
 
 def placed_row(found, sighting, root: Path) -> Placed:

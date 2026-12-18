@@ -8,10 +8,6 @@ UNFINISHED = "unfinished"
 STAMPABLE = ("EPUB", "FB2")
 
 
-def default_verb(found) -> str:
-    return "open" if found.on(NOOK) else "to_nook"
-
-
 def on_device(found) -> bool:
     return any(found.on(place) for place in DEVICE)
 
@@ -41,8 +37,19 @@ def is_still_in_nook(found) -> bool:
     return any(sighting.storage == NOOK and not is_gone(sighting) for sighting in found.sightings)
 
 
+def is_lost(found) -> bool:
+    # a device that is unplugged comes back; a library folder that is gone may not
+    return bool(found.sightings) and all(s.storage == LIBRARY and not s.reachable for s in found.sightings)
+
+
+def default_verb(found) -> str:
+    if is_lost(found):
+        return "remove"
+    return "open" if found.on(NOOK) else "to_nook"
+
+
 def removable(found) -> bool:
-    return on_device(found) and (found.on(LIBRARY) or is_unfinished(found))
+    return is_lost(found) or (on_device(found) and (found.on(LIBRARY) or is_unfinished(found)))
 
 
 def stampable(found) -> bool:
@@ -52,7 +59,7 @@ def stampable(found) -> bool:
 
 def offers(found) -> list:
     offered = (
-        ("to_nook", not found.on(NOOK)),
+        ("to_nook", not found.on(NOOK) and not is_lost(found)),
         ("done", found.on(NOOK)),
         ("fix", found.on(VAULT)),
         ("stamp", stampable(found)),

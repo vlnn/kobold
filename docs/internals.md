@@ -25,6 +25,8 @@ Nothing on the device. Alfred runs `kb` afresh for every key, and a card or disk
 
 A book removed on the reader stays in the list as a nook book until the next update, since the list does not look at the card. Opening its menu does look, once: when the file is gone and the nook is there, the menu leads with **To the nook** for a book the vault or the library still has, and with **Update the index** for a book with no other copy, and leaves out what needs the file. The same check stands behind a ↩ that would open the book directly. **To the nook** itself checks the file too, so it copies again over a stale index. A sidecar the reader left behind is kept, and a dictionary in it is replaced only when a new one was made.
 
+A book whose only copies are in a library folder that is not there stays in the list as *not reachable*, in case the folder is on a drive that returns. **Remove** on it deletes those sightings from the index and touches no file; an update that finds the file again lists it again, and undo has nothing to put back. Books of an unplugged reader are not offered this.
+
 An update is the background one, started by **Update the index** or by a `kb` typed more than ten minutes after the last, and the one that ends every ↩ that changes something: to the nook, `kb done`, `kb remove`, `kb fix`, undo. Those read the device as it is, and so does `kb fix` while it lists its plan.
 
 ## What an action reads
