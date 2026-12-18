@@ -5,13 +5,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 VERSION = "2.4.2"
-HTML = "h"
+PLAIN = "m"
 
 
 @dataclass(frozen=True)
 class Article:
     headword: str
-    html: str
+    text: str
     synonyms: tuple = ()
 
 
@@ -29,7 +29,7 @@ def in_order(articles) -> list:
 
 
 def definitions(ordered: list) -> bytes:
-    return b"".join(article.html.encode("utf-8") for article in ordered)
+    return b"".join(article.text.encode("utf-8") for article in ordered)
 
 
 def index_record(word: str, offset: int, size: int) -> bytes:
@@ -39,7 +39,7 @@ def index_record(word: str, offset: int, size: int) -> bytes:
 def index(ordered: list) -> bytes:
     records, offset = [], 0
     for article in ordered:
-        size = len(article.html.encode("utf-8"))
+        size = len(article.text.encode("utf-8"))
         records.append(index_record(article.headword, offset, size))
         offset += size
     return b"".join(records)
@@ -56,14 +56,15 @@ def synonyms(pairs: list) -> bytes:
 
 
 def info(title: str, words: int, synonym_count: int, index_size: int) -> str:
+    counted = [f"synwordcount={synonym_count}"] if synonym_count else []
     lines = [
         "StarDict's dict ifo file",
         f"version={VERSION}",
         f"bookname={title}",
         f"wordcount={words}",
-        f"synwordcount={synonym_count}",
+        *counted,
         f"idxfilesize={index_size}",
-        f"sametypesequence={HTML}",
+        f"sametypesequence={PLAIN}",
     ]
     return "\n".join(lines) + "\n"
 
@@ -75,7 +76,8 @@ def write_dictionary(articles, folder: Path, name: str, title: str) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{name}.dict").write_bytes(definitions(ordered))
     (folder / f"{name}.idx").write_bytes(index_bytes)
-    (folder / f"{name}.syn").write_bytes(synonyms(pairs))
+    if pairs:
+        (folder / f"{name}.syn").write_bytes(synonyms(pairs))
     ifo = folder / f"{name}.ifo"
     ifo.write_text(info(title, len(ordered), len(pairs), len(index_bytes)), encoding="utf-8")
     return ifo

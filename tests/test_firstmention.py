@@ -52,22 +52,24 @@ def test_the_terms_file_is_read_line_by_line(core):
     ], "each tab-separated line is a term and its headword; anything else is skipped"
 
 
+def test_a_dictionary_names_itself_in_its_info_file(core):
+    assert (
+        core.bookname("StarDict's dict ifo file\nversion=2.4.2\nbookname=I, Claudius (kobold)\nwordcount=3\n") == "I, Claudius (kobold)"
+    ), "KOReader knows a dictionary by this name"
+
+
 @pytest.mark.parametrize(
-    ("title", "listed"),
+    ("source", "target", "differs"),
     [
-        ("I, Claudius", True),
-        ("i claudius", True),
-        ("  I,  CLAUDIUS ", True),
-        ("Claudius the God", True),
-        ("Claudius", False),
-        ("Сімнадцять спалахів весни", True),
-        ("", False),
-        (None, False),
+        ({"size": 10, "modification": 5}, None, True),
+        ({"size": 10, "modification": 5}, {"size": 10, "modification": 9}, False),
+        ({"size": 12, "modification": 5}, {"size": 10, "modification": 9}, True),
+        ({"size": 10, "modification": 9}, {"size": 10, "modification": 5}, True),
     ],
 )
-def test_a_book_is_matched_by_its_title(core, title, listed):
-    titles = core.parse_titles("I, Claudius\nClaudius the God\nСімнадцять спалахів весни\n")
-    assert core.is_listed(title, titles) == listed, f"{title!r} should {'be' if listed else 'not be'} one of the dictionary's books"
+def test_a_file_is_copied_when_it_is_missing_or_changed(core, lua, source, target, differs):
+    there = lua.table_from(target) if target else None
+    assert core.differs(lua.table_from(source), there) == differs, f"{source} over {target} should {'copy' if differs else 'stay'}"
 
 
 def test_the_search_pattern_tries_longer_names_first(core, lua):
@@ -148,21 +150,77 @@ def test_an_underline_is_drawn_as_dashes_inside_its_box(core, width, expected):
     assert [(piece.x, piece.w) for piece in core.dashes(10, width, 4).values()] == expected, f"dashes should stay within {width}px"
 
 
+BOOK = "/books/claudius.fb2"
+CARRIED = "/books/claudius.sdr/kobold"
+INSTALLED = "/dict/kobold/f00"
+IFO = "StarDict's dict ifo file\nversion=2.4.2\nbookname=I, Claudius (kobold)\nwordcount=3\n"
+
+
+def carried_files() -> dict:
+    return {f"{CARRIED}/f00.ifo": IFO, f"{CARRIED}/f00.dict": "text", f"{CARRIED}/f00.terms.tsv": TERMS}
+
+
 @pytest.fixture
 def reader(lua):
-    lua.globals().FILES = lua.table_from({"/dict/claudius.books.txt": "I, Claudius\n", "/dict/claudius.terms.tsv": TERMS})
+    world = lua.globals()
+    world.FILES, world.MTIMES, world.WRITES = lua.table_from(carried_files()), lua.table_from({}), 0
     painted, shown, saved = lua.execute(STUBS)
     plugin_class = lua.execute((PLUGIN / "main.lua").read_text(encoding="utf-8"))
     hits = lua.table_from([hit(lua, "Livia", "p1"), hit(lua, "Castor", "p2")])
     make = lua.eval(READER)
 
-    def opened(title="I, Claudius"):
-        return (*make(plugin_class, hits, painted, saved, title), saved)
+    def opened(file=BOOK):
+        return (*make(plugin_class, hits, painted, saved, file), saved)
 
     return opened
 
 
-def test_opening_a_listed_book_finds_and_keeps_its_first_mentions(reader):
+def files(lua) -> dict:
+    return dict(lua.globals().FILES.items())
+
+
+def test_opening_a_book_installs_the_dictionary_its_sidecar_carries(reader, lua):
+    reader()
+    installed = files(lua)
+    assert installed[f"{INSTALLED}/f00.ifo"] == IFO and installed[f"{INSTALLED}/f00.dict"] == "text", (
+        "KOReader only reads its own dictionary folder"
+    )
+    assert installed[f"{INSTALLED}/source.txt"] == CARRIED, "the copy remembers the sidecar it came from"
+
+
+def test_the_dictionary_answers_for_its_own_book_only(reader, lua):
+    plugin, _, _ = reader()
+    assert list(plugin.ui.dictionary.preferred_dictionaries.values()) == ["I, Claudius (kobold)"], "this book asks its own dictionary first"
+    assert lua.globals().SETTINGS["dicts_disabled"][f"{INSTALLED}/f00.ifo"], "and no other book is answered from it"
+
+
+def test_an_unchanged_dictionary_is_not_copied_again(reader, lua):
+    reader()
+    after_first = lua.globals().WRITES
+    reader()
+    assert lua.globals().WRITES - after_first == 1, "only the note of where it came from is written on a second opening"
+
+
+def test_a_remade_dictionary_replaces_the_installed_one(reader, lua):
+    reader()
+    world = lua.globals()
+    world.FILES[f"{CARRIED}/f00.dict"] = "longer text"
+    reader()
+    assert files(lua)[f"{INSTALLED}/f00.dict"] == "longer text", "a changed file in the sidecar is copied over"
+
+
+def test_a_dictionary_whose_book_is_gone_is_cleared_away(reader, lua):
+    world = lua.globals()
+    world.FILES["/dict/kobold/old/old.ifo"] = IFO
+    world.FILES["/dict/kobold/old/source.txt"] = "/books/gone.sdr/kobold"
+    world.FILES["/dict/kobold/mine/mine.ifo"] = IFO
+    reader()
+    left = files(lua)
+    assert "/dict/kobold/old/old.ifo" not in left, "a copy whose sidecar no longer exists is removed"
+    assert "/dict/kobold/mine/mine.ifo" in left, "a folder the plugin did not make is left alone"
+
+
+def test_opening_a_book_finds_and_keeps_its_first_mentions(reader):
     _, _, saved = reader()
     assert marks_of(saved.firstmention.marks) == [("Livia", "p1", "p1+"), ("Drusus Julius Caesar", "p2", "p2+")], (
         "marks should be saved with the book"
@@ -186,9 +244,10 @@ def test_a_lookup_by_nickname_clears_the_persons_mark(reader):
     assert saved.firstmention.looked_up["Drusus Julius Caesar"], "a nickname should count as a lookup of its headword"
 
 
-def test_a_book_without_a_dictionary_is_left_alone(reader):
-    _, paint, saved = reader("Dying Inside")
-    assert paint() == 0 and saved.firstmention is None, "no search and no marks for a book no dictionary lists"
+def test_a_book_without_a_dictionary_is_left_alone(reader, lua):
+    _, paint, saved = reader("/books/dying inside.epub")
+    assert paint() == 0 and saved.firstmention is None, "no search and no marks for a book that carries no dictionary"
+    assert not any(path.startswith("/dict/") for path in files(lua)), "and nothing is installed"
 
 
 def test_switching_off_stops_underlining(reader):

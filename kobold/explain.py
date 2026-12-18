@@ -10,20 +10,19 @@ from hoard.alfred.settings import is_on
 
 from kobold import booktext, companion
 from kobold.callings import chat_of
-from kobold.koreader import KOREADER_DIR
 from kobold.metadata import read_book
+from kobold.paths import sidecar_of
 from kobold.places import NOOK
-from kobold.roots import device_root
 
 WANTED = "KOBOLD_DICTIONARIES"
 GLOSSARIES = "KOBOLD_COMPANIONS"
-SHELF = "data/dict/kobold"
+SHELF = "kobold"
 REMEMBERED = "companions.json"
 GUESSED = "guessed"
 
 
-def shelf_of(root: str) -> Path:
-    return Path(root) / KOREADER_DIR / SHELF
+def shelf_of(book: Path) -> Path:
+    return sidecar_of(book) / SHELF
 
 
 def wanted(ctx) -> bool:
@@ -71,7 +70,7 @@ def explained(found, path: Path, ctx) -> int:
         return 0
     subjects, guesses = companion.subjects_for(reading, lookups_for(ctx), ctx.setting(GLOSSARIES), guesses_kept(ctx, reading.id))
     note(ctx, reading.id, guesses)
-    return replaced(shelf_of(device_root(ctx)) / reading.id, reading, subjects)
+    return replaced(shelf_of(path), reading, subjects)
 
 
 def told(title: str, count: int) -> None:
@@ -97,14 +96,3 @@ def on_arrival(arrivals, ctx) -> None:
         for found, target in arrivals:
             if os.path.isfile(target):
                 tried(found, Path(target), ctx)
-
-
-def sweep(founds, ctx) -> None:
-    root = device_root(ctx)
-    shelf = shelf_of(root) if root else None
-    if not (shelf and shelf.is_dir()):
-        return
-    reading_now = {found.entity.id for found in founds if found.on(NOOK)}
-    for folder in shelf.iterdir():
-        if folder.is_dir() and folder.name not in reading_now:
-            shutil.rmtree(folder, ignore_errors=True)

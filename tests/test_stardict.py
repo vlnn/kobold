@@ -3,9 +3,9 @@ import pytest
 from kobold.stardict import Article, stardict_order, write_dictionary
 from tests import stardict_reader
 
-LIVIA = Article("Livia", "<b>Livia</b> grandmother", ("Livia Drusilla",))
-DRUSUS = Article("Drusus", "<b>Drusus</b> father")
-AUGUSTUS = Article("augustus", "<b>Augustus</b> great-uncle", ("Octavian", "Livia"))
+LIVIA = Article("Livia", "Livia grandmother", ("Livia Drusilla",))
+DRUSUS = Article("Drusus", "Drusus father")
+AUGUSTUS = Article("augustus", "Augustus great-uncle", ("Octavian", "Livia"))
 
 
 @pytest.fixture
@@ -33,11 +33,11 @@ def test_the_index_lists_headwords_in_stardict_order(written):
 @pytest.mark.parametrize(
     ("word", "expected"),
     [
-        ("Livia", LIVIA.html),
-        ("Drusus", DRUSUS.html),
-        ("augustus", AUGUSTUS.html),
-        ("Livia Drusilla", LIVIA.html),
-        ("Octavian", AUGUSTUS.html),
+        ("Livia", LIVIA.text),
+        ("Drusus", DRUSUS.text),
+        ("augustus", AUGUSTUS.text),
+        ("Livia Drusilla", LIVIA.text),
+        ("Octavian", AUGUSTUS.text),
     ],
 )
 def test_a_headword_or_synonym_reads_back_its_article(written, word, expected):
@@ -56,13 +56,17 @@ def test_the_info_file_describes_what_was_written(written):
         "bookname": "Claudius family",
         "wordcount": "3",
         "idxfilesize": str(index_size),
-        "sametypesequence": "h",
+        "sametypesequence": "m",
     }
     assert {key: described[key] for key in expected} == expected, "the .ifo should match the files beside it"
 
 
 def test_definitions_keep_non_ascii_text(tmp_path):
-    write_dictionary([Article("Штірліц", "<b>Штірліц</b> розвідник")], tmp_path, "spring", "Spring")
-    assert stardict_reader.lookup(tmp_path, "spring")["Штірліц"] == "<b>Штірліц</b> розвідник", (
-        "sizes should be counted in bytes, not characters"
-    )
+    write_dictionary([Article("Штірліц", "Штірліц розвідник")], tmp_path, "spring", "Spring")
+    assert stardict_reader.lookup(tmp_path, "spring")["Штірліц"] == "Штірліц розвідник", "sizes should be counted in bytes, not characters"
+
+
+def test_a_dictionary_without_synonyms_has_no_synonym_file(tmp_path):
+    write_dictionary([DRUSUS], tmp_path, "plain", "Plain")
+    assert not (tmp_path / "plain.syn").exists(), "an empty synonym file is one more thing a reader could trip on"
+    assert "synwordcount" not in stardict_reader.info(tmp_path, "plain"), "and the info file should not promise one"

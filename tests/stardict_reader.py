@@ -19,7 +19,8 @@ def lookup(folder: Path, name: str) -> dict:
     body = (folder / f"{name}.dict").read_bytes()
     spans = [(word, struct.unpack(">II", tail)) for word, tail in records((folder / f"{name}.idx").read_bytes(), 8)]
     found = {word: body[offset : offset + size].decode("utf-8") for word, (offset, size) in spans}
-    for word, tail in records((folder / f"{name}.syn").read_bytes(), 4):
+    synonyms = folder / f"{name}.syn"
+    for word, tail in records(synonyms.read_bytes() if synonyms.exists() else b"", 4):
         found[word] = found[spans[struct.unpack(">I", tail)[0]][0]]
     return found
 
