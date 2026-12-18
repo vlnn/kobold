@@ -233,3 +233,14 @@ def test_quick_look_on_a_candidate_shows_its_picture(ctx, online, mocker):
     book, rows = picker(ctx, "Nova")
     window.look("", "cover:0", views.cover_for(book), ctx=ctx)
     assert popen.call_args.args[0] == ["qlmanage", "-p", rows[0].icon], "⌘Y should open the candidate, large, before you pick it"
+
+
+def test_a_candidate_is_drawn_with_its_picture_in_the_list_and_the_pane(ctx, online):
+    online(NOVA)
+    book, rows = picker(ctx, "Nova")
+    document = window.search("", views.cover_for(book), ctx)
+    (shown,) = document["update"]["ids"]["books"]["data"]["src"]
+    assert shown["cover.image"] == {"type": "file", "src": rows[0].icon}, (
+        "the row, and the pane that copies it, should show the picture and not a stock symbol"
+    )
+    assert shown["action"], "and the pane should say what ↩ does"
