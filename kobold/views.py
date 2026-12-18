@@ -7,9 +7,10 @@ STATS = "stats"
 FIX = "fix"
 READING_THE_DEVICE = (FIX,)
 HELP = "help"
+ARTICLE = "article"
 MENU = "menu"
 EVERY = "#*"
-NARROWED = ("tag", "retag", "std", "name", "fix", MENU, STATS)
+NARROWED = ("tag", "retag", "std", "name", "fix", MENU, STATS, HELP)
 UNTAGGED_IN_NOOK = "+nook +untagged"
 BACK = "⎋ back to the search"
 SEARCH_HINT = "Search books · +nook +vault +library +untagged · help"
@@ -21,6 +22,8 @@ HINTS = {
     "fix": f"Type to narrow the steps · {BACK}",
     STATS: f"Type to narrow the stats · +nook +vault +library +untagged · {BACK}",
     MENU: f"Pick what to do · type to narrow · {BACK}",
+    HELP: f"Type to narrow the help · ↩ opens a line's article · {BACK}",
+    ARTICLE: "Type to search the help again · ⎋ back",
 }
 
 
@@ -48,7 +51,21 @@ def narrows(view: str) -> bool:
     return name_of(view) in NARROWED
 
 
+def is_article(view: str) -> bool:
+    return name_of(view) == ARTICLE
+
+
+def article(number: int) -> str:
+    return f"{ARTICLE} {number}"
+
+
+def article_number(view: str) -> str:
+    return " ".join(view.split()[1:2])
+
+
 def kept(view: str, typed: str) -> str:
+    if is_article(view) and typed.strip():
+        return HELP
     return view if narrows(view) or not typed.strip() else SEARCH
 
 

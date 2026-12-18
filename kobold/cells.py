@@ -17,6 +17,7 @@ QUIET = "secondaryLabelColor"
 JOB = "updating"
 NO_COVER = "book.closed"
 HEAD_SYMBOLS = {
+    "example": "keyboard",
     "batch": "square.stack.3d.up.fill",
     "plan": "wand.and.stars",
     "trash": "trash",
@@ -55,6 +56,7 @@ LABELS = {
     "remove": "Remove",
     "stamp": "Stamp",
     "explain": "Dictionary",
+    "read": "Read more, with examples",
     "update": "Update the index",
     "undo": "Undo",
     "apply": "Apply",

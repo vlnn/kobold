@@ -31,7 +31,7 @@ HANDED_OVER = (OPEN, "reveal")
 HEAD = "head:"
 BOOK_PANE = "bookpane"
 STATS_PANE = "statspane"
-PANES = (BOOK_PANE, STATS_PANE, mosaic.PANE)
+PANES = (BOOK_PANE, STATS_PANE, mosaic.PANE, guide.PANE)
 NONE = "none"
 BATCH = "batch"
 FOUND = re.compile(r"(\d+)$")
@@ -60,10 +60,23 @@ def with_actions(items: Items, typed: str, query: Query, ctx) -> Items:
     return Items(jobs + offered + tuple(row for row in rest if not (offered and is_none(row))), rerun=items.rerun)
 
 
-def found(typed: str, ctx=None, module: str | None = None) -> Items:
+def searched(typed: str, ctx, module: str | None) -> Items:
     query = parsed(typed)
     at_home = home.listed(ctx, module) if is_bare(query) else None
     return at_home or with_actions(api.filter(selection.kind_for(query), selection.asked(query), ctx, module), typed, query, ctx)
+
+
+def with_help(items: Items, explained: tuple) -> Items:
+    rest = tuple(row for row in items.rows if not (explained and is_none(row)))
+    return Items(explained + rest, rerun=items.rerun)
+
+
+def found(typed: str, ctx=None, module: str | None = None) -> Items:
+    return with_help(searched(typed, ctx, module), guide.about(typed, ctx))
+
+
+def topic_of(view: str):
+    return guide.topic_at(views.article_number(view))
 
 
 def books_found(typed: str, ctx=None, module: str | None = None) -> Items:
@@ -74,7 +87,9 @@ def books_found(typed: str, ctx=None, module: str | None = None) -> Items:
 
 def listed(typed: str, view: str = views.SEARCH, ctx=None, module: str | None = None) -> Items:
     if view == views.HELP:
-        return Items(guide.rows(ctx))
+        return Items(guide.rows(ctx, typed))
+    if views.is_article(view):
+        return Items(guide.example_rows(topic_of(view)))
     if narrows_stats(Spot(typed, view)):
         return books_found(typed, ctx, module)
     if views.is_menu(view):
@@ -197,6 +212,8 @@ def is_for_all(view: str) -> bool:
 def pane_for(view: str) -> str:
     if is_stats(view):
         return STATS_PANE
+    if views.is_article(view):
+        return guide.PANE
     return mosaic.PANE if is_for_all(view) else BOOK_PANE
 
 
@@ -224,9 +241,18 @@ def mosaic_panel(view: str, ctx) -> dict:
     return {mosaic.PANE: {"components": mosaic.panel(*covers_of(parsed(views.searched(view)), ctx))}}
 
 
+def article_panel(view: str) -> dict:
+    return {guide.PANE: {"components": guide.panel(topic_of(view))}}
+
+
 def panes(con, ctx, spot: Spot) -> dict:
     shown = pane_for(spot.view)
-    filled = {STATS_PANE: lambda: stats_panels(con, ctx, spot), mosaic.PANE: lambda: mosaic_panel(spot.view, ctx)}.get(shown, dict)()
+    fillers = {
+        STATS_PANE: lambda: stats_panels(con, ctx, spot),
+        mosaic.PANE: lambda: mosaic_panel(spot.view, ctx),
+        guide.PANE: lambda: article_panel(spot.view),
+    }
+    filled = fillers.get(shown, dict)()
     return merged({pane: {"hidden": pane != shown} for pane in PANES}, filled)
 
 
@@ -462,6 +488,10 @@ def picked(entry: Head, spot: Spot, ctx) -> dict:
     return done_to_book(entry.verb, spot, ctx)
 
 
+def read(row: Head, spot: Spot, ctx) -> dict:
+    return moved(Spot("", views.article(guide.number_of(row)), *came_from(spot)), spot, "", ctx)
+
+
 def act(
     key: str = DEFAULT, typed: str = "", uid: str = "", view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None
 ) -> dict:
@@ -469,6 +499,8 @@ def act(
     row = chosen(spot, uid, ctx)
     if views.is_menu(view):
         return picked(row, spot, ctx) if isinstance(row, Head) and key == DEFAULT else {}
+    if isinstance(row, Head) and row.verb == guide.READ:
+        return read(row, spot, ctx) if key == DEFAULT else {}
     if isinstance(row, Head) and row.complete and key == DEFAULT:
         return moved(Spot(view=row.complete), spot, "", ctx)
     verb = verb_for(row, key) if row else None

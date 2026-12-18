@@ -287,6 +287,15 @@
       "spacing": 12,
       "hidden": true,
       "components": []
+    },
+    {
+      "id": "helppane",
+      "type": "view",
+      "layout": "inline",
+      "direction": "vertical",
+      "padding": 14,
+      "spacing": 8,
+      "hidden": true
     }
   ]
 }

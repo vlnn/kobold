@@ -321,7 +321,7 @@ def test_the_menu_for_all_needs_books_a_search_found(shelved, typed, view, messa
 
 def test_the_menu_for_all_pictures_the_books_beside_it(shelved):
     shown = ids(window.menu("all", "delany", "", ctx=shelved))
-    assert [shown[pane]["hidden"] for pane in window.PANES] == [True, True, False], "the covers should take the pane"
+    assert [shown[pane]["hidden"] for pane in window.PANES] == [True, True, False, True], "the covers should take the pane"
     grid, count, _ = shown["mosaicpane"]["components"]
     assert (len(grid["components"]), count["text"]) == (2, "2 books"), "one cover for each Delany, and how many they are"
     assert window.menu("all", "delany", "", ctx=shelved)["update"]["relayout"] is True, "new components need laying out"
@@ -329,7 +329,7 @@ def test_the_menu_for_all_pictures_the_books_beside_it(shelved):
 
 def test_a_book_menu_keeps_the_book_pane(shelved):
     shown = ids(window.menu("one", "", uid_of(shelved, "", "Nova"), ctx=shelved))
-    assert [shown[pane]["hidden"] for pane in window.PANES] == [False, True, True], "one book needs no mosaic"
+    assert [shown[pane]["hidden"] for pane in window.PANES] == [False, True, True, True], "one book needs no mosaic"
 
 
 def test_shift_return_lists_what_can_be_done_with_every_book_found(shelved):
