@@ -810,3 +810,10 @@ def test_a_file_is_not_gone_when(tmp_path, locator, why):
     (tmp_path / "Nook" / "there.fb2").write_text("")
     placed = str(tmp_path / "Nook")
     assert not absent.is_gone(locator.format(nook=placed), placed), f"not gone when {why}"
+
+
+def test_a_book_just_brought_to_the_nook_keeps_its_whole_menu_in_a_view_opened_before(shelved):
+    nova = uid_of(shelved, "", "Nova")
+    api.act(KIND, "to_nook", [nova], shelved, follow_up=lambda then: None)
+    titles = [row.title for row in window.offered_by(views.menu_for(nova, "to_nook"), shelved)]
+    assert "Make its dictionary" in titles, "only a menu opened on a removed book is the short one"

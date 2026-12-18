@@ -8,6 +8,7 @@ from kobold.facts import unpacked
 from kobold.places import NOOK
 
 OPEN, BRING, UPDATE = "open", "to_nook", "update"
+MARK = "removed:"
 
 
 def is_in(locator: str, folder: str) -> bool:
@@ -30,8 +31,16 @@ def is_kept_elsewhere(row: Item) -> bool:
     return any(place != NOOK for place in unpacked(row.subtitle)[1].get("places", ()))
 
 
-def stands_in(lead: str, verb: str) -> bool:
-    return verb == OPEN and lead in (BRING, UPDATE)
+def marked(verb: str, stood_for: str) -> str:
+    return verb if verb == stood_for else MARK + verb
+
+
+def is_marked(lead: str) -> bool:
+    return lead.startswith(MARK)
+
+
+def unmarked(lead: str) -> str:
+    return lead[len(MARK) :] if is_marked(lead) else lead
 
 
 def standing_in(verb: str, row, ctx) -> str:
