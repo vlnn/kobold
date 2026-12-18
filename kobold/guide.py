@@ -162,7 +162,7 @@ TOPICS = (
     ),
     Topic(
         "Covers",
-        "Cover… in a book's menu offers pictures from Open Library, Wikipedia and your folder · for a whole search it fills in missing ones",
+        "Cover… in a book's menu offers covers from Open Library, Wikipedia and your folder · for a whole search it fills in missing ones",
         (
             "Cover… lists the covers Open Library has under the book's title and author, the pictures of the Wikipedia pages "
             "that title finds (the Ukrainian and Russian ones too for a Cyrillic title), and the newest pictures of your "
