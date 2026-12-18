@@ -58,7 +58,7 @@ def stampable(found) -> bool:
 
 
 def coverable(found) -> bool:
-    return on_device(found) and not is_unfinished(found) and found.entity.fields[-1].split(" ")[0] in STAMPABLE
+    return on_device(found) and not is_unfinished(found)
 
 
 def offers(found) -> list:

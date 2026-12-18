@@ -4,7 +4,7 @@ from pathlib import Path
 
 from hoard.contract import Entity
 
-from kobold import contents
+from kobold import contents, sidecover
 from kobold.metadata import is_sound, read_book
 from kobold.model import Book
 from kobold.scan import is_book, is_junk
@@ -54,9 +54,14 @@ def wanted(path: Path) -> bool:
     return is_book(path) and not is_junk(path.name)
 
 
+def shown_on_the_reader(entity: Entity, path: Path) -> Entity:
+    beside = sidecover.current(path)
+    return entity._replace(cover=beside) if beside else entity
+
+
 def read_device_book(path: str) -> Entity | None:
     found = Path(path)
-    return entity_of(read_book(found, found.parent)) if wanted(found) else None
+    return shown_on_the_reader(entity_of(read_book(found, found.parent)), found) if wanted(found) else None
 
 
 def read_library_book(path: str) -> Entity | None:

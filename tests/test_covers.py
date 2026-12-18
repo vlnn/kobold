@@ -124,8 +124,8 @@ def test_the_book_stays_the_same_book_in_the_index(ctx, online):
     assert books(ctx)["Nova"].id == before, "a new cover should not make a new book"
 
 
-@pytest.mark.parametrize(("title", "offered"), [("Nova", True), ("Ubik", True), ("scan", False), ("Dhalgren", False)])
-def test_cover_is_offered_for_epub_and_fb2_on_the_reader(ctx, title, offered):
+@pytest.mark.parametrize(("title", "offered"), [("Nova", True), ("Ubik", True), ("scan", True), ("Dhalgren", False)])
+def test_cover_is_offered_for_every_book_on_the_reader(ctx, title, offered):
     listed = {row.title for row in api.filter(KIND, "cover", ctx).rows if isinstance(row, Item)}
     assert (title in listed) == offered, f"{title} should {'be' if offered else 'not be'} offered a cover"
 
@@ -244,3 +244,69 @@ def test_a_candidate_is_drawn_with_its_picture_in_the_list_and_the_pane(ctx, onl
         "the row, and the pane that copies it, should show the picture and not a stock symbol"
     )
     assert shown["action"], "and the pane should say what ↩ does"
+
+
+PDF = "Nook/scan.pdf"
+SIDE = "Nook/scan.sdr"
+
+
+def pick_for(ctx, title: str, picture: bytes, tmp_path) -> None:
+    chosen = tmp_path / "chosen.jpg"
+    chosen.write_bytes(picture)
+    covers.pick(books(ctx)[title].id, str(chosen), ctx)
+
+
+def test_a_pdf_gets_its_cover_beside_it_where_koreader_looks(ctx, device, tmp_path):
+    before = (device / PDF).read_bytes()
+    pick_for(ctx, "scan", GOOD, tmp_path)
+    assert act(ctx, "cover", "scan") == "Cover: scan", "the notification should name the book"
+    assert (device / SIDE / "cover.jpg").read_bytes() == GOOD, "the picture goes into the sidecar as cover.jpg"
+    assert (device / PDF).read_bytes() == before, "and the pdf itself is not rewritten"
+
+
+def test_kobold_shows_that_cover_for_the_pdf(ctx, tmp_path):
+    assert books(ctx)["scan"].icon is None, "a pdf has no picture of its own"
+    pick_for(ctx, "scan", GOOD, tmp_path)
+    act(ctx, "cover", "scan")
+    assert Path(books(ctx)["scan"].icon).read_bytes() == GOOD, "the window should show what the reader will"
+
+
+def test_the_automatic_pass_leaves_a_pdf_to_the_picker(ctx, device, online):
+    online(Candidate("Open Library", "scan", "", "good"))
+    assert act(ctx, "cover", "scan") == "Cover: nothing to do", "its first page cannot be judged, so nothing is assumed"
+    assert not (device / SIDE).exists(), "and no sidecar is made for it"
+
+
+def test_undo_takes_a_first_sidecar_cover_away(ctx, device, tmp_path):
+    pick_for(ctx, "scan", GOOD, tmp_path)
+    act(ctx, "cover", "scan")
+    api.act(KIND, "undo", [], ctx)
+    assert not (device / SIDE / "cover.jpg").exists(), "there was none before"
+    assert books(ctx)["scan"].icon is None, "and the window forgets it too"
+
+
+def test_undo_puts_the_previous_sidecar_cover_back(ctx, device, tmp_path):
+    (device / SIDE).mkdir()
+    (device / SIDE / "cover.png").write_bytes(OTHER)
+    pick_for(ctx, "scan", GOOD, tmp_path)
+    act(ctx, "cover", "scan")
+    assert [path.name for path in (device / SIDE).iterdir()] == ["cover.jpg"], "the new cover replaces the old"
+    api.act(KIND, "undo", [], ctx)
+    assert {path.name: path.read_bytes() for path in (device / SIDE).iterdir()} == {"cover.png": OTHER}, "undo restores the one you had"
+
+
+def test_a_cover_beside_an_epub_is_the_one_kobold_shows(ctx, device):
+    (device / "Nook" / "ubik.sdr").mkdir()
+    (device / "Nook" / "ubik.sdr" / "cover.png").write_bytes(OTHER)
+    (device / "Nook" / "ubik.epub").touch()
+    api.update(KIND, ctx)
+    assert Path(books(ctx)["Ubik"].icon).read_bytes() == OTHER, "KOReader prefers the sidecar cover, so kobold shows that"
+
+
+def test_a_kept_copy_returns_across_drives(tmp_path, mocker):
+    mocker.patch("os.replace", side_effect=OSError(18, "Cross-device link"))
+    saved, target = tmp_path / "kept.epub", tmp_path / "book.epub"
+    saved.write_text("before")
+    target.write_text("after")
+    covers.brought_back(saved, target)
+    assert target.read_text() == "before" and not saved.exists(), "the Mac's copy is copied onto the card, not renamed there"
