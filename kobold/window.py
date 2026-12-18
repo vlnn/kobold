@@ -114,8 +114,8 @@ def offered_for_all(query: Query, ctx) -> tuple:
 def offered_for(book, lead: str) -> tuple:
     if book is None:
         return (menus.GONE,)
-    if absent.stands_in(lead, book.verb):
-        return menus.for_removed(book, lead)
+    if absent.is_marked(lead):
+        return menus.for_removed(book, absent.unmarked(lead))
     return menus.for_book(book._replace(verb=lead or book.verb), facts_of(book))
 
 
@@ -543,7 +543,7 @@ def menu(
         return menu_for_all(spot, ctx)
     row = chosen(spot, uid, ctx)
     return (
-        opened_menu(views.menu_for(row.id, as_it_stands(row.verb, row, ctx)), spot, ctx)
+        opened_menu(views.menu_for(row.id, absent.marked(as_it_stands(row.verb, row, ctx), row.verb)), spot, ctx)
         if facts_of(row)
         else act(DEFAULT, typed, uid, view, back, backview, ctx)
     )
