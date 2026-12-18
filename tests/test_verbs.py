@@ -9,8 +9,9 @@ from hoard.items import Item
 from hoard.render import text
 from hoard.testing import make_epub
 
-from kobold import KIND, selection
+from kobold import KIND, facts, places, selection
 from kobold.model import Row
+from kobold.query import parsed
 from kobold.verbs import placed_row, row_of
 
 HISTORY = '{\n  [1] = {\n    ["file"] = "/mnt/onboard/01_Fiction/02_Sci-Fi/dhalgren.epub",\n    ["time"] = 1700000000,\n  },\n}\n'
@@ -59,6 +60,10 @@ def books(ctx, typed="") -> dict:
 def act(ctx, verb, *titles) -> str:
     found = books(ctx)
     return api.act(KIND, verb, [found[title].id for title in titles], ctx)
+
+
+def found_of(ctx, title: str):
+    return next(found for found in selection.gathered(parsed(title), ctx) if found.entity.title == title)
 
 
 def tree(root: Path) -> dict:
@@ -313,3 +318,53 @@ def test_a_plan_is_made_from_the_index_alone(device, ctx, mocker):
 def test_a_book_deleted_behind_the_index_does_not_break_the_plan(device, ctx):
     (device / "01_Fiction" / "02_Sci-Fi" / "dhalgren.epub").unlink()
     assert isinstance(api.plan(KIND, "", ctx), list), "a stale row should be skipped when its step is applied, not stop every other fix"
+
+
+@pytest.fixture
+def library_taken_away(ctx, library, tmp_path) -> Path:
+    library.rename(tmp_path / "elsewhere")
+    return tmp_path / "elsewhere"
+
+
+def can(ctx, title: str) -> list:
+    return facts.unpacked(api.filter(facts.WINDOW_KIND, title, ctx).rows[-1].subtitle)[1]["can"]
+
+
+def test_a_book_whose_only_copies_cannot_be_reached_offers_to_be_removed(ctx, library_taken_away):
+    assert "(not reachable)" in books(ctx)["Nova"].subtitle, "the index keeps the book of a folder that is not there"
+    assert "remove" in can(ctx, "Nova"), "and its menu should let it go"
+
+
+@pytest.mark.parametrize(("title", "why"), [("Dhalgren", "it is still in the vault"), ("Ubik", "the nook has the only copy")])
+def test_a_book_that_can_be_reached_is_not_offered_for_forgetting(ctx, library_taken_away, title, why):
+    assert places.is_lost(found_of(ctx, title)) is False, f"{title} should stay: {why}"
+
+
+def test_removing_such_a_book_takes_it_out_of_the_list(ctx, library_taken_away):
+    assert act(ctx, "remove", "Nova") == "Remove: Nova", "the notification should name the book"
+    assert "Nova" not in books(ctx), "the book should be gone from the index"
+    assert (library_taken_away / "Delany" / "Nova.epub").is_file(), "no file is touched"
+
+
+def test_only_the_copies_out_of_reach_are_forgotten(ctx, library_taken_away):
+    act(ctx, "remove", "Nova")
+    assert "Dhalgren" in books(ctx) and "Ubik" in books(ctx), "the other books should stay"
+
+
+def test_a_forgotten_book_returns_with_its_folder(ctx, library, library_taken_away):
+    act(ctx, "remove", "Nova")
+    library_taken_away.rename(library)
+    api.update(KIND, ctx)
+    assert "Nova" in books(ctx), "an update that finds the file again lists it again"
+
+
+def test_undo_after_forgetting_leaves_everything_as_it_is(ctx, library_taken_away, device):
+    before = tree(device)
+    act(ctx, "remove", "Nova")
+    api.act(KIND, "undo", [], ctx)
+    assert tree(device) == before, "there was no file to put back"
+
+
+def test_return_on_a_book_out_of_reach_leads_with_remove(ctx, library_taken_away):
+    assert books(ctx)["Nova"].verb == "remove", "there is nothing else to do with it"
+    assert "to_nook" not in can(ctx, "Nova"), "and no copy to bring to the nook"
