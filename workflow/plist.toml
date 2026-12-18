@@ -37,6 +37,13 @@ default = true
 description = "When a book goes to the nook, look its people up on Wikidata and keep a who-is-who dictionary in its sidecar, for the firstmention plugin in KOReader to use."
 
 [[configuration]]
+variable = "KOBOLD_NAME_GUESSES"
+label = "Let the chat model guess names"
+type = "checkbox"
+default = false
+description = "Ask the chat model which person an unexplained name in the book means. Its guesses are marked as such, and are often wrong: it has attached places and other people's names to relatives."
+
+[[configuration]]
 variable = "KOBOLD_COMPANIONS"
 label = "Companion glossaries"
 type = "text"

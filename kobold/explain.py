@@ -18,6 +18,7 @@ from kobold.places import NOOK
 
 WANTED = "KOBOLD_DICTIONARIES"
 GLOSSARIES = "KOBOLD_COMPANIONS"
+GUESSING = "KOBOLD_NAME_GUESSES"
 REMEMBERED = "companions.json"
 LOG = "dictionary.log"
 GUESSED = "guessed"
@@ -68,9 +69,11 @@ def explained(reading: companion.Reading, path: Path, ctx, say) -> int:
     if not reading.text:
         say(f"no text could be read from {path.name}")
         return 0
-    kept = guesses_kept(ctx, reading.id)
-    subjects, guesses = companion.subjects_for(reading, lookups_for(ctx), ctx.setting(GLOSSARIES), kept, say)
-    if guesses is not None:
+    guessing = is_on(ctx.setting(GUESSING, "0"))
+    lookups = lookups_for(ctx) if guessing else lookups_for(ctx)._replace(ask=None)
+    kept = guesses_kept(ctx, reading.id) if guessing else {}
+    subjects, guesses = companion.subjects_for(reading, lookups, ctx.setting(GLOSSARIES), kept, say)
+    if guessing and guesses is not None:
         note(ctx, reading.id, guesses)
     return replaced(shelf_of(path), reading, subjects)
 

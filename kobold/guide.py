@@ -153,7 +153,8 @@ TOPICS = (
             "Make its dictionary builds it again: after you put a glossary for the book into the companions folder, "
             "or when Wikidata could not be reached. The dictionary is kept in the book's sidecar and travels with it; "
             "the firstmention plugin in KOReader puts it to use, and the side pane says when it has.",
-            "A chat model, when one is set up, is asked which person an unclaimed name means; such names are marked as guessed.",
+            "A chat model can be asked which person an unclaimed name means, when Let the chat model guess names is on. "
+            "It is off unless you turn it on: the guesses are marked as such and are often wrong.",
         ),
         (
             ("+nook ↩ dict ↩", "Make its dictionary, for the first nook book"),

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, NamedTuple
@@ -18,6 +19,10 @@ DEPTH = 3
 MOST_SHARING = 4
 MOST_STRANGERS = 25
 SHORTEST_PART = 4
+MOST_CARRIERS = 3
+BYNAME_WORDS = 2
+LINKING = ("of", "the")
+FEMALE = "female"
 NARRATOR, CHARACTER, SUBJECT = "narrator", "character", "subject"
 GLOSSARIES = (".epub", ".fb2", ".html", ".htm", ".xhtml", ".tsv", ".txt")
 
@@ -132,13 +137,38 @@ def in_the_texts_language(cast: Cast, reading: Reading, say: Callable) -> tuple:
     return Cast(people, cast.root), replace(reading, language=language)
 
 
-def parts_of(name: str, taken: set) -> list:
+def is_a_part(word: str, before: str) -> bool:
+    # "Julia of Mauretania" is not called Mauretania, nor "Agrippina the Elder" Elder
+    return len(word) >= SHORTEST_PART and word[0].isupper() and before not in LINKING
+
+
+def words_of(name: str) -> list:
     words = name.split()
-    return [word for word in words if len(words) > 1 and len(word) >= SHORTEST_PART and word[0].isupper() and word not in taken]
+    return [word for before, word in zip(["", *words], words) if is_a_part(word, before)] if len(words) > 1 else []
+
+
+def bynames(person) -> list:
+    return [alias for alias in person.aliases if len(alias.split()) == BYNAME_WORDS]
+
+
+def parts_of(person, taken: set) -> list:
+    # a place or a period has no name to be called by for short
+    spoken = (person.name, *bynames(person)) if person.human else ()
+    return [word for name in spoken for word in words_of(name) if word not in taken]
+
+
+def crowded_parts(people: dict, taken: set) -> set:
+    carried = Counter(part for person in people.values() for part in set(parts_of(person, taken)))
+    return {part for part, carriers in carried.items() if carriers > MOST_CARRIERS}
+
+
+def not_for_short(people: dict) -> set:
+    taken = whole_names(people)
+    return taken | crowded_parts(people, taken)
 
 
 def names_of(person, taken: set) -> tuple:
-    return tuple(dict.fromkeys((person.name, *person.aliases, *parts_of(person.name, taken))))
+    return tuple(dict.fromkeys((person.name, *person.aliases, *parts_of(person, taken))))
 
 
 def year(born: int) -> str:
@@ -169,9 +199,19 @@ def about_line(person, paths: dict) -> str:
     return person.about if person.about and person.id not in paths else ""
 
 
+def claiming(person, people: dict, mothers: bool) -> list:
+    return [each.id for each in people.values() if person.id in each.children and (each.sex == FEMALE) == mothers]
+
+
+def first_known(candidates, people: dict) -> list:
+    return [each for each in candidates if each in people][:1]
+
+
 def parents_of(person, people: dict) -> list:
-    claiming = [each.id for each in people.values() if person.id in each.children]
-    return [each for each in dict.fromkeys((*person.fathers, *person.mothers, *claiming)) if each in people]
+    # Wikidata sometimes holds two disputed fathers: one of each is as much as a popup should assert
+    father = first_known((*person.fathers, *claiming(person, people, mothers=False)), people)
+    mother = first_known((*person.mothers, *claiming(person, people, mothers=True)), people)
+    return father + mother
 
 
 def parents_line(person, people: dict, paths: dict) -> str:
@@ -217,7 +257,7 @@ def described(person, cast: Cast, paths: dict) -> str:
 
 
 def known_names(cast: Cast) -> set:
-    taken = whole_names(cast.people)
+    taken = not_for_short(cast.people)
     return {name for person in cast.people.values() for name in names_of(person, taken)}
 
 
@@ -245,7 +285,7 @@ def names_guessed_for(identifier: str, guesses: dict) -> list:
 
 def people_subjects(cast: Cast, reading: Reading, guesses: dict) -> list:
     paths = paths_from(cast.root, cast.people) if cast.root else {}
-    taken = whole_names(cast.people)
+    taken = not_for_short(cast.people)
     made = (person_subject(person, cast, paths, reading, names_guessed_for(person.id, guesses), taken) for person in cast.people.values())
     return [subject for subject in made if subject]
 
