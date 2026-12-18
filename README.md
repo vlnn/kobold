@@ -52,7 +52,7 @@ Typing never reads the device. A card that has gone to sleep takes seconds to an
 - **The header** counts the books in each place, and the books without a genre. Click a counter to narrow the search to it; a counter in use reads `+nook 5`. While the index updates, a thin bar under the search field fills, with *N of M checked* beside it.
 - **The footer** names the keys and says what the last action did, where Alfred's notification used to; after a search that found more than the 40 rows shown it says how many.
 - **A follow-up stays in the window.** *To the nook* on a library book copies it and shows the genre picker in place; pick a genre, or press ⎋, and you are back in the search you came from.
-- **A book removed on the reader comes back.** The list still shows it in the nook until the next update; **Open** on it finds the file gone and copies it to the nook again from the library or the vault. A book with no other copy leaves the list instead.
+- **A book removed on the reader comes back.** The list still shows it in the nook until the next update; ↩ on it finds the file gone, and its menu starts with **To the nook**, which copies it again from the library or the vault. For a book with no other copy the menu starts with **Update the index**.
 
 **A bare `kb` is home**, 24 rows at most, each book once, each row saying why it is there.
 

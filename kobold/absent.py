@@ -10,8 +10,12 @@ from kobold.places import NOOK
 OPEN, BRING, UPDATE = "open", "to_nook", "update"
 
 
+def is_in(locator: str, folder: str) -> bool:
+    return os.path.normpath(os.path.dirname(locator)) == os.path.normpath(folder)
+
+
 def is_gone(locator: str | None, nook: str) -> bool:
-    return bool(locator) and os.path.dirname(locator) == nook and os.path.isdir(nook) and not os.path.exists(locator)
+    return bool(locator) and is_in(locator, nook) and os.path.isdir(nook) and not os.path.exists(locator)
 
 
 def nook_of(ctx) -> str:
@@ -24,6 +28,10 @@ def is_removed(row, ctx) -> bool:
 
 def is_kept_elsewhere(row: Item) -> bool:
     return any(place != NOOK for place in unpacked(row.subtitle)[1].get("places", ()))
+
+
+def stands_in(lead: str, verb: str) -> bool:
+    return verb == OPEN and lead in (BRING, UPDATE)
 
 
 def standing_in(verb: str, row, ctx) -> str:

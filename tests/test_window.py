@@ -5,7 +5,7 @@ import pytest
 from hoard import api
 from hoard.items import Head, Items
 
-from kobold import KIND, cells, latest, menus, scope, verbs, views, window
+from kobold import KIND, absent, cells, latest, menus, scope, verbs, views, window
 
 NOW = 1_700_100_000
 
@@ -738,12 +738,6 @@ def test_return_on_a_book_removed_on_the_reader_brings_it_back(shelved, kobo, op
     assert ids(document)["status"]["text"] == "To the nook: Nova", "and the footer should say so"
 
 
-def test_open_in_the_menu_of_a_book_removed_on_the_reader_brings_it_back(shelved, kobo, opened, nova_removed_on_the_reader):
-    chosen_from(window.menu("one", "", nova_removed_on_the_reader, ctx=shelved), "Open", shelved)
-    opened.assert_not_called()
-    assert (kobo / NOVA_IN_NOOK).is_file(), "the menu's Open should bring it back as ↩ does"
-
-
 def test_return_on_a_book_gone_for_good_updates_the_index(shelved, kobo, opened, mocker):
     spawn = mocker.patch("hoard._worker.spawn", return_value=True)
     ubik = uid_of(shelved, "", "Ubik")
@@ -760,3 +754,59 @@ def test_return_on_a_nook_book_is_left_to_the_index_when_the_reader_is_away(shel
     kobo.rename(tmp_path / "unplugged")
     window.act("default", "", ubik, ctx=shelved)
     spawn.assert_not_called()
+
+
+def menu_titles(document: dict) -> list:
+    return [row["title.text"] for row in rows_of(document)]
+
+
+def test_the_menu_of_a_book_removed_on_the_reader_leads_with_to_the_nook(shelved, nova_removed_on_the_reader):
+    document = window.menu("one", "", nova_removed_on_the_reader, ctx=shelved)
+    assert menu_titles(document)[0] == "To the nook", "opening the menu looks at the file once and offers to bring the book back"
+
+
+def test_to_the_nook_picked_there_brings_the_book_back(shelved, kobo, nova_removed_on_the_reader):
+    chosen_from(window.menu("one", "", nova_removed_on_the_reader, ctx=shelved), "To the nook", shelved)
+    assert (kobo / NOVA_IN_NOOK).is_file(), "the copy should be back in the nook"
+
+
+def test_the_menu_of_a_book_gone_for_good_leads_with_an_update(shelved, kobo):
+    ubik = uid_of(shelved, "", "Ubik")
+    (kobo / "Nook" / "ubik.epub").unlink()
+    assert menu_titles(window.menu("one", "", ubik, ctx=shelved))[0] == "Update the index", (
+        "there is nothing to bring, so the list should catch up"
+    )
+
+
+def test_the_menu_of_a_book_still_in_the_nook_leads_with_open(shelved):
+    assert menu_titles(window.menu("one", "", uid_of(shelved, "", "Ubik"), ctx=shelved))[0] == "Open", (
+        "a book that is there opens as before"
+    )
+
+
+@pytest.mark.parametrize(
+    ("locator", "nook"),
+    [
+        ("{nook}/gone.fb2", "{nook}"),
+        ("{nook}/gone.fb2", "{nook}/"),
+        ("{nook}//gone.fb2", "{nook}"),
+        ("{nook}/gone.fb2", "{nook}/../Nook"),
+    ],
+)
+def test_a_missing_nook_file_is_gone_however_the_root_is_spelled(tmp_path, locator, nook):
+    (tmp_path / "Nook").mkdir()
+    placed = str(tmp_path / "Nook")
+    assert absent.is_gone(locator.format(nook=placed), nook.format(nook=placed)), (
+        "a trailing slash in the device root should not hide a removed book"
+    )
+
+
+@pytest.mark.parametrize(
+    ("locator", "why"),
+    [("{nook}/there.fb2", "the file is there"), ("{nook}/deeper/gone.fb2", "it is not a nook file"), ("", "there is no file to speak of")],
+)
+def test_a_file_is_not_gone_when(tmp_path, locator, why):
+    (tmp_path / "Nook").mkdir()
+    (tmp_path / "Nook" / "there.fb2").write_text("")
+    placed = str(tmp_path / "Nook")
+    assert not absent.is_gone(locator.format(nook=placed), placed), f"not gone when {why}"

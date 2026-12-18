@@ -223,3 +223,11 @@ def test_a_remade_dictionary_has_to_be_connected_again(ctx, device, wikidata_una
     (connected.shelf_of(book) / connected.MARK).write_text("2026-12-18 10:00")
     act(ctx, "explain", "I, Claudius")
     assert connected.note_at(book) == connected.WAITING, "the reader has not seen the new dictionary yet"
+
+
+def test_the_log_says_when_the_book_has_left_the_nook(ctx, device):
+    (device / "Nook" / "claudius.epub").unlink()
+    act(ctx, "explain", "I, Claudius")
+    assert "claudius.epub is not in the nook any more" in (Path(ctx.data) / explain.LOG).read_text(), (
+        "a book removed on the reader should be named as the reason"
+    )
