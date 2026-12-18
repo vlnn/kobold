@@ -41,3 +41,9 @@ variable = "KOBOLD_COMPANIONS"
 label = "Companion glossaries"
 type = "text"
 description = "A folder of companion books and glossaries (epub, html, tsv). A file whose name starts with a book's title is read into that book's dictionary."
+
+[[configuration]]
+variable = "KOBOLD_COVERS"
+label = "Your cover pictures"
+type = "text"
+description = "A folder of pictures (jpg, png). Its newest ones are offered beside Open Library's when you pick a cover for a book."

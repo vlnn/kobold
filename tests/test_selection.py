@@ -39,7 +39,7 @@ def test_filters_narrow_a_search_and_command_words_are_only_words(shelved, typed
 @pytest.mark.parametrize(
     ("typed", "expected"),
     [
-        ("", {"books": 3, "to_nook": 2, "done": 1, "fix": 1, "explain": 1, "remove": 1}),
+        ("", {"books": 3, "to_nook": 2, "done": 1, "fix": 1, "cover": 2, "explain": 1, "remove": 1}),
         ("+library -vault", {"books": 1, "to_nook": 1}),
         ("zzzz", {}),
     ],

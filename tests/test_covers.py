@@ -1,0 +1,227 @@
+import shutil
+from pathlib import Path
+
+import pytest
+from hoard import api
+from hoard.items import Head, Item
+from hoard.testing import make_epub
+
+from kobold import KIND, coverfile, coverlookup, covers, views, window
+from kobold.coverlookup import Candidate
+from tests import pictures_made as made
+
+GOOD, OTHER, TINY, OWN = made.jpeg(400, 600), made.png(500, 800), made.png(60, 90), made.png(300, 450)
+PICTURES = {"good": GOOD, "other": OTHER, "tiny": TINY}
+NOVA = Candidate("Open Library", "Nova", "Samuel R. Delany", "good")
+NOVA_TINY = Candidate("Open Library", "Nova", "Samuel R. Delany", "tiny")
+SUPERNOVA = Candidate("Open Library", "Supernova", "Someone Else", "other")
+
+
+@pytest.fixture
+def device(tmp_path) -> Path:
+    root = tmp_path / "kobo"
+    make_epub(root / "Nook" / "nova.epub", title="Nova", authors=("Samuel R. Delany",), chapters=("Nova text.",))
+    make_epub(root / "Nook" / "ubik.epub", title="Ubik", authors=("Philip K Dick",), chapters=("Ubik text.",), cover=GOOD)
+    make_epub(root / "Nook" / "tiny.epub", title="Triton", authors=("Samuel R. Delany",), chapters=("Triton text.",), cover=TINY)
+    (root / "Nook" / "scan.pdf").write_bytes(b"%PDF-1.4")
+    return root
+
+
+@pytest.fixture
+def library(tmp_path) -> Path:
+    root = tmp_path / "Calibre Library"
+    make_epub(root / "Dhalgren.epub", title="Dhalgren", authors=("Samuel R. Delany",), chapters=("Dhalgren text.",))
+    return root
+
+
+@pytest.fixture
+def online(mocker):
+    def offered(*candidates):
+        look = coverlookup.Lookups(search=mocker.Mock(return_value=list(candidates)), picture=mocker.Mock(side_effect=PICTURES.__getitem__))
+        mocker.patch("kobold.covers.lookups_for", return_value=look)
+        return look
+
+    return offered
+
+
+@pytest.fixture
+def ctx(context_with, device, library, tmp_path):
+    (tmp_path / "pictures").mkdir()
+    settings = context_with(KOBOLD_ROOT=str(device), KOBOLD_SOURCES=str(library), KOBOLD_COVERS=str(tmp_path / "pictures"))
+    ctx = api.context(KIND, settings)
+    api.update(KIND, ctx)
+    return ctx
+
+
+def books(ctx) -> dict:
+    return {row.title: row for row in api.filter(KIND, "", ctx).rows if isinstance(row, Item)}
+
+
+def act(ctx, verb: str, *titles: str) -> str:
+    return api.act(KIND, verb, [books(ctx)[title].id for title in titles], ctx)
+
+
+def cover_in(device: Path, name: str) -> bytes:
+    return coverfile.current(device / "Nook" / name)
+
+
+def test_a_book_without_a_cover_gets_the_one_open_library_has_for_it(ctx, device, online):
+    online(NOVA)
+    assert act(ctx, "cover", "Nova") == "Cover: Nova", "the notification should name the book"
+    assert cover_in(device, "nova.epub") == GOOD, "the picture should be in the file on the reader"
+
+
+@pytest.mark.parametrize(
+    ("title", "file", "offered", "why"),
+    [
+        ("Ubik", "ubik.epub", Candidate("Open Library", "Ubik", "Philip K Dick", "other"), "its cover is good enough"),
+        ("Nova", "nova.epub", SUPERNOVA, "the only candidate is another book"),
+        ("Nova", "nova.epub", NOVA_TINY, "the only candidate is a poor picture itself"),
+    ],
+)
+def test_the_automatic_pass_leaves_a_book_alone_when(ctx, device, online, title, file, offered, why):
+    online(offered)
+    before = cover_in(device, file)
+    assert act(ctx, "cover", title) == "Cover: nothing to do", f"nothing should be written when {why}"
+    assert cover_in(device, file) == before, "and the file keeps what it had"
+
+
+def test_a_poor_cover_is_replaced(ctx, device, online):
+    online(Candidate("Open Library", "Triton", "Samuel R. Delany", "good"))
+    act(ctx, "cover", "Triton")
+    assert cover_in(device, "tiny.epub") == GOOD, "a 60×90 cover should give way to a good one"
+
+
+def test_a_better_candidate_is_tried_after_a_poor_one(ctx, device, online):
+    online(NOVA_TINY, NOVA)
+    act(ctx, "cover", "Nova")
+    assert cover_in(device, "nova.epub") == GOOD, "the first good picture of the same book should be taken"
+
+
+def test_a_book_with_a_good_cover_is_not_even_asked_about(ctx, online):
+    look = online(NOVA)
+    act(ctx, "cover", "Ubik")
+    look.search.assert_not_called()
+
+
+def test_a_lookup_that_fails_costs_nothing(ctx, device, online, mocker):
+    online().search.side_effect = OSError("offline")
+    assert act(ctx, "cover", "Nova") == "Cover: nothing to do", "a network failure should be no more than no cover"
+
+
+def test_undo_puts_the_file_back_to_the_byte(ctx, device, online):
+    online(NOVA)
+    before = (device / "Nook" / "nova.epub").read_bytes()
+    act(ctx, "cover", "Nova")
+    assert api.act(KIND, "undo", [], ctx) == "Undid Cover", "undo should name the verb"
+    assert (device / "Nook" / "nova.epub").read_bytes() == before, "the book should be exactly as it was"
+
+
+def test_the_book_stays_the_same_book_in_the_index(ctx, online):
+    online(NOVA)
+    before = books(ctx)["Nova"].id
+    act(ctx, "cover", "Nova")
+    assert books(ctx)["Nova"].id == before, "a new cover should not make a new book"
+
+
+@pytest.mark.parametrize(("title", "offered"), [("Nova", True), ("Ubik", True), ("scan", False), ("Dhalgren", False)])
+def test_cover_is_offered_for_epub_and_fb2_on_the_reader(ctx, title, offered):
+    listed = {row.title for row in api.filter(KIND, "cover", ctx).rows if isinstance(row, Item)}
+    assert (title in listed) == offered, f"{title} should {'be' if offered else 'not be'} offered a cover"
+
+
+def picker(ctx, title: str) -> tuple:
+    book = books(ctx)[title].id
+    return book, window.listed("", views.cover_for(book), ctx).rows
+
+
+def test_the_picker_lists_every_candidate_with_its_picture_and_size(ctx, online):
+    online(NOVA, SUPERNOVA, NOVA_TINY)
+    _, rows = picker(ctx, "Nova")
+    assert [(row.title, row.subtitle) for row in rows] == [
+        ("Open Library", "Nova · Samuel R. Delany · 400×600"),
+        ("Open Library", "Supernova · Someone Else · 500×800"),
+        ("Open Library", "Nova · Samuel R. Delany · 60×90"),
+    ], "the choice is yours, so nothing is held back"
+    assert Path(rows[0].icon).read_bytes() == GOOD, "each row shows the picture it would write"
+
+
+def test_your_own_pictures_are_offered_too(ctx, online, tmp_path):
+    online()
+    (tmp_path / "pictures" / "mine.png").write_bytes(OWN)
+    (tmp_path / "pictures" / "notes.txt").write_text("not a picture")
+    _, rows = picker(ctx, "Nova")
+    assert [(row.title, row.subtitle) for row in rows] == [("mine.png", "your picture · 300×450")], (
+        "pictures of the covers folder are candidates"
+    )
+
+
+def test_the_picker_says_when_there_is_nothing(ctx, online):
+    online()
+    _, rows = picker(ctx, "Nova")
+    assert [type(row) for row in rows] == [Head] and rows[0].title == "No covers found", "an empty list should explain itself"
+
+
+def test_the_candidates_are_looked_up_once(ctx, online):
+    look = online(NOVA)
+    picker(ctx, "Nova")
+    picker(ctx, "Nova")
+    assert look.search.call_count == 1, "redrawing the list should not ask Open Library again"
+
+
+def uid_of(document: dict, title: str) -> str:
+    return next(row["uid"] for row in document["update"]["ids"]["books"]["data"]["src"] if row["title.text"] == title)
+
+
+def chosen_in_menu(ctx, title: str, entry: str) -> dict:
+    book = books(ctx)[title].id
+    menu = window.menu("one", "", book, ctx=ctx)
+    variables = menu["variables"]
+    return window.menu("one", "", uid_of(menu, entry), variables["view"], variables["back"], variables["backview"], ctx)
+
+
+def test_cover_in_a_books_menu_opens_the_picker(ctx, online):
+    online(NOVA)
+    document = chosen_in_menu(ctx, "Nova", "Cover…")
+    assert document["variables"]["view"] == views.cover_for(books(ctx)["Nova"].id), "the menu entry should lead to the candidates"
+
+
+def test_return_on_a_candidate_writes_it_even_over_a_good_cover(ctx, device, online):
+    online(Candidate("Open Library", "Ubik", "Philip K Dick", "other"))
+    picking = chosen_in_menu(ctx, "Ubik", "Cover…")
+    view = picking["variables"]["view"]
+    document = window.act("default", "", uid_of(picking, "Open Library"), view, ctx=ctx)
+    assert cover_in(device, "ubik.epub") == OTHER, "what you pick is written, whatever was there"
+    assert document["update"]["ids"]["status"]["text"] == "Cover: Ubik", "and the footer says so"
+    assert document["variables"]["view"] == "", "the window goes back to the search"
+
+
+def test_a_pick_is_used_once(ctx, device, online):
+    online(Candidate("Open Library", "Ubik", "Philip K Dick", "other"))
+    book = books(ctx)["Ubik"].id
+    covers.pick(book, picker(ctx, "Ubik")[1][0].icon, ctx)
+    act(ctx, "cover", "Ubik")
+    assert not covers.picks_of(book, ctx).exists(), "the pick and the cached candidates should be cleared"
+    assert act(ctx, "cover", "Ubik") == "Cover: nothing to do", "so a later automatic pass leaves the good cover alone"
+
+
+def test_old_kept_copies_are_thinned(tmp_path):
+    for n in range(5):
+        (tmp_path / f"{n}.epub").write_text("x")
+        shutil.copystat(tmp_path / f"{n}.epub", tmp_path / f"{n}.epub")
+    covers.thinned(tmp_path, most=2)
+    assert len(list(tmp_path.iterdir())) == 2, "only the newest copies for undo are kept"
+
+
+def test_the_window_shows_the_new_cover(ctx, online):
+    online(Candidate("Open Library", "Ubik", "Philip K Dick", "other"))
+    assert Path(books(ctx)["Ubik"].icon).read_bytes() == GOOD, "before, the row shows the cover the file has"
+    covers.pick(books(ctx)["Ubik"].id, picker(ctx, "Ubik")[1][0].icon, ctx)
+    act(ctx, "cover", "Ubik")
+    assert Path(books(ctx)["Ubik"].icon).read_bytes() == OTHER, "afterwards it should show the new one, not a remembered thumbnail"
+
+
+def test_a_picture_readers_may_not_show_is_not_offered(ctx, online, tmp_path):
+    online()
+    (tmp_path / "pictures" / "mine.webp").write_bytes(made.webp(300, 450))
+    assert [type(row) for row in picker(ctx, "Nova")[1]] == [Head], "only jpeg and png are put into books"

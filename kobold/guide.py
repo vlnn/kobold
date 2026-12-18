@@ -71,7 +71,7 @@ TOPICS = (
     ),
     Topic(
         "↩ on a book",
-        "a menu of what can be done with it: open, to the nook, finish, genre, fix, stamp, dictionary, remove, more like it",
+        "a menu of what can be done with it: open, to the nook, finish, genre, fix, stamp, cover, dictionary, remove, more like it",
         (
             "↩ lists what can be done with the book, the usual thing first and selected, so ↩ ↩ does it. "
             "↑ ↓ pick another, typing narrows the entries, ⎋ goes back to the search.",
@@ -158,6 +158,24 @@ TOPICS = (
         (
             ("+nook ↩ dict ↩", "Make its dictionary, for the first nook book"),
             ("+nook ⇧↩ dict ↩", "Make their dictionaries, for every nook book"),
+        ),
+    ),
+    Topic(
+        "Covers",
+        "Cover… in a book's menu offers pictures from Open Library and your own folder · for a whole search it fills in the missing ones",
+        (
+            "Cover… lists the covers Open Library has under the book's title and author, and the newest pictures of your "
+            "covers folder when one is set. Each row shows its picture and size; ↩ puts it into the epub or fb2 on the reader, "
+            "in place of the cover it had. Undo puts the file back as it was.",
+            "For every book of a search, Find covers looks only at books with no cover or a poor one: smaller than 300 pixels "
+            "on its long side, or not book-shaped. It takes a picture only when Open Library's title and author agree with the "
+            "book's, and leaves the rest to you.",
+            "KOReader remembers covers it has shown: long-press the book in its file browser and refresh the cached book "
+            "information to see the new one. Pdf and djvu books take no cover.",
+        ),
+        (
+            ("dhalgren ↩ cov ↩", "the covers on offer for Dhalgren"),
+            ("+nook ⇧↩ cov ↩", "Find covers for the nook books that lack a good one"),
         ),
     ),
     Topic(

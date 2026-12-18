@@ -9,12 +9,14 @@ from kobold.selection import BOOKS
 ONE, ALL = "one", "all"
 DO = "do"
 LOOK, FIX, PICK, COPY, EVERY = "look", "fix", "pick", "copy", "every"
-ORDER = ("open", "to_nook", "done", PICK, FIX, "stamp", "explain", "remove", "like", "reveal", LOOK, COPY)
+COVER = "cover"
+ORDER = ("open", "to_nook", "done", PICK, FIX, "stamp", COVER, "explain", "remove", "like", "reveal", LOOK, COPY)
 LABELS = {
     **cells.LABELS,
     PICK: "Genre…",
     FIX: "Fix its place and name",
     "stamp": "Stamp its genre into the file",
+    COVER: "Cover…",
     "explain": "Make its dictionary",
     "like": "More like it",
 }
@@ -24,6 +26,7 @@ BATCHED = {
     "done": "Finish",
     FIX: "Fix places and names",
     "stamp": "Stamp genres into the files",
+    COVER: "Find covers for those without a good one",
     "explain": "Make their dictionaries",
     "remove": "Remove",
 }

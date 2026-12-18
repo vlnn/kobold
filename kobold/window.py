@@ -11,9 +11,26 @@ from typing import Callable
 from hoard import api, cli
 from hoard.items import Head, Item, Items
 
-from kobold import KIND, absent, actions, cells, dashboard, guide, home, latest, menus, mosaic, opened, scope, selection, views
+from kobold import (
+    KIND,
+    absent,
+    actions,
+    cells,
+    coverpick,
+    covers,
+    dashboard,
+    guide,
+    home,
+    latest,
+    menus,
+    mosaic,
+    opened,
+    scope,
+    selection,
+    views,
+)
 from kobold.facts import WINDOW_KIND, unpacked
-from kobold.menus import ALL, COPY, EVERY, FIX, LOOK, ONE
+from kobold.menus import ALL, COPY, COVER, EVERY, FIX, LOOK, ONE
 from kobold.pane import pane_of
 from kobold.query import FILTERS, UNTAGGED, Query, filters_of, is_bare, is_narrowed, parsed, signs, toggled, words_of
 from kobold.views import Spot
@@ -94,6 +111,8 @@ def listed(typed: str, view: str = views.SEARCH, ctx=None, module: str | None = 
         return books_found(typed, ctx, module)
     if views.is_menu(view):
         return Items(menus.narrowed(offered_by(view, ctx), typed))
+    if views.is_cover(view):
+        return Items(menus.narrowed(covers_offered(views.book_of(view), ctx), typed))
     if view:
         return api.filter(WINDOW_KIND, views.asked(view, typed), ctx, module)
     return found(typed, ctx, module)
@@ -105,6 +124,13 @@ def facts_of(row) -> dict:
 
 def genre_heads(query: Query, ctx) -> list:
     return menus.genre_heads(api.filter(KIND, f"tag {query.words}".strip(), ctx).rows)
+
+
+def covers_offered(book_id: str, ctx) -> tuple:
+    book = selection.book(book_id, ctx)
+    if book is None:
+        return (menus.GONE,)
+    return coverpick.rows(book.id, book.title, facts_of(book).get("authors", ""), api.settings(KIND, ctx))
 
 
 def offered_for_all(query: Query, ctx) -> tuple:
@@ -480,6 +506,8 @@ def done_to_book(verb: str, spot: Spot, ctx) -> dict:
         return {}
     if verb == COPY:
         return copied(book.locator or "", spot, ctx)
+    if verb == COVER:
+        return opened_menu(views.cover_for(book.id), spot, ctx)
     if verb == LOOK:
         previewed(book)
         return moved(next_spot(spot, None), spot, "", ctx)
@@ -497,6 +525,12 @@ def picked(entry: Head, spot: Spot, ctx) -> dict:
     return done_to_book(entry.verb, spot, ctx)
 
 
+def cover_picked(row: Item, spot: Spot, ctx) -> dict:
+    book = views.book_of(spot.view)
+    covers.pick(book, row.icon or "", api.settings(KIND, ctx))
+    return finished(COVER, acted(KIND, COVER, [book], ctx), None, spot, ctx)
+
+
 def read(row: Head, spot: Spot, ctx) -> dict:
     return moved(Spot("", views.article(guide.number_of(row)), *came_from(spot)), spot, "", ctx)
 
@@ -508,6 +542,8 @@ def act(
     row = chosen(spot, uid, ctx)
     if views.is_menu(view):
         return picked(row, spot, ctx) if isinstance(row, Head) and key == DEFAULT else {}
+    if views.is_cover(view):
+        return cover_picked(row, spot, ctx) if isinstance(row, Item) and key == DEFAULT else {}
     if isinstance(row, Head) and row.verb == guide.READ:
         return read(row, spot, ctx) if key == DEFAULT else {}
     if isinstance(row, Head) and row.complete and key == DEFAULT:

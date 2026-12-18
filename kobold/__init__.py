@@ -1,7 +1,7 @@
 from hoard.contract import TAGS, Command, Kind, LocalVectors, Standardize, Storage, Verb, lazy
 
 from kobold import timing  # noqa: F401  registers the at-exit timing report
-from kobold.places import DEVICE, NOOK, default_verb, in_nook, removable, stampable
+from kobold.places import DEVICE, NOOK, coverable, default_verb, in_nook, removable, stampable
 from kobold.roots import ROOT_SETTING, SOURCES_SETTING, ground, library_of, nook_of, parent_is_dir, vault_of
 
 DEVICE_BOOK = lazy("kobold.reading", "read_device_book")
@@ -32,6 +32,7 @@ KIND = Kind(
         "remove": Verb("Remove", lazy("kobold.verbs", "remove"), UNDO),
         "stamp": Verb("Stamp", lazy("kobold.stamp", "stamp"), lazy("kobold.stamp", "undo")),
         "explain": Verb("Dictionary", lazy("kobold.explain", "explain")),
+        "cover": Verb("Cover", lazy("kobold.covers", "cover"), lazy("kobold.covers", "undo")),
     },
     lint=lazy("kobold.verbs", "lint"),
     derive={"subjects": lazy("kobold.rules", "subjects")},
@@ -58,5 +59,6 @@ KIND = Kind(
         "trash": REMOVE,
         "stamp": Command("Stamp", "stamp", keep=stampable),
         "dict": Command("Dictionary", "explain", keep=in_nook),
+        "cover": Command("Cover", "cover", keep=coverable),
     },
 )
