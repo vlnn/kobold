@@ -91,9 +91,15 @@ def test_names_are_searched_literally(core, term, escaped):
         ({"matched_word_suffix": "\u2019s"}, True),
         ({"matched_word_suffix": "n"}, False),
         ({"matched_word_prefix": "Pseudo"}, False),
+        ({"matched_word_suffix": ","}, True),
+        ({"matched_word_suffix": "\u2019s,"}, True),
+        ({"matched_word_suffix": ".\u201d"}, True),
+        ({"matched_word_prefix": "\u201c"}, True),
+        ({"matched_word_prefix": "("}, True),
+        ({"matched_word_suffix": "-born"}, False),
     ],
 )
-def test_only_whole_words_and_possessives_count(core, lua, extra, whole):
+def test_whole_words_count_with_their_possessive_and_punctuation(core, lua, extra, whole):
     assert core.is_whole_word(hit(lua, "Livia", "p1", **extra)) == whole, f"a hit with {extra} should {'count' if whole else 'not count'}"
 
 
@@ -106,7 +112,7 @@ def test_each_headword_is_marked_at_its_first_mention_only(core, lua):
         hit(lua, "Castor", "p5"),
     ]
     search, _ = searching(lua, hits)
-    marks = core.first_mentions(search, core.parse_terms(TERMS), 5000, 8)
+    marks = core.first_mentions(search, core.parse_terms(TERMS), 5000, 24)
     assert marks_of(marks) == [("Livia", "p1", "p1+"), ("Drusus Julius Caesar", "p2", "p2+"), ("Drusus", "p4", "p4+")], (
         "later mentions, under any of the person's names, should not be marked"
     )
@@ -115,25 +121,58 @@ def test_each_headword_is_marked_at_its_first_mention_only(core, lua):
 def test_a_part_of_a_longer_word_is_not_a_mention(core, lua):
     hits = [hit(lua, "Livia", "p1", matched_word_suffix="n"), hit(lua, "Livia", "p2", matched_word_suffix="'s")]
     search, _ = searching(lua, hits)
-    assert marks_of(core.first_mentions(search, core.parse_terms(TERMS), 5000, 8)) == [("Livia", "p2", "p2+")], (
+    assert marks_of(core.first_mentions(search, core.parse_terms(TERMS), 5000, 24)) == [("Livia", "p2", "p2+")], (
         "the first whole-word mention is the one to mark"
     )
 
 
-def test_a_full_page_of_hits_is_followed_by_a_search_for_the_rest(core, lua):
+def test_a_search_that_overflows_is_repeated_for_the_names_it_missed(core, lua):
     crowded = [hit(lua, "Livia", "p1"), hit(lua, "Livia", "p2")]
-    search, asked = searching(lua, crowded, [hit(lua, "Castor", "p9")])
-    marks = core.first_mentions(search, core.parse_terms(TERMS), 2, 8)
-    assert asked == ["Livia Drusilla|Castor|Drusus|Livia", "Castor|Drusus"], "names already found should be left out of the next search"
+    search, asked = searching(lua, crowded, [hit(lua, "Castor", "p9")], [])
+    marks = core.first_mentions(search, core.parse_terms(TERMS), 2, 24)
+    assert asked == ["Livia Drusilla|Castor|Drusus|Livia", "Castor", "Drusus"], "the names left over are searched in halves"
     assert marks_of(marks) == [("Livia", "p1", "p1+"), ("Drusus Julius Caesar", "p9", "p9+")], (
-        "a name crowded out of the first search should still be found"
+        "a name crowded out of the first search is still found"
     )
 
 
-def test_searching_stops_when_nothing_new_turns_up(core, lua):
-    search, asked = searching(lua, [hit(lua, "Livia", "p1", matched_word_suffix="n")] * 2)
-    core.first_mentions(search, core.parse_terms(TERMS), 2, 8)
-    assert len(asked) == 1, "a search that adds no mark should be the last"
+def test_a_name_too_common_to_get_past_is_given_up(core, lua):
+    behind = [hit(lua, "Livia", "p1"), hit(lua, "Livia", "p2")]
+    search, asked = searching(lua, behind, behind, behind, behind)
+    marks = core.first_mentions(search, core.parse_terms("Livia\tLivia\nCastor\tCastor\n"), 2, 24, lua.eval("function() return false end"))
+    assert asked == ["Castor|Livia", "Livia", "Castor"] and marks_of(marks) == [], "each name is tried alone once, then left"
+
+
+def test_the_number_of_searches_is_bounded(core, lua):
+    flood = [hit(lua, "Livia", "p1", matched_word_suffix="n")] * 2
+    search, asked = searching(lua, *([flood] * 10))
+    core.first_mentions(search, core.parse_terms(TERMS), 2, 3)
+    assert len(asked) == 3, "a book that keeps overflowing should not be searched for ever"
+
+
+def test_only_hits_that_count_are_marked(core, lua):
+    hits = [hit(lua, "Livia", "p1"), hit(lua, "Livia", "p7"), hit(lua, "Castor", "p8")]
+    search, _ = searching(lua, hits)
+    ahead = lua.eval("function(found) return found.start ~= 'p1' end")
+    assert marks_of(core.first_mentions(search, core.parse_terms(TERMS), 5000, 24, ahead)) == [
+        ("Livia", "p7", "p7+"),
+        ("Drusus Julius Caesar", "p8", "p8+"),
+    ], "a mention behind the reader is passed over for the next one"
+
+
+@pytest.mark.parametrize(
+    ("names", "marked", "problem", "expected"),
+    [
+        (150, 43, None, "connected\nnames 150\nmarked 43\n"),
+        (150, 0, "main.lua:12:\n attempt  to index", "connected\nnames 150\nmarked 0\nproblem main.lua:12: attempt to index\n"),
+    ],
+)
+def test_the_report_for_kobold_is_one_fact_a_line(core, names, marked, problem, expected):
+    assert core.report(names, marked, problem) == expected, "kobold reads the mark line by line"
+
+
+def test_names_are_counted_by_headword(core):
+    assert core.headword_count(core.parse_terms(TERMS)) == 3, "two spellings of Livia are one name"
 
 
 def test_a_looked_up_name_is_no_longer_marked(core, lua):
@@ -256,19 +295,46 @@ def test_switching_off_stops_underlining(reader):
     assert paint() == 0, "a book switched off should show no marks"
 
 
-def test_connecting_a_dictionary_leaves_a_mark_in_the_sidecar_for_kobold(reader, lua):
+def test_connecting_a_dictionary_leaves_a_report_in_the_sidecar_for_kobold(reader, lua):
     reader()
-    assert f"{CARRIED}/connected.txt" in files(lua), "the mark syncs back with the book, so kobold can show the dictionary is in use"
-    assert f"{INSTALLED}/connected.txt" not in files(lua), "the mark is for the sidecar, not for KOReader's folder"
+    assert files(lua)[f"{CARRIED}/connected.txt"] == "connected\nnames 3\nmarked 2\n", "the report syncs back with the book"
+    assert f"{INSTALLED}/connected.txt" not in files(lua), "the report is for the sidecar, not for KOReader's folder"
 
 
-def test_the_mark_is_written_once(reader, lua):
+def test_the_report_is_rewritten_only_when_it_changes(reader, lua):
     reader()
     stamp = lua.globals().MTIMES[f"{CARRIED}/connected.txt"]
     reader()
     assert lua.globals().MTIMES[f"{CARRIED}/connected.txt"] == stamp, "rewriting it on every opening would make the sync busy for nothing"
 
 
+def test_a_failure_in_the_plugin_is_reported_and_not_raised(reader, lua):
+    lua.execute("BROKEN = true")
+    reader()
+    report = files(lua)[f"{CARRIED}/connected.txt"]
+    assert report.startswith("connected\nnames 3\nmarked 0\nproblem ") and "search broke" in report, (
+        "what broke is written where kobold reads it"
+    )
+
+
 def test_a_book_without_a_dictionary_gets_no_mark(reader, lua):
     reader("/books/dying inside.epub")
     assert not any(path.endswith("connected.txt") for path in files(lua)), "nothing was connected"
+
+
+def test_a_name_behind_the_reader_is_marked_at_its_next_mention(reader, lua):
+    _, _, saved = reader()
+    assert marks_of(saved.firstmention.marks) == [("Livia", "p1", "p1+"), ("Drusus Julius Caesar", "p2", "p2+")], (
+        "both mentions lie at or after the page being read"
+    )
+
+
+def test_mentions_before_the_page_being_read_are_not_marked(reader, lua):
+    lua.execute("READING_AT = 500")
+    _, _, saved = reader()
+    assert marks_of(saved.firstmention.marks) == [("Drusus Julius Caesar", "p2", "p2+")], "Livia was last named behind the reader"
+
+
+def test_the_status_can_be_read_on_the_device(reader):
+    plugin, _, _ = reader()
+    assert plugin.status(plugin) == "connected\nnames 3\nmarked 2\n", "the menu shows what kobold is told"

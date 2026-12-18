@@ -2,8 +2,8 @@ function(plugin_class, hits, painted, saved, file)
     local positions = { p1 = 120, p2 = 900 }
     local document = {
         file = file,
-        findAllText = function() return hits end,
-        getCurrentPos = function() return 100 end,
+        findAllText = function() if BROKEN then error("search broke") end return hits end,
+        getCurrentPos = function() return READING_AT or 100 end,
         getVisiblePageCount = function() return 1 end,
         getPosFromXPointer = function(_, pointer) return positions[pointer] end,
         getScreenBoxesFromPositions = function() return { { x = 10, y = 20, w = 10, h = 8 } } end,

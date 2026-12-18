@@ -94,3 +94,21 @@ def test_the_window_declares_the_label_and_the_selection_fills_it():
     assert '"d_dictionary"' in side, "the label has to exist in the pane"
     assert selected["variables"]["s_dictionary"] == "{value:self.selected.dictionary}", "moving the cursor reads the row's note"
     assert selected["src"]["update"]["ids"]["d_dictionary"] == {"text": "{var:s_dictionary}"}, "and writes it into the label"
+
+
+@pytest.mark.parametrize(
+    ("mark", "expected"),
+    [
+        ("connected\nnames 150\nmarked 43\n", "✓ dictionary in use on the reader · 43 of 150 names underlined ahead"),
+        ("connected\nnames 150\nmarked 0\n", "✓ dictionary in use on the reader · 0 of 150 names underlined ahead"),
+        ("2026-12-18 10:00\n", connected.IN_USE),
+        (
+            "connected\nnames 150\nmarked 0\nproblem main.lua:12: attempt to index nil\n",
+            f"{connected.FAILED}: main.lua:12: attempt to index nil",
+        ),
+    ],
+)
+def test_the_mark_says_what_the_plugin_did(book, mark, expected):
+    carry(book, "f00.ifo")
+    (connected.shelf_of(book) / connected.MARK).write_text(mark, encoding="utf-8")
+    assert connected.note_at(book) == expected, f"a mark reading {mark!r} should show {expected!r}"
