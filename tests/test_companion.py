@@ -88,20 +88,20 @@ def test_the_family_of_the_narrator_joins_the_listed_cast():
 @pytest.mark.parametrize(
     ("headword", "expected"),
     [
-        ("Claudius", "<b>Claudius</b>, born 10 BC<br>Tells the story<br>Parents: Nero Claudius Drusus"),
-        ("Livia", "<b>Livia</b>, born 59 BC<br>Claudius's paternal grandmother"),
-        ("Germanicus", "<b>Germanicus</b>, born 15 BC<br>Claudius's brother<br>Parents: Nero Claudius Drusus"),
+        ("Claudius", "Claudius, born 10 BC\nTells the story\nParents: Nero Claudius Drusus"),
+        ("Livia", "Livia, born 59 BC\nClaudius's paternal grandmother"),
+        ("Germanicus", "Germanicus, born 15 BC\nClaudius's brother\nParents: Nero Claudius Drusus"),
     ],
 )
 def test_a_relative_is_described_by_kinship_and_not_by_what_became_of_them(explained, headword, expected):
-    assert explained[headword].html == expected, f"{headword} should be told from the narrator's side, without the description"
+    assert explained[headword].text == expected, f"{headword} should be told from the narrator's side, without the description"
 
 
 def test_a_name_part_shared_by_several_lists_them_nearest_first(explained):
-    assert explained["Drusus"].html == (
-        "<i>Several share this name, nearest first:</i>"
-        "<hr><b>Nero Claudius Drusus</b>, born 38 BC<br>Claudius's father<br>Parents: Livia"
-        "<hr><b>Drusus Julius Caesar</b>, born 13 BC<br>Claudius's paternal cousin<br>Parents: Tiberius"
+    assert explained["Drusus"].text == (
+        "Several share this name, nearest first:"
+        "\n\nNero Claudius Drusus, born 38 BC\nClaudius's father\nParents: Livia"
+        "\n\nDrusus Julius Caesar, born 13 BC\nClaudius's paternal cousin\nParents: Tiberius"
     ), "the father comes before the cousin under the name both carry"
 
 
@@ -114,8 +114,8 @@ def test_only_forms_found_in_the_text_are_lookup_words(explained):
 
 
 def test_no_more_than_four_share_an_article():
-    crowd = [companion.Subject(str(n), f"Julia {n}", f"<b>Julia {n}</b>", ("Julia",), near=n) for n in range(6)]
-    assert by_headword(crowd)["Julia"].html.count("<b>") == companion.MOST_SHARING, "a popup lists the nearest few"
+    crowd = [companion.Subject(str(n), f"Julia {n}", f"Julia {n}", ("Julia",), near=n) for n in range(6)]
+    assert by_headword(crowd)["Julia"].text.count("Julia ") == companion.MOST_SHARING, "a popup lists the nearest few"
 
 
 def test_someone_outside_the_family_is_described_by_wikidata():
@@ -124,7 +124,7 @@ def test_someone_outside_the_family_is_described_by_wikidata():
     book = reading("Мюллер дивився на Штірліца. Штірліцу це не подобалося.", "uk", "Сімнадцять спалахів весни", "Юліан Семенов")
     subjects, _ = companion.subjects_for(book, looked)
     (article,) = companion.articles(subjects)
-    assert article.html == "<b>Штірліц</b><br>радянський розвідник", "with no narrator to relate to, the description is what there is"
+    assert article.text == "Штірліц\nрадянський розвідник", "with no narrator to relate to, the description is what there is"
     assert (article.headword, article.synonyms) == ("Штірліц", ("Штірліца", "Штірліцу")), (
         "the forms the name takes in the text all lead to it"
     )
@@ -138,7 +138,7 @@ def test_the_model_is_asked_about_names_nobody_claims(mocker):
     assert asked_about == ["Castor"], "Postumus is part of a known name, Castor is a stranger"
     assert guesses == {"Castor": "k"}, "only an answer about an asked name is kept"
     castor = by_headword(subjects)["Drusus Julius Caesar"]
-    assert castor.synonyms == ("Castor",) and "In the book: Castor (guessed)" in castor.html, (
+    assert castor.synonyms == ("Castor",) and "In the book: Castor (guessed)" in castor.text, (
         "a guessed name leads to its person and is shown as a guess"
     )
 
@@ -166,8 +166,8 @@ def test_glossary_entries_the_book_uses_become_articles(tmp_path):
     (tmp_path / "I, Claudius - terms.tsv").write_text("Octavus\tThe lowest rank.\nSextus\tNever mentioned.\n", encoding="utf-8")
     (tmp_path / "Other book.tsv").write_text("Will\tNot for this book.\n", encoding="utf-8")
     subjects, _ = companion.subjects_for(reading(), lookups(works=[]), str(tmp_path))
-    assert {each.headword: each.html for each in companion.articles(subjects)} == {
-        "Octavus": "<b>Octavus</b><br>The lowest rank.<br><i>I, Claudius - terms</i>"
+    assert {each.headword: each.text for each in companion.articles(subjects)} == {
+        "Octavus": "Octavus\nThe lowest rank.\n(I, Claudius - terms)"
     }, "only this book's glossary, and only the terms its text holds"
 
 
@@ -182,5 +182,4 @@ def test_the_written_dictionary_answers_and_lists_its_terms(tmp_path):
     rows = [line.split("\t") for line in (tmp_path / "f00.terms.tsv").read_text(encoding="utf-8").splitlines()]
     assert "Claudius's brother" in found["Germanicus"], "the dictionary is named after the book's id and answers"
     assert {term for term, _ in rows} == set(found), "the plugin marks exactly the words the dictionary answers"
-    assert (tmp_path / "f00.books.txt").read_text(encoding="utf-8") == "I, Claudius\n", "the plugin matches the book by its title"
     assert stardict_reader.info(tmp_path, "f00")["bookname"] == "I, Claudius (kobold)", "KOReader shows whose dictionary it is"

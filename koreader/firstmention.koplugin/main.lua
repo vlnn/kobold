@@ -1,16 +1,20 @@
 local Blitbuffer = require("ffi/blitbuffer")
+local DocSettings = require("docsettings")
 local InfoMessage = require("ui/widget/infomessage")
 local Size = require("ui/size")
 local Trapper = require("ui/trapper")
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local core = require("firstmention_core")
+local ffiUtil = require("ffi/util")
 local lfs = require("libs/libkoreader-lfs")
+local util = require("util")
 local _ = require("gettext")
 
 local SETTING = "firstmention"
-local BOOKS_SUFFIX = "%.books%.txt$"
-local TERMS_SUFFIX = ".terms.tsv"
+local SHELF = "kobold"
+local SOURCE = "source.txt"
+local DISABLED = "dicts_disabled"
 local MAX_HITS = 5000
 local MAX_PASSES = 8
 local MATCH_ACROSS_TEXT_NODES = 0x0001
@@ -21,7 +25,7 @@ local FirstMention = WidgetContainer:extend{
 }
 
 local function read_file(path)
-    local file = io.open(path, "r")
+    local file = io.open(path, "rb")
     if not file then
         return nil
     end
@@ -30,40 +34,112 @@ local function read_file(path)
     return text
 end
 
-local function files_under(folder, found)
-    found = found or {}
-    if lfs.attributes(folder, "mode") ~= "directory" then
-        return found
+local function write_file(path, text)
+    local file = io.open(path, "wb")
+    if file then
+        file:write(text)
+        file:close()
     end
-    for name in lfs.dir(folder) do
-        if name ~= "." and name ~= ".." then
-            local path = folder .. "/" .. name
-            if lfs.attributes(path, "mode") == "directory" then
-                files_under(path, found)
-            else
-                table.insert(found, path)
+end
+
+local function is_folder(path)
+    return lfs.attributes(path, "mode") == "directory"
+end
+
+local function names_in(folder)
+    local names = {}
+    if is_folder(folder) then
+        for name in lfs.dir(folder) do
+            if name ~= "." and name ~= ".." then
+                table.insert(names, name)
             end
         end
     end
-    return found
+    table.sort(names)
+    return names
 end
 
 function FirstMention:init()
     self.ui.menu:registerToMainMenu(self)
 end
 
-function FirstMention:bookTitle()
-    local props = self.ui.doc_props or {}
-    return props.title or props.display_title
+function FirstMention:carried()
+    return DocSettings:getSidecarDir(self.ui.document.file, "doc") .. "/" .. SHELF
+end
+
+function FirstMention:stemOf(folder)
+    for _, name in ipairs(names_in(folder)) do
+        local stem = name:match("^(.*)%.ifo$")
+        if stem then
+            return stem
+        end
+    end
+end
+
+function FirstMention:shelf()
+    return self.ui.dictionary.data_dir .. "/" .. SHELF
+end
+
+function FirstMention:copyChanged(from, to)
+    util.makePath(to)
+    for _, name in ipairs(names_in(from)) do
+        if core.differs(lfs.attributes(from .. "/" .. name), lfs.attributes(to .. "/" .. name)) then
+            write_file(to .. "/" .. name, read_file(from .. "/" .. name))
+        end
+    end
+    write_file(to .. "/" .. SOURCE, from)
+end
+
+function FirstMention:keepForItsBook(ifo, name)
+    local disabled = G_reader_settings:readSetting(DISABLED) or {}
+    if not disabled[ifo] then
+        disabled[ifo] = true
+        G_reader_settings:saveSetting(DISABLED, disabled)
+    end
+    local dictionary = self.ui.dictionary
+    dictionary.preferred_dictionaries = dictionary.preferred_dictionaries or {}
+    if name and not core.holds(dictionary.preferred_dictionaries, name) then
+        table.insert(dictionary.preferred_dictionaries, 1, name)
+    end
+    dictionary:updateSdcvDictNamesOptions()
+end
+
+function FirstMention:forget(installed)
+    local disabled = G_reader_settings:readSetting(DISABLED) or {}
+    for _, name in ipairs(names_in(installed)) do
+        disabled[installed .. "/" .. name] = nil
+    end
+    G_reader_settings:saveSetting(DISABLED, disabled)
+    ffiUtil.purgeDir(installed)
+end
+
+function FirstMention:clearOrphans()
+    for _, name in ipairs(names_in(self:shelf())) do
+        local installed = self:shelf() .. "/" .. name
+        local source = read_file(installed .. "/" .. SOURCE)
+        if source and not is_folder(source) then
+            self:forget(installed)
+        end
+    end
+end
+
+function FirstMention:install()
+    local carried = self:carried()
+    local stem = self:stemOf(carried)
+    if not (stem and self.ui.dictionary) then
+        return nil
+    end
+    local installed = self:shelf() .. "/" .. stem
+    self:copyChanged(carried, installed)
+    self:keepForItsBook(installed .. "/" .. stem .. ".ifo", core.bookname(read_file(carried .. "/" .. stem .. ".ifo")))
+    return carried .. "/" .. stem .. ".terms.tsv"
 end
 
 function FirstMention:termsFileForThisBook()
-    local dictionaries = self.ui.dictionary and self.ui.dictionary.data_dir
-    for _, path in ipairs(files_under(dictionaries or "")) do
-        if path:match(BOOKS_SUFFIX) and core.is_listed(self:bookTitle(), core.parse_titles(read_file(path))) then
-            return (path:gsub(BOOKS_SUFFIX, TERMS_SUFFIX))
-        end
+    if self.ui.dictionary then
+        self:clearOrphans()
     end
+    return self:install()
 end
 
 function FirstMention:signatureOf(path)

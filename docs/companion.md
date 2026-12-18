@@ -6,9 +6,8 @@ When a book goes to the nook, kobold makes a small dictionary for it and puts it
 
 - **To the nook** makes one for each book it brings, once the file is there. Switch this off with **Make a dictionary for each nook book**.
 - **Make its dictionary** in a nook book's menu, or `kb dict`, makes it again: after you have added a glossary, or to try once more when Wikidata could not be reached.
-- Every update removes the dictionaries of books that are no longer in the nook.
 
-A dictionary lives in `.adds/koreader/data/dict/kobold/<book id>/` on the device, so it only reaches the reader when that folder is under your device root or in your sync, like the rest of `.adds/koreader`.
+A dictionary lives in the book's own sidecar, `<book>.sdr/kobold/`, beside KOReader's reading progress. It is synced with the book and moves with it when the book is finished, fixed or removed; nothing has to be synced from `.adds/koreader`. KOReader itself only reads dictionaries from its own folder, so the plugin below is what puts a book's dictionary to use.
 
 What went right or wrong is one line in `worker.log`: `dictionary: I, Claudius: 61 articles`, `… nothing to explain`, or the error. A failed lookup never stops a book from arriving.
 
@@ -35,9 +34,14 @@ What went right or wrong is one line in `worker.log`: `dictionary: I, Claudius: 
 
 ## The plugin
 
-`koreader/firstmention.koplugin` underlines each name where the book first mentions it. Copy it into `.adds/koreader/plugins/` and restart KOReader.
+`koreader/firstmention.koplugin` is what makes KOReader use a book's dictionary, and it underlines each name where the book first mentions it. Without it the dictionary stays in the sidecar unused. Copy it into `.adds/koreader/plugins/` and restart KOReader.
 
-When a book opens whose title is in a `*.books.txt` under the dictionary folder, the plugin searches the book once for the words in the `*.terms.tsv` beside it and remembers, in the book's sidecar, where each headword first appears. Those places get a dashed underline. Looking a name up, under any of its spellings, removes its underline for that book. **First mentions** in the tools menu switches it off for a book, brings the underlines back, or searches again; it also searches again when the dictionary has been remade.
+When a book opens that carries a dictionary in its sidecar, the plugin does two things.
+
+- **It installs the dictionary on the device**: the files are copied into KOReader's `data/dict/kobold/<book id>/`, again whenever kobold has remade them. The dictionary is set as preferred for this book and switched off for all others, so a name in another book is not answered from it. A copy whose book is gone from the device is removed the next time any book opens.
+- **It underlines first mentions**: it searches the book once for the words in the `*.terms.tsv` and remembers, in the book's sidecar, where each headword first appears.
+
+The first mention of each name gets a dashed underline. Looking a name up, under any of its spellings, removes its underline for that book. **First mentions** in the tools menu switches it off for a book, brings the underlines back, or searches again; it also searches again when the dictionary has been remade.
 
 It works in reflowable books, not in pdf or djvu. Its logic is in `firstmention_core.lua` and is tested from pytest under LuaJIT (`lupa`), with KOReader's own modules replaced by stand-ins.
 
@@ -51,5 +55,5 @@ It works in reflowable books, not in pdf or djvu. Its logic is in `firstmention_
 | `kobold.callings` | the question to the chat model and what is accepted of its answer |
 | `kobold.glossary` | entries out of a companion file |
 | `kobold.companion` | people and entries become articles |
-| `kobold.stardict` | the four StarDict files |
-| `kobold.explain` | the verb, the folder on the device, what is remembered, the clean-up |
+| `kobold.stardict` | the four StarDict files, as plain text |
+| `kobold.explain` | the verb, the folder in the sidecar, what is remembered |

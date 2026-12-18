@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from html import escape
 from pathlib import Path
 from typing import Callable, NamedTuple
 
@@ -12,8 +11,8 @@ from kobold.mentions import forms_of, is_inflected, occurs, strangers
 from kobold.shelf import normalize_title
 from kobold.stardict import Article, write_dictionary
 
-DIVIDER = "<hr>"
-SHARED = "<i>Several share this name, nearest first:</i>"
+DIVIDER = "\n\n"
+SHARED = "Several share this name, nearest first:"
 FAR = 1000
 DEPTH = 3
 MOST_SHARING = 4
@@ -35,7 +34,7 @@ class Reading:
 class Subject:
     key: str
     title: str
-    html: str
+    text: str
     terms: tuple
     near: int = FAR
 
@@ -106,18 +105,18 @@ def year(born: int) -> str:
 
 def title_line(person) -> str:
     born = f", born {year(person.born)}" if person.born is not None else ""
-    return f"<b>{escape(person.name)}</b>{born}"
+    return f"{person.name}{born}"
 
 
 def called_line(person, found: list, guesses: list) -> str:
     sure = [name for name in found if name != person.name and name in person.aliases]
     unsure = [f"{name} (guessed)" for name in guesses]
-    return f"In the book: {escape(', '.join(sure + unsure))}" if sure or unsure else ""
+    return f"In the book: {', '.join(sure + unsure)}" if sure or unsure else ""
 
 
 def relation_line(person, cast: Cast, paths: dict) -> str:
     tie = relation(paths.get(person.id, ()), cast.people)
-    return f"{escape(cast.people[cast.root].name)}'s {tie}" if tie else ""
+    return f"{cast.people[cast.root].name}'s {tie}" if tie else ""
 
 
 def role_line(person, cast: Cast) -> str:
@@ -125,7 +124,7 @@ def role_line(person, cast: Cast) -> str:
 
 
 def about_line(person, paths: dict) -> str:
-    return escape(person.about) if person.about and person.id not in paths else ""
+    return person.about if person.about and person.id not in paths else ""
 
 
 def parents_of(person, people: dict) -> list:
@@ -135,7 +134,7 @@ def parents_of(person, people: dict) -> list:
 
 def parents_line(person, people: dict, paths: dict) -> str:
     parents = [people[each].name for each in parents_of(person, people)] if person.id in paths else []
-    return f"Parents: {escape(' and '.join(parents))}" if parents else ""
+    return f"Parents: {' and '.join(parents)}" if parents else ""
 
 
 def block(person, cast: Cast, paths: dict, found: list, guesses: list) -> str:
@@ -147,7 +146,7 @@ def block(person, cast: Cast, paths: dict, found: list, guesses: list) -> str:
         about_line(person, paths),
         parents_line(person, cast.people, paths),
     ]
-    return "<br>".join(filter(None, lines))
+    return "\n".join(filter(None, lines))
 
 
 def distance(path: tuple) -> int:
@@ -167,9 +166,8 @@ def person_subject(person, cast: Cast, paths: dict, reading: Reading, guesses: l
     found = [name for name in names_of(person, taken) if occurs(name, reading.text, is_inflected(reading.language))]
     if not (found or guesses):
         return None
-    html = block(person, cast, paths, found, guesses)
     terms = tuple(dict.fromkeys((person.name, *forms_in((*found, *guesses), reading))))
-    return Subject(person.id, person.name, html, terms, nearness(person, paths))
+    return Subject(person.id, person.name, block(person, cast, paths, found, guesses), terms, nearness(person, paths))
 
 
 def described(person, cast: Cast, paths: dict) -> str:
@@ -210,8 +208,8 @@ def glossaries_for(reading: Reading, folder: str) -> list:
 
 def entry_subject(source: Path, term: str, body: str, reading: Reading):
     forms = forms_in((term,), reading)
-    html = f"<b>{escape(term)}</b><br>{escape(body)}<br><i>{escape(source.stem)}</i>"
-    return Subject(f"{source.name}:{term}", term, html, tuple(dict.fromkeys((term, *forms)))) if forms else None
+    text = f"{term}\n{body}\n({source.stem})"
+    return Subject(f"{source.name}:{term}", term, text, tuple(dict.fromkeys((term, *forms)))) if forms else None
 
 
 def glossary_subjects(reading: Reading, folder: str) -> list:
@@ -243,7 +241,7 @@ def headword_first(terms: list, sharing: tuple) -> list:
 def article(sharing: tuple, terms: list) -> Article:
     lead = [SHARED] if len(sharing) > 1 else []
     headword, *synonyms = headword_first(terms, sharing)
-    return Article(headword, DIVIDER.join(lead + [each.html for each in sharing[:MOST_SHARING]]), tuple(synonyms))
+    return Article(headword, DIVIDER.join(lead + [each.text for each in sharing[:MOST_SHARING]]), tuple(synonyms))
 
 
 def articles(subjects: list) -> list:
@@ -266,5 +264,4 @@ def write_companion(reading: Reading, subjects: list, folder: Path) -> list:
     written = articles(subjects)
     write_dictionary(written, folder, reading.id, f"{reading.title} (kobold)")
     (folder / f"{reading.id}.terms.tsv").write_text(terms_table(written), encoding="utf-8")
-    (folder / f"{reading.id}.books.txt").write_text(f"{reading.title}\n", encoding="utf-8")
     return written

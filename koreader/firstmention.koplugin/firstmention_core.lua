@@ -25,21 +25,21 @@ function core.parse_terms(text)
     return entries
 end
 
-function core.plain_title(title)
-    return core.trimmed((title or ""):lower():gsub("[%s%p]+", " "))
+function core.bookname(ifo_text)
+    return (ifo_text or ""):match("\nbookname=(.-)\r?\n")
 end
 
-function core.parse_titles(text)
-    local titles = {}
-    for _, line in ipairs(core.lines(text)) do
-        titles[core.plain_title(line)] = true
+function core.differs(source, target)
+    return target == nil or source.size ~= target.size or source.modification > target.modification
+end
+
+function core.holds(list, wanted)
+    for _, each in ipairs(list) do
+        if each == wanted then
+            return true
+        end
     end
-    return titles
-end
-
-function core.is_listed(title, titles)
-    local plain = core.plain_title(title)
-    return plain ~= "" and titles[plain] == true
+    return false
 end
 
 function core.headwords_by_term(entries)
