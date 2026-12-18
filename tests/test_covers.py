@@ -225,3 +225,11 @@ def test_a_picture_readers_may_not_show_is_not_offered(ctx, online, tmp_path):
     online()
     (tmp_path / "pictures" / "mine.webp").write_bytes(made.webp(300, 450))
     assert [type(row) for row in picker(ctx, "Nova")[1]] == [Head], "only jpeg and png are put into books"
+
+
+def test_quick_look_on_a_candidate_shows_its_picture(ctx, online, mocker):
+    online(NOVA)
+    popen = mocker.patch("kobold.window.subprocess.Popen")
+    book, rows = picker(ctx, "Nova")
+    window.look("", "cover:0", views.cover_for(book), ctx=ctx)
+    assert popen.call_args.args[0] == ["qlmanage", "-p", rows[0].icon], "⌘Y should open the candidate, large, before you pick it"

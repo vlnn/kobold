@@ -81,5 +81,5 @@ def gathered(book: str, title: str, authors: str, ctx, look: coverlookup.Lookups
 
 def rows(book: str, title: str, authors: str, ctx) -> tuple:
     offered = gathered(book, title, authors, ctx, covers.lookups_for(ctx)) + own(ctx.setting(FOLDER))
-    items = tuple(Item(f"cover:{n}", name, note, icon, None, SET) for n, (name, note, icon) in enumerate(offered))
+    items = tuple(Item(f"cover:{n}", name, note, icon, icon, SET) for n, (name, note, icon) in enumerate(offered))
     return items or (NOTHING,)
