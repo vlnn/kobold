@@ -31,6 +31,14 @@ def wikidata_unasked(mocker):
 
 
 @pytest.fixture(autouse=True)
+def covers_unasked(mocker):
+    from kobold import coverlookup
+
+    offline = coverlookup.Lookups(search=lambda *_: [], picture=lambda *_: b"")
+    return mocker.patch("kobold.covers.lookups_for", return_value=offline)
+
+
+@pytest.fixture(autouse=True)
 def no_moves_left_over():
     from kobold import sidecars
 

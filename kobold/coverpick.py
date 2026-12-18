@@ -1,0 +1,85 @@
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+from hoard.items import Head, Item
+
+from kobold import coverlookup, covers, pictures
+
+SET = "set_cover"
+FOUND = "found.json"
+FOLDER = "KOBOLD_COVERS"
+MOST_OWN = 12
+NOTHING = Head("none", "No covers found", "Open Library has none under this title · pictures in the covers folder are offered too")
+
+
+def is_usable(picture: bytes) -> bool:
+    return pictures.is_cover_kind(picture) and pictures.size_of(picture) is not None
+
+
+def measured(picture: bytes) -> str:
+    width, height = pictures.size_of(picture)
+    return f"{width}×{height}"
+
+
+def saved(picture: bytes, folder: Path, number: int) -> str:
+    path = folder / f"{number}.{pictures.kind_of(picture)}"
+    path.write_bytes(picture)
+    return str(path)
+
+
+def described(candidate: coverlookup.Candidate, picture: bytes) -> str:
+    return " · ".join(part for part in (candidate.title, candidate.authors, measured(picture)) if part)
+
+
+def looked_up(title: str, authors: str, look: coverlookup.Lookups, folder: Path) -> list:
+    offered = []
+    for candidate in look.search(title, authors):
+        picture = look.picture(candidate.url)
+        if is_usable(picture):
+            offered.append([candidate.source, described(candidate, picture), saved(picture, folder, len(offered))])
+    return offered
+
+
+def safely_looked_up(title: str, authors: str, look: coverlookup.Lookups, folder: Path) -> list:
+    try:
+        return looked_up(title, authors, look, folder)
+    except (OSError, ValueError) as error:
+        print(f"cover: {title}: {error!r}", file=sys.stderr)
+        return []
+
+
+def newest(folder: Path) -> list:
+    try:
+        files = [path for path in folder.iterdir() if path.is_file() and not path.name.startswith(".")]
+    except OSError:
+        return []
+    return sorted(files, key=lambda path: path.stat().st_mtime, reverse=True)
+
+
+def own(folder: str) -> list:
+    if not folder:
+        return []
+    shown = ((path, path.read_bytes()) for path in newest(Path(os.path.expanduser(folder))))
+    sized = ([path.name, f"your picture · {measured(picture)}", str(path)] for path, picture in shown if is_usable(picture))
+    return [row for row, _ in zip(sized, range(MOST_OWN))]
+
+
+def gathered(book: str, title: str, authors: str, ctx, look: coverlookup.Lookups) -> list:
+    folder = covers.picks_of(book, ctx)
+    try:
+        return json.loads((folder / FOUND).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        folder.mkdir(parents=True, exist_ok=True)
+    offered = safely_looked_up(title, authors, look, folder)
+    (folder / FOUND).write_text(json.dumps(offered, ensure_ascii=False), encoding="utf-8")
+    return offered
+
+
+def rows(book: str, title: str, authors: str, ctx) -> tuple:
+    offered = gathered(book, title, authors, ctx, covers.lookups_for(ctx)) + own(ctx.setting(FOLDER))
+    items = tuple(Item(f"cover:{n}", name, note, icon, None, SET) for n, (name, note, icon) in enumerate(offered))
+    return items or (NOTHING,)

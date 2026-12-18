@@ -209,6 +209,10 @@ Everything above works with no model. With llama.cpp's `llama-server` on the Mac
 
 Reading progress comes from each book's `.sdr` sidecar, and every move carries the sidecar along and rewrites KOReader's history, collections and bookmarks, so nothing is lost on `kb done` or undo. [docs/koreader.md](docs/koreader.md) says what has to live under the device root for that to work.
 
+## Covers
+
+**Cover…** in the menu of an epub or fb2 book on the reader lists the covers [Open Library](https://openlibrary.org) has under its title and author, each with its picture and size, and the newest pictures of the folder set as **Your cover pictures**. ↩ puts the picture into the file in place of the cover it had; undo puts the file back as it was. For every book of a search, **Find covers for those without a good one** looks only at books with no cover, or one under 300 pixels or not book-shaped, and takes a picture only when Open Library's title and author agree with the book's. KOReader remembers covers it has shown: refresh the book's cached information in its file browser to see the new one.
+
 ## Dictionaries
 
 A book that goes to the nook gets a who-is-who dictionary in KOReader: long-press a name and it says who that is, by kinship to the narrator when there is one. kobold makes it on the Mac from the book's own text, Wikidata, the chat model if you have one, and any companion glossary you keep in a folder; nothing about a book is stored in this repository. The dictionary travels in the book's `.sdr` sidecar, and a KOReader plugin installs it for that book and underlines each name where it is first mentioned. [docs/companion.md](docs/companion.md).

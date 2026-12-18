@@ -57,12 +57,17 @@ def stampable(found) -> bool:
     return on_device(found) and bool(found.tags) and not is_unfinished(found) and label.split(" ")[0] in STAMPABLE
 
 
+def coverable(found) -> bool:
+    return on_device(found) and not is_unfinished(found) and found.entity.fields[-1].split(" ")[0] in STAMPABLE
+
+
 def offers(found) -> list:
     offered = (
         ("to_nook", not found.on(NOOK) and not is_lost(found)),
         ("done", found.on(NOOK)),
         ("fix", found.on(VAULT)),
         ("stamp", stampable(found)),
+        ("cover", coverable(found)),
         ("explain", found.on(NOOK)),
         ("remove", removable(found)),
     )

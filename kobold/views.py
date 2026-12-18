@@ -9,8 +9,9 @@ READING_THE_DEVICE = (FIX,)
 HELP = "help"
 ARTICLE = "article"
 MENU = "menu"
+COVER = "cover"
 EVERY = "#*"
-NARROWED = ("tag", "retag", "std", "name", "fix", MENU, STATS, HELP)
+NARROWED = ("tag", "retag", "std", "name", "fix", MENU, STATS, HELP, COVER)
 UNTAGGED_IN_NOOK = "+nook +untagged"
 BACK = "⎋ back to the search"
 SEARCH_HINT = "Search books · +nook +vault +library +untagged · help"
@@ -21,6 +22,7 @@ HINTS = {
     "name": f"Type to narrow the names · {BACK}",
     "fix": f"Type to narrow the steps · {BACK}",
     STATS: f"Type to narrow the stats · +nook +vault +library +untagged · {BACK}",
+    COVER: f"↩ puts the picture into the book · type to narrow · {BACK}",
     MENU: f"Pick what to do · type to narrow · {BACK}",
     HELP: f"Type to narrow the help · ↩ opens a line's article · {BACK}",
     ARTICLE: "Type to search the help again · ⎋ back",
@@ -88,6 +90,14 @@ def menu_for(book: str, lead: str) -> str:
 
 def lead_of(view: str) -> str:
     return " ".join(view.split()[2:3])
+
+
+def cover_for(book: str) -> str:
+    return f"{COVER} #{book}"
+
+
+def is_cover(view: str) -> bool:
+    return name_of(view) == COVER
 
 
 def menu_for_all(typed: str) -> str:
