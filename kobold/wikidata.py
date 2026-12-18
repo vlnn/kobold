@@ -4,7 +4,7 @@ import json
 import re
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 ENDPOINT = "https://query.wikidata.org/sparql"
 AGENT = "kobold (https://github.com/vlnn/kobold)"
@@ -36,6 +36,7 @@ class Person:
     about: str = ""
     roles: tuple = ()
     human: bool = False
+    tongues: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -178,6 +179,24 @@ def ids(known: dict, kind: str) -> tuple:
     return tuple(sorted(known.get(kind, [])))
 
 
+def tongue(known: dict, language: str) -> tuple:
+    return (
+        language,
+        first(known[f"name:{language}"]),
+        tuple(sorted(known.get(f"alias:{language}", []))),
+        first(known.get(f"about:{language}", [])),
+    )
+
+
+def tongues_of(known: dict, languages: tuple) -> tuple:
+    return tuple(tongue(known, language) for language in languages if known.get(f"name:{language}"))
+
+
+def spoken(person: Person, language: str) -> Person:
+    told = next((each for each in person.tongues if each[0] == language), None)
+    return replace(person, name=told[1], aliases=told[2], about=told[3]) if told else person
+
+
 def person_from(identifier: str, known: dict, languages: tuple) -> Person:
     names = said(known, "name", languages)
     return Person(
@@ -194,6 +213,7 @@ def person_from(identifier: str, known: dict, languages: tuple) -> Person:
         about=first(said(known, "about", languages)),
         roles=ids(known, "role"),
         human=HUMAN in known.get("kind", []),
+        tongues=tongues_of(known, languages),
     )
 
 

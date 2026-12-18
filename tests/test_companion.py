@@ -204,3 +204,42 @@ def test_the_model_is_asked_about_people_by_name_and_kinship_only(mocker):
     assert "l: Livia — Claudius's paternal grandmother" in shown and "first Roman empress" not in shown, (
         "a short line per person keeps the question small"
     )
+
+
+def bilingual(identifier: str, russian: str, english: str, **facts) -> Person:
+    tongues = (("ru", russian, (), "по-русски"), ("en", english, (), "in English"))
+    return Person(identifier, russian, about="по-русски", tongues=tongues, **facts)
+
+
+RUSSIAN_LABELS = {
+    "c": bilingual("c", "Клавдий", "Claudius", roles=("character", "narrator"), human=True, mothers=("l",)),
+    "l": bilingual("l", "Ливия", "Livia", sex="female", human=True),
+    "g": bilingual("g", "Германик", "Germanicus", sex="male", human=True, mothers=("l",)),
+}
+
+
+def mislabelled(language: str, text: str = TEXT):
+    looked = Lookups(
+        works=lambda *_: [Work("Q135215", ("Robert Graves",))], cast=lambda *_: RUSSIAN_LABELS, family=lambda *_: RUSSIAN_LABELS
+    )
+    said = []
+    subjects, _ = companion.subjects_for(reading(text, language), looked, say=said.append)
+    return by_headword(subjects), said
+
+
+def test_an_english_text_in_a_file_marked_russian_gets_english_names():
+    explained, said = mislabelled("ru")
+    assert set(explained) == {"Claudius", "Livia", "Germanicus"}, "the names are taken in the language the text is written in"
+    assert explained["Livia"].text == "Livia\nClaudius's mother", "and the article speaks that language too"
+    assert "the file gives its language as 'ru', but the names in the text are 'en'" in said, "the log says what was noticed"
+
+
+def test_a_russian_text_keeps_its_russian_names():
+    explained, said = mislabelled("ru", "Клавдий писал. Ливия правила. Германик воевал, и Германика любили.")
+    assert explained["Германик"].synonyms == ("Германика",), "the declared language is right here, endings and all"
+    assert not any("but the names" in line for line in said), "nothing to remark on"
+
+
+def test_the_log_opens_with_what_was_read():
+    _, said = mislabelled("ru")
+    assert said[0] == f"{len(TEXT)} characters of text, language given as 'ru'", "how much text and which language the file claims"

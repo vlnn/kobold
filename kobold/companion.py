@@ -114,6 +114,24 @@ def whole_names(people: dict) -> set:
     return {name for person in people.values() for name in (person.name, *person.aliases)}
 
 
+def named_in(cast: Cast, reading: Reading, language: str) -> int:
+    inflected = is_inflected(language)
+    return sum(occurs(wikidata.spoken(person, language).name, reading.text, inflected) for person in cast.people.values())
+
+
+def language_of_the_text(cast: Cast, reading: Reading) -> str:
+    offered = wikidata.languages_for(reading.language)
+    return max(offered, key=lambda language: named_in(cast, reading, language))
+
+
+def in_the_texts_language(cast: Cast, reading: Reading, say: Callable) -> tuple:
+    language = language_of_the_text(cast, reading) if cast.people else reading.language
+    if language != wikidata.languages_for(reading.language)[0]:
+        say(f"the file gives its language as {reading.language!r}, but the names in the text are {language!r}")
+    people = {identifier: wikidata.spoken(person, language) for identifier, person in cast.people.items()}
+    return Cast(people, cast.root), replace(reading, language=language)
+
+
 def parts_of(name: str, taken: set) -> list:
     words = name.split()
     return [word for word in words if len(words) > 1 and len(word) >= SHORTEST_PART and word[0].isupper() and word not in taken]
@@ -284,7 +302,8 @@ def articles(subjects: list) -> list:
 
 
 def subjects_for(reading: Reading, lookups: Lookups, folder: str = "", remembered: dict | None = None, say: Callable = quiet) -> tuple:
-    cast = looked_up(reading, lookups, say)
+    say(f"{len(reading.text)} characters of text, language given as {reading.language!r}")
+    cast, reading = in_the_texts_language(looked_up(reading, lookups, say), reading, say)
     paths = paths_from(cast.root, cast.people) if cast.root else {}
     guesses = remembered if remembered is not None else asked_once(cast, paths, reading, lookups.ask, say)
     people, entries = people_subjects(cast, reading, guesses or {}), glossary_subjects(reading, folder)

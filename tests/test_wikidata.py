@@ -70,6 +70,7 @@ def test_a_row_as_the_live_service_sends_it_becomes_a_person():
         about="fourth Roman emperor (41–54)",
         roles=("character", "narrator"),
         human=True,
+        tongues=(("en", "Claudius", ("Claudius I", "Tiberius Claudius Nero"), "fourth Roman emperor (41–54)"),),
     )
     assert people_from(answer(CLAUDIUS)) == {"Q1411": expected}, "every fact should land in its field"
 
@@ -138,3 +139,11 @@ def test_fetching_asks_once_and_parses_the_answer(mocker, fetch, arguments, quer
     people = fetch(*arguments, get=get)
     get.assert_called_once_with(wikidata.url_of(query))
     assert list(people) == ["Q1411"], "the fetched answer should be parsed into people"
+
+
+def test_a_person_can_be_named_in_any_language_wikidata_gave():
+    facts = ["name:uk=Штірліц", "name:en=Stierlitz", "alias:en=Max Otto von Stierlitz", "about:uk=розвідник", "about:en=Soviet spy"]
+    (person,) = people_from(answer(row("Q1", *facts)), ("uk", "en")).values()
+    english = wikidata.spoken(person, "en")
+    assert (english.name, english.aliases, english.about) == ("Stierlitz", ("Max Otto von Stierlitz",), "Soviet spy"), "the English reading"
+    assert wikidata.spoken(person, "de") == person, "a language Wikidata did not give leaves the person as read"
