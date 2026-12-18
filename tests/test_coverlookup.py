@@ -54,3 +54,47 @@ def test_an_answer_gives_a_candidate_for_each_work_with_a_cover():
 def test_a_candidate_is_the_same_book_only_when(title, authors, same, why):
     candidate = Candidate("Open Library", "I, Claudius", "Robert Graves", "u")
     assert coverlookup.is_same_book(candidate, title, authors) == same, f"same book: {same} because {why}"
+
+
+WIKI_ANSWER = {
+    "query": {
+        "pages": {
+            "8333783": {"title": "I, Claudius (film)", "index": 3, "original": {"source": "film.jpg"}, "description": "British film"},
+            "167245": {
+                "title": "I, Claudius",
+                "index": 1,
+                "original": {"source": "novel.jpg"},
+                "description": "1934 novel by Robert Graves",
+            },
+            "99": {"title": "Robert Graves", "index": 2},
+        }
+    }
+}
+
+
+def test_wikipedia_pages_with_a_picture_become_candidates_in_search_order():
+    assert coverlookup.wiki_candidates(WIKI_ANSWER, "en") == [
+        Candidate("Wikipedia (en)", "I, Claudius", "1934 novel by Robert Graves", "novel.jpg"),
+        Candidate("Wikipedia (en)", "I, Claudius (film)", "British film", "film.jpg"),
+    ], "the best match first, pages without a picture left out, each with what the page is about"
+
+
+@pytest.mark.parametrize("payload", [{}, {"batchcomplete": ""}, {"query": {}}])
+def test_an_empty_wikipedia_answer_gives_no_candidates(payload):
+    assert coverlookup.wiki_candidates(payload, "en") == [], "nothing found is an empty list"
+
+
+@pytest.mark.parametrize(
+    ("title", "languages"),
+    [("I, Claudius", ("en",)), ("Сімнадцять спалахів весни", ("uk", "ru", "en")), ("Князь Света", ("uk", "ru", "en"))],
+)
+def test_a_cyrillic_title_is_looked_up_in_the_ukrainian_and_russian_wikipedias_too(title, languages):
+    assert coverlookup.languages_for(title) == languages, f"{title} should be asked in {languages}"
+
+
+def test_wikipedia_is_asked_for_any_picture_by_title_and_author():
+    url = urlparse(coverlookup.wiki_url("uk", "Нова", "Ділейні, Семюел"))
+    query = {key: value[0] for key, value in parse_qs(url.query).items()}
+    assert url.netloc == "uk.wikipedia.org", "each language has its own wiki"
+    assert query["gsrsearch"] == "Нова Ділейні, Семюел", "title and first author are the search"
+    assert query["pilicense"] == "any", "book covers are non-free pictures, which the default leaves out"

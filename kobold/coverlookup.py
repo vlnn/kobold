@@ -6,7 +6,11 @@ import urllib.parse
 import urllib.request
 from typing import Callable, NamedTuple
 
+from kobold.cyrillic import is_cyrillic
+
 SEARCH = "https://openlibrary.org/search.json"
+WIKI = "https://{}.wikipedia.org/w/api.php"
+WIKI_LIMIT = 4
 PICTURE = "https://covers.openlibrary.org/b/id/{}-L.jpg"
 FIELDS = "key,title,author_name,cover_i"
 AGENT = "kobold (https://github.com/vlnn/kobold)"
@@ -56,9 +60,48 @@ def searched(title: str, authors: str) -> list:
     return candidates_from(json.loads(fetched(search_url(title, authors))))
 
 
+def wiki_url(language: str, title: str, authors: str) -> str:
+    asked = {
+        "action": "query",
+        "format": "json",
+        "generator": "search",
+        "gsrsearch": f"{title} {first_author(authors)}".strip(),
+        "gsrlimit": WIKI_LIMIT,
+        "prop": "pageimages|description",
+        "piprop": "original",
+        "pilicense": "any",
+    }
+    return f"{WIKI.format(language)}?{urllib.parse.urlencode(asked)}"
+
+
+def wiki_candidates(payload: dict, language: str) -> list:
+    pages = sorted(payload.get("query", {}).get("pages", {}).values(), key=lambda page: page.get("index", 0))
+    return [
+        Candidate(f"Wikipedia ({language})", page.get("title", ""), page.get("description", ""), page["original"]["source"])
+        for page in pages
+        if page.get("original", {}).get("source")
+    ]
+
+
+def languages_for(title: str) -> tuple:
+    return ("uk", "ru", "en") if is_cyrillic(title) else ("en",)
+
+
+def in_wikipedia(language: str, title: str, authors: str) -> list:
+    try:
+        return wiki_candidates(json.loads(fetched(wiki_url(language, title, authors))), language)
+    except (OSError, ValueError):
+        return []
+
+
+def wiki_searched(title: str, authors: str) -> list:
+    return [candidate for language in languages_for(title) for candidate in in_wikipedia(language, title, authors)]
+
+
 class Lookups(NamedTuple):
     search: Callable = searched
     picture: Callable = fetched
+    more: Callable = wiki_searched
 
 
 def names(authors: str) -> set:

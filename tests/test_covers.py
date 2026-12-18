@@ -37,7 +37,11 @@ def library(tmp_path) -> Path:
 @pytest.fixture
 def online(mocker):
     def offered(*candidates):
-        look = coverlookup.Lookups(search=mocker.Mock(return_value=list(candidates)), picture=mocker.Mock(side_effect=PICTURES.__getitem__))
+        look = coverlookup.Lookups(
+            search=mocker.Mock(return_value=list(candidates)),
+            picture=mocker.Mock(side_effect=PICTURES.__getitem__),
+            more=mocker.Mock(return_value=[]),
+        )
         mocker.patch("kobold.covers.lookups_for", return_value=look)
         return look
 
@@ -320,3 +324,34 @@ def test_a_book_that_cannot_be_rewritten_gets_its_cover_beside_it(ctx, device, t
     assert act(ctx, "cover", "Wide") == "Cover: Wide", "the book should still get its cover"
     assert (device / "Nook" / "wide.sdr" / "cover.jpg").read_bytes() == GOOD, "in the sidecar, as for a pdf"
     assert (device / "Nook" / "wide.fb2").read_bytes() == before, "and the file is left as it was"
+
+
+WIKI_NOVA = Candidate("Wikipedia (en)", "Nova (novel)", "1968 novel by Samuel R. Delany", "other")
+
+
+def test_wikipedia_pictures_follow_open_librarys_in_the_picker(ctx, online):
+    online(NOVA).more.return_value = [WIKI_NOVA]
+    _, rows = picker(ctx, "Nova")
+    assert [(row.title, row.subtitle) for row in rows] == [
+        ("Open Library", "Nova · Samuel R. Delany · 400×600"),
+        ("Wikipedia (en)", "Nova (novel) · 1968 novel by Samuel R. Delany · 500×800"),
+    ], "each says where it is from and what page it illustrates"
+
+
+def test_the_automatic_pass_never_takes_a_wikipedia_picture(ctx, device, online):
+    look = online()
+    look.more.return_value = [Candidate("Wikipedia (en)", "Nova", "Samuel R. Delany", "good")]
+    assert act(ctx, "cover", "Nova") == "Cover: nothing to do", "a page's picture may be a film poster, so it is yours to pick"
+    look.more.assert_not_called()
+
+
+def test_one_source_failing_leaves_the_other(ctx, online):
+    look = online(NOVA)
+    look.more.side_effect = OSError("wikipedia is away")
+    assert len(picker(ctx, "Nova")[1]) == 1, "Open Library's candidates should still be listed"
+
+
+def test_a_picture_that_will_not_download_is_left_out(ctx, online):
+    look = online(NOVA, Candidate("Open Library", "Nova", "Samuel R. Delany", "missing"))
+    look.picture.side_effect = lambda url: PICTURES[url] if url in PICTURES else (_ for _ in ()).throw(OSError("404"))
+    assert len(picker(ctx, "Nova")[1]) == 1, "the rest of the list should not be lost with it"
