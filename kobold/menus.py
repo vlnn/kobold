@@ -55,6 +55,10 @@ def for_book(item: Item, facts: dict) -> tuple:
     return (*(own_entry(verb, item) for verb in offered(item, facts)), FOR_EVERY)
 
 
+def for_removed(item: Item, lead: str) -> tuple:
+    return (*(own_entry(verb, item) for verb in (lead, PICK, "like")), FOR_EVERY)
+
+
 def counted_books(count: int) -> str:
     return f"{count} book" if count == 1 else f"{count} books"
 

@@ -26,6 +26,10 @@ def is_kept_elsewhere(row: Item) -> bool:
     return any(place != NOOK for place in unpacked(row.subtitle)[1].get("places", ()))
 
 
+def stands_in(lead: str, verb: str) -> bool:
+    return verb == OPEN and lead in (BRING, UPDATE)
+
+
 def standing_in(verb: str, row, ctx) -> str:
     # the list is drawn from the index, so only ↩ finds out that the reader has dropped a book
     if verb != OPEN or not is_removed(row, ctx):
