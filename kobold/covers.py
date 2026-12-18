@@ -52,7 +52,7 @@ def fitting(candidates: list, title: str, authors: str) -> list:
 
 
 def good(pictures_found) -> bytes:
-    return next((picture for picture in pictures_found if not pictures.flaw_of(picture)), b"")
+    return next((picture for picture in pictures_found if pictures.is_worth_showing(picture) and not pictures.flaw_of(picture)), b"")
 
 
 def looked_up(title: str, authors: str, look: coverlookup.Lookups) -> bytes:

@@ -1,4 +1,5 @@
 import shutil
+import threading
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,8 @@ from kobold.coverlookup import Candidate
 from tests import pictures_made as made
 
 GOOD, OTHER, TINY, OWN = made.jpeg(400, 600), made.png(500, 800), made.png(60, 90), made.png(300, 450)
-PICTURES = {"good": GOOD, "other": OTHER, "tiny": TINY}
+SMALL, BLANK, LINE, PIXEL = made.png(160, 240), made.jpeg(400, 600, detailed=False), made.jpeg(600, 4), made.jpeg(1, 1)
+PICTURES = {"good": GOOD, "other": OTHER, "tiny": TINY, "small": SMALL, "blank": BLANK, "line": LINE, "pixel": PIXEL}
 NOVA = Candidate("Open Library", "Nova", "Samuel R. Delany", "good")
 NOVA_TINY = Candidate("Open Library", "Nova", "Samuel R. Delany", "tiny")
 SUPERNOVA = Candidate("Open Library", "Supernova", "Someone Else", "other")
@@ -140,14 +142,34 @@ def picker(ctx, title: str) -> tuple:
 
 
 def test_the_picker_lists_every_candidate_with_its_picture_and_size(ctx, online):
-    online(NOVA, SUPERNOVA, NOVA_TINY)
+    online(NOVA, SUPERNOVA, Candidate("Open Library", "Nova", "Samuel R. Delany", "small"))
     _, rows = picker(ctx, "Nova")
     assert [(row.title, row.subtitle) for row in rows] == [
         ("Open Library", "Nova · Samuel R. Delany · 400×600"),
         ("Open Library", "Supernova · Someone Else · 500×800"),
-        ("Open Library", "Nova · Samuel R. Delany · 60×90"),
-    ], "the choice is yours, so nothing is held back"
+        ("Open Library", "Nova · Samuel R. Delany · 160×240"),
+    ], "the choice is yours, so another book's cover and a small one are listed too"
     assert Path(rows[0].icon).read_bytes() == GOOD, "each row shows the picture it would write"
+
+
+@pytest.mark.parametrize("junk", ["tiny", "blank", "line", "pixel"])
+def test_the_picker_leaves_out_what_is_no_cover_at_all(ctx, online, junk):
+    online(Candidate("Open Library", "Nova", "Samuel R. Delany", junk), NOVA)
+    _, rows = picker(ctx, "Nova")
+    assert [row.subtitle for row in rows] == ["Nova · Samuel R. Delany · 400×600"], f"a {junk} picture should not be offered"
+
+
+def test_the_automatic_pass_passes_over_an_empty_picture(ctx, device, online):
+    online(Candidate("Open Library", "Nova", "Samuel R. Delany", "blank"), NOVA)
+    act(ctx, "cover", "Nova")
+    assert cover_in(device, "nova.epub") == GOOD, "the first drawn picture of the same book should be taken"
+
+
+def test_pictures_are_fetched_side_by_side(ctx, online):
+    look = online(NOVA, SUPERNOVA)
+    together = threading.Barrier(2, timeout=5)
+    look.picture.side_effect = lambda url: (together.wait(), PICTURES[url])[1]
+    assert len(picker(ctx, "Nova")[1]) == 2, "two downloads that each wait for the other only finish when run at once"
 
 
 def test_your_own_pictures_are_offered_too(ctx, online, tmp_path):

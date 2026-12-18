@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from hoard.items import Head, Item
@@ -13,6 +14,7 @@ SET = "set_cover"
 FOUND = "found.json"
 FOLDER = "KOBOLD_COVERS"
 MOST_OWN = 12
+AT_ONCE = 8
 NOTHING = Head(
     "none", "No covers found", "Open Library and Wikipedia have none under this title · pictures in the covers folder are offered too"
 )
@@ -52,13 +54,18 @@ def pictured(candidate: coverlookup.Candidate, look: coverlookup.Lookups) -> byt
         return b""
 
 
+def candidates(title: str, authors: str, look: coverlookup.Lookups, pool) -> list:
+    found = pool.map(lambda search: asked(search, title, authors), (look.search, look.more))
+    return [candidate for answer in found for candidate in answer]
+
+
 def safely_looked_up(title: str, authors: str, look: coverlookup.Lookups, folder: Path) -> list:
-    offered = []
-    for candidate in asked(look.search, title, authors) + asked(look.more, title, authors):
-        picture = pictured(candidate, look)
-        if is_usable(picture):
-            offered.append([candidate.source, described(candidate, picture), saved(picture, folder, len(offered))])
-    return offered
+    # the window waits for this, so the sources and then the pictures are fetched side by side
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        wanted = candidates(title, authors, look, pool)
+        drawn = zip(wanted, pool.map(lambda candidate: pictured(candidate, look), wanted))
+        shown = [(candidate, picture) for candidate, picture in drawn if pictures.is_worth_showing(picture)]
+    return [[candidate.source, described(candidate, picture), saved(picture, folder, n)] for n, (candidate, picture) in enumerate(shown)]
 
 
 def newest(folder: Path) -> list:
