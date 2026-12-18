@@ -26,6 +26,7 @@ def test_what_is_not_a_whole_picture_has_no_size(data):
         (made.jpeg(800, 500), "not book-shaped, 800×500"),
         (made.jpeg(400, 600), ""),
         (made.png(200, 300), ""),
+        (made.jpeg(400, 600, detailed=False), ""),
     ],
 )
 def test_a_cover_is_poor_when_missing_small_or_not_book_shaped(data, flaw):
@@ -35,3 +36,21 @@ def test_a_cover_is_poor_when_missing_small_or_not_book_shaped(data, flaw):
 @pytest.mark.parametrize(("make", "media"), [(made.png, "image/png"), (made.jpeg, "image/jpeg")])
 def test_a_picture_names_its_media_type(make, media):
     assert pictures.media_type(make(10, 10)) == media, f"media_type should be {media}"
+
+
+@pytest.mark.parametrize(
+    ("data", "shown", "why"),
+    [
+        (made.jpeg(324, 500), True, "it is a drawn, book-shaped picture"),
+        (made.png(160, 289), True, "a small poster is still yours to judge"),
+        (made.jpeg(1, 1), False, "it is the one-pixel picture a missing cover is answered with"),
+        (made.jpeg(600, 4), False, "it is a line"),
+        (made.jpeg(40, 600), False, "it is a strip"),
+        (made.jpeg(2048, 1536), False, "it is a photograph lying on its side"),
+        (made.jpeg(324, 500, detailed=False), False, "it is an empty picture"),
+        (made.webp(324, 500), False, "readers may not show it"),
+        (b"<svg/>", False, "it is not a picture kobold can measure"),
+    ],
+)
+def test_a_candidate_is_worth_showing_only_when(data, shown, why):
+    assert pictures.is_worth_showing(data) == shown, f"shown: {shown} because {why}"

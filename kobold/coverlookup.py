@@ -4,6 +4,7 @@ import json
 import re
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, NamedTuple
 
 from kobold.cyrillic import is_cyrillic
@@ -11,10 +12,10 @@ from kobold.cyrillic import is_cyrillic
 SEARCH = "https://openlibrary.org/search.json"
 WIKI = "https://{}.wikipedia.org/w/api.php"
 WIKI_LIMIT = 4
-PICTURE = "https://covers.openlibrary.org/b/id/{}-L.jpg"
+PICTURE = "https://covers.openlibrary.org/b/id/{}-L.jpg?default=false"
 FIELDS = "key,title,author_name,cover_i"
 AGENT = "kobold (https://github.com/vlnn/kobold)"
-TIMEOUT = 15
+TIMEOUT = 10
 LIMIT = 6
 WORD = re.compile(r"\w+")
 SHORT = 3
@@ -95,7 +96,10 @@ def in_wikipedia(language: str, title: str, authors: str) -> list:
 
 
 def wiki_searched(title: str, authors: str) -> list:
-    return [candidate for language in languages_for(title) for candidate in in_wikipedia(language, title, authors)]
+    languages = languages_for(title)
+    with ThreadPoolExecutor(len(languages)) as pool:
+        found = pool.map(lambda language: in_wikipedia(language, title, authors), languages)
+        return [candidate for candidates in found for candidate in candidates]
 
 
 class Lookups(NamedTuple):

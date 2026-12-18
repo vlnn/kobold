@@ -36,8 +36,8 @@ def test_the_search_asks_by_title_and_the_first_authors_name_words(authors, auth
 def test_an_answer_gives_a_candidate_for_each_work_with_a_cover():
     found = coverlookup.candidates_from(ANSWER)
     assert found == [
-        Candidate("Open Library", "I, Claudius", "Robert Graves", "https://covers.openlibrary.org/b/id/14656260-L.jpg"),
-        Candidate("Open Library", "I, Claudius & Claudius the God", "", "https://covers.openlibrary.org/b/id/94267-L.jpg"),
+        Candidate("Open Library", "I, Claudius", "Robert Graves", "https://covers.openlibrary.org/b/id/14656260-L.jpg?default=false"),
+        Candidate("Open Library", "I, Claudius & Claudius the God", "", "https://covers.openlibrary.org/b/id/94267-L.jpg?default=false"),
     ], "works without a cover are left out, and a missing author is no author"
 
 

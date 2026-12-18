@@ -4,6 +4,9 @@ import struct
 
 MIN_LONG_SIDE = 300
 TALLNESS = 1.1
+MIN_SHORT_SIDE = 120
+SQUAT, LANKY = 1.0, 2.2
+DRAWN = 0.02
 JPEG_FRAMES = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
 COVER_KINDS = ("jpg", "png")
 TYPES = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
@@ -72,6 +75,18 @@ def size_of(data: bytes) -> tuple | None:
     except (KeyError, ValueError, struct.error, IndexError):
         return None
     return (width, height) if width and height else None
+
+
+def is_nearly_blank(data: bytes, size: tuple) -> bool:
+    # a flat or empty picture compresses to almost nothing: far fewer bytes than a drawn cover of its size
+    return len(data) < size[0] * size[1] * DRAWN
+
+
+def is_worth_showing(data: bytes) -> bool:
+    size = size_of(data)
+    if size is None or not is_cover_kind(data) or min(size) < MIN_SHORT_SIDE or is_nearly_blank(data, size):
+        return False
+    return SQUAT <= size[1] / size[0] <= LANKY
 
 
 def flaw_of(data: bytes) -> str:
