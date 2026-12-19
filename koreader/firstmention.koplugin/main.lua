@@ -206,6 +206,7 @@ function FirstMention:refreshMarks(force)
         return
     end
     local entries = core.parse_terms(read_file(terms_file))
+    self.terms_read = terms_file:match("[^/]+$")
     self.names = core.headword_count(entries)
     self.by_term = core.headwords_by_term(entries)
     local signature = self:signatureOf(terms_file)
@@ -218,7 +219,7 @@ function FirstMention:refreshMarks(force)
 end
 
 function FirstMention:status()
-    return core.report(self.names or 0, #(self.settings.marks or {}), self.problem)
+    return core.report(self.names or 0, #(self.settings.marks or {}), self.problem, self.terms_read)
 end
 
 function FirstMention:refresh(force)

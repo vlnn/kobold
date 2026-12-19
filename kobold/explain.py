@@ -58,11 +58,19 @@ def lookups_for(ctx) -> companion.Lookups:
     return companion.Lookups(ask=chat_of(ctx))
 
 
+def without_mac_leftovers(folder: Path) -> None:
+    # on a card that is not Mac-formatted macOS writes ._name beside each file, and ._x.ifo reads as a dictionary
+    for leftover in folder.glob("._*"):
+        leftover.unlink()
+
+
 def replaced(folder: Path, reading, subjects: list) -> int:
     if not subjects:
         return 0
     shutil.rmtree(folder, ignore_errors=True)
-    return len(companion.write_companion(reading, subjects, folder))
+    written = len(companion.write_companion(reading, subjects, folder))
+    without_mac_leftovers(folder)
+    return written
 
 
 def explained(reading: companion.Reading, path: Path, ctx, say) -> int:

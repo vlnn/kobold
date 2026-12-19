@@ -56,6 +56,8 @@ Each such place gets a dashed underline. Looking a name up, under any of its spe
 
 On a card or drive that is not Mac-formatted, macOS leaves a `._name` file beside each file it writes. The plugin and kobold pass over every name that starts with a dot.
 
+The plugin's report names its version and the terms file it read. When the plugin on the reader is older than the one this kobold was released with, the pane says so in place of a count; install the plugin again from `koreader/firstmention.koplugin`. After writing a dictionary kobold removes the `._` files macOS left beside it.
+
 It works in reflowable books, not in pdf or djvu. Its logic is in `firstmention_core.lua` and is tested from pytest under LuaJIT (`lupa`), with KOReader's own modules replaced by stand-ins.
 
 ## In the code

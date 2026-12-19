@@ -163,12 +163,23 @@ def test_only_hits_that_count_are_marked(core, lua):
 @pytest.mark.parametrize(
     ("names", "marked", "problem", "expected"),
     [
-        (150, 43, None, "connected\nnames 150\nmarked 43\n"),
-        (150, 0, "main.lua:12:\n attempt  to index", "connected\nnames 150\nmarked 0\nproblem main.lua:12: attempt to index\n"),
+        (150, 43, None, "connected\nplugin 2\nnames 150\nmarked 43\nterms f00.terms.tsv\n"),
+        (
+            150,
+            0,
+            "main.lua:12:\n attempt  to index",
+            "connected\nplugin 2\nnames 150\nmarked 0\nterms f00.terms.tsv\nproblem main.lua:12: attempt to index\n",
+        ),
     ],
 )
 def test_the_report_for_kobold_is_one_fact_a_line(core, names, marked, problem, expected):
-    assert core.report(names, marked, problem) == expected, "kobold reads the mark line by line"
+    assert core.report(names, marked, problem, "f00.terms.tsv") == expected, "kobold reads the mark line by line"
+
+
+def test_the_plugin_and_kobold_agree_on_the_plugins_version(core):
+    from kobold import connected
+
+    assert core.VERSION == connected.PLUGIN, "kobold calls a plugin old by this number, so the two are raised together"
 
 
 def test_names_are_counted_by_headword(core):
@@ -297,7 +308,9 @@ def test_switching_off_stops_underlining(reader):
 
 def test_connecting_a_dictionary_leaves_a_report_in_the_sidecar_for_kobold(reader, lua):
     reader()
-    assert files(lua)[f"{CARRIED}/connected.txt"] == "connected\nnames 3\nmarked 2\n", "the report syncs back with the book"
+    assert files(lua)[f"{CARRIED}/connected.txt"] == "connected\nplugin 2\nnames 3\nmarked 2\nterms f00.terms.tsv\n", (
+        "the report syncs back with the book"
+    )
     assert f"{INSTALLED}/connected.txt" not in files(lua), "the report is for the sidecar, not for KOReader's folder"
 
 
@@ -312,7 +325,7 @@ def test_a_failure_in_the_plugin_is_reported_and_not_raised(reader, lua):
     lua.execute("BROKEN = true")
     reader()
     report = files(lua)[f"{CARRIED}/connected.txt"]
-    assert report.startswith("connected\nnames 3\nmarked 0\nproblem ") and "search broke" in report, (
+    assert report.startswith("connected\nplugin 2\nnames 3\nmarked 0\nterms f00.terms.tsv\nproblem ") and "search broke" in report, (
         "what broke is written where kobold reads it"
     )
 
@@ -337,7 +350,7 @@ def test_mentions_before_the_page_being_read_are_not_marked(reader, lua):
 
 def test_the_status_can_be_read_on_the_device(reader):
     plugin, _, _ = reader()
-    assert plugin.status(plugin) == "connected\nnames 3\nmarked 2\n", "the menu shows what kobold is told"
+    assert plugin.status(plugin) == "connected\nplugin 2\nnames 3\nmarked 2\nterms f00.terms.tsv\n", "the menu shows what kobold is told"
 
 
 APPLE_DOUBLE = "\x00\x05\x16\x07\x00\x02\x00\x00Mac OS X\tATTR\n\x00com.apple.provenance"
@@ -352,7 +365,7 @@ def with_mac_leftovers(lua) -> None:
 def test_the_files_macos_leaves_beside_each_file_are_not_the_dictionary(reader, lua):
     with_mac_leftovers(lua)
     plugin, _, saved = reader()
-    assert files(lua)[f"{CARRIED}/connected.txt"] == "connected\nnames 3\nmarked 2\n", (
+    assert files(lua)[f"{CARRIED}/connected.txt"] == "connected\nplugin 2\nnames 3\nmarked 2\nterms f00.terms.tsv\n", (
         "the real terms are read, not the ._ file that sorts before them"
     )
     assert list(plugin.ui.dictionary.preferred_dictionaries.values()) == ["I, Claudius (kobold)"], (
