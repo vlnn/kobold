@@ -215,7 +215,7 @@ Reading progress comes from each book's `.sdr` sidecar, and every move carries t
 
 ## Dictionaries
 
-A book that goes to the nook gets a who-is-who dictionary in KOReader: long-press a name and it says who that is, by kinship to the narrator when there is one. kobold makes it on the Mac from the book's own text, Wikidata, the Wikipedia article about the book, the chat model if you ask it to guess, and any companion glossary or downloaded dictionary you keep in a folder, and **Dictionary…** in the book's menu lets you choose among them; nothing about a book is stored in this repository. The dictionary travels in the book's `.sdr` sidecar, and a KOReader plugin installs it for that book and underlines each name where it is first mentioned. [docs/companion.md](docs/companion.md).
+A book that goes to the nook gets a who-is-who dictionary in KOReader: long-press a name and it says who that is, by kinship to the narrator when there is one. kobold makes it on the Mac from the book's own text, Wikidata, the Wikipedia article about the book, a fan wiki of its world if you switch one on, the chat model if you ask it to guess, and any companion glossary or downloaded dictionary you keep in a folder, and **Dictionary…** in the book's menu lets you choose among them; nothing about a book is stored in this repository. The dictionary travels in the book's `.sdr` sidecar, and a KOReader plugin installs it for that book and underlines each name where it is first mentioned. [docs/companion.md](docs/companion.md).
 
 ## Under the hood
 

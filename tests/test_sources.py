@@ -198,3 +198,30 @@ def test_an_offer_kept_by_an_older_kobold_is_asked_for_again(ctx, looked):
     explain.noted(ctx, book, asked=kept["asked"] - 1)
     picker(ctx)
     assert looked.works.call_count == 2, "it may lack the sources this kobold has learnt of"
+
+
+def test_a_fan_wiki_is_listed_switched_off_with_its_warning(ctx, companions, looked, wikidata_unasked):
+    (companions / "I, Claudius.url").write_text("[InternetShortcut]\nURL=https://iclaudius.fandom.com/wiki/Livia\n", encoding="utf-8")
+    api = "https://iclaudius.fandom.com/api.php"
+    wikidata_unasked.return_value = looked._replace(
+        site=lambda asked: "I, Claudius Wiki" if asked == api else "",
+        intros=lambda asked, names: {name: (name, f"{name} was in the series. Then died.") for name in names},
+    )
+    row = ("○ I, Claudius Wiki · fan wiki", "the first sentence of each page the book names · may give the plot away")
+    assert row in listed(picker(ctx)), "it is offered, off, and says why"
+
+
+def test_a_fan_wiki_switched_on_fills_in_what_is_left(ctx, device, companions, looked, wikidata_unasked):
+    (companions / "I, Claudius.url").write_text("[InternetShortcut]\nURL=https://iclaudius.fandom.com/wiki/Livia\n", encoding="utf-8")
+    wikidata_unasked.return_value = looked._replace(
+        site=lambda asked: "I, Claudius Wiki" if asked.endswith("fandom.com/api.php") else "",
+        intros=lambda asked, names: {name: (name, f"{name} was in the series. Then died.") for name in names},
+    )
+    picked(ctx, picked(ctx, picker(ctx), "I, Claudius Wiki · fan wiki"), "Make the dictionary")
+    made = dictionary(device, ctx)
+    assert made["Castor"] == "Castor\nCastor was in the series.\n(I, Claudius Wiki)", (
+        "a name nobody else explained gets the wiki's first sentence"
+    )
+    assert "the series" not in made["Livia"] and "the series" not in made["Capri"], (
+        "Wikidata's Livia and your file's Capri are left as they were"
+    )

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from hoard.alfred.settings import is_on
 
-from kobold import booktext, companion, wikipedia
+from kobold import booktext, companion, fanwiki, wikipedia
 from kobold.callings import chat_of
 from kobold.connected import shelf_of
 from kobold.metadata import read_book
@@ -23,7 +23,7 @@ REMEMBERED = "companions.json"
 LOG = "dictionary.log"
 GUESSED = "guessed"
 CHOSEN, OFFERED, FOUND, ASKED = "sources", "offered", "found", "asked"
-KINDS_KNOWN = 2
+KINDS_KNOWN = 3
 
 
 def wanted(ctx) -> bool:
@@ -77,27 +77,31 @@ def sources_kept(ctx, book: str) -> list:
 
 
 def is_looked_up(source: companion.Source) -> bool:
-    return source.key.startswith((companion.WIKIDATA, companion.WIKIPEDIA))
+    return not source.key.startswith(companion.FILE)
 
 
-def sources_for(ctx, book: str, title: str, authors: str, language: str) -> list:
-    # what Wikidata offered is kept from the last asking; the companions folder is cheap to read again
-    reading = companion.Reading(book, title, authors, language, "")
+def sources_for(ctx, reading: companion.Reading) -> list:
+    # what was looked up is kept from the last asking; the companions folder is cheap to read again
+    book = reading.id
     files = companion.file_sources(reading, ctx.setting(GLOSSARIES))
     works = [source for source in sources_kept(ctx, book) if is_looked_up(source)]
     if not works:
-        works = [source for source in companion.offered(reading, lookups_for(ctx)) if is_looked_up(source)]
+        works = [source for source in companion.offered(reading, lookups_for(ctx), ctx.setting(GLOSSARIES)) if is_looked_up(source)]
         noted(ctx, book, **{OFFERED: works, ASKED: KINDS_KNOWN})
     return works + files
 
 
 def reading_of(found, path: Path) -> companion.Reading:
-    language = read_book(path, path.parent).language
-    return companion.Reading(found.entity.id, found.entity.title, found.entity.fields[0], language, booktext.text_of(path))
+    book = read_book(path, path.parent)
+    return companion.Reading(
+        found.entity.id, found.entity.title, found.entity.fields[0], book.language, booktext.text_of(path), book.series
+    )
 
 
 def online(ask=None) -> companion.Lookups:
-    return companion.Lookups(ask=ask, articles=wikipedia.fetch_articles, linked=wikipedia.fetch_linked)
+    return companion.Lookups(
+        ask=ask, articles=wikipedia.fetch_articles, linked=wikipedia.fetch_linked, site=fanwiki.site_named, intros=fanwiki.fetch_intros
+    )
 
 
 def lookups_for(ctx) -> companion.Lookups:

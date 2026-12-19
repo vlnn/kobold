@@ -460,3 +460,104 @@ def test_without_wikipedia_lookups_no_article_is_offered():
     assert not [source for source in companion.offered(reading(), lookups()) if source.key.startswith("wikipedia:")], (
         "a build that cannot ask Wikipedia does not list it"
     )
+
+
+DUNE_TEXT = (
+    "Paul came to Arrakis. Paul feared the Sardaukar on Arrakis, and Jessica feared for Paul. "
+    "The Sardaukar landed. Jessica watched Arrakis burn while Paul and Jessica fled the Sardaukar. "
+    "Stilgar met them once. Paul looked at Arrakis; Jessica looked at the Sardaukar. Paul again, Arrakis again, Jessica again. "
+    "Then Stilgar led Paul away, and Stilgar hid Jessica from the Sardaukar. "
+) * 4
+DUNE_API = "https://dune.fandom.com/api.php"
+DUNE_PAGES = {
+    "Paul": ("Paul Atreides", "Paul Atreides was the son of Duke Leto."),
+    "Arrakis": ("Arrakis", "Arrakis was a harsh desert planet. It had worms."),
+    "Sardaukar": ("Sardaukar", "The Sardaukar were soldier-fanatics."),
+    "Stilgar": ("Stilgar", "{{Disambig}}\nStilgar may refer to:"),
+}
+
+
+def dune(**told) -> Reading:
+    return Reading("d1", "Dune", "Frank Herbert", "en", DUNE_TEXT, **told)
+
+
+def with_wikis(sites: dict, pages: dict = DUNE_PAGES) -> Lookups:
+    def intros(api, names):
+        return {name: pages[name] for name in names if name in pages} if sites.get(api) else {}
+
+    return Lookups(works=lambda *_: [], cast=lambda *_: {}, family=lambda *_: {}, site=lambda api: sites.get(api, ""), intros=intros)
+
+
+def wiki_keys(sources: list) -> list:
+    return [(source.key, source.title, source.default) for source in sources if source.key.startswith("wiki:")]
+
+
+def test_a_wiki_guessed_from_the_title_is_offered_when_it_knows_the_books_names():
+    sources = companion.offered(dune(), with_wikis({DUNE_API: "Dune Wiki"}))
+    assert wiki_keys(sources) == [(f"wiki:{DUNE_API}", "Dune Wiki · fan wiki", False)], (
+        "offered, and off until you say so: it may spoil the plot"
+    )
+
+
+def test_the_series_is_tried_before_the_title():
+    asked = []
+    looked = with_wikis({})._replace(site=lambda api: asked.append(api) or "")
+    companion.offered(Reading("e1", "The Eye of the World", "Robert Jordan", "en", DUNE_TEXT, "The Wheel of Time"), looked)
+    assert asked == ["https://wheeloftime.fandom.com/api.php", "https://eyeoftheworld.fandom.com/api.php"], "a wiki is usually the series's"
+
+
+def test_a_wiki_of_that_name_about_something_else_is_not_offered():
+    sources = companion.offered(dune(), with_wikis({DUNE_API: "Sand Dunes Wiki"}, pages={"Paul": ("Paul", "A dune in Namibia.")}))
+    assert wiki_keys(sources) == [], "one page in common is a coincidence, not the book's wiki"
+
+
+def test_without_the_books_text_nothing_is_guessed():
+    sources = companion.offered(Reading("d1", "Dune", "Frank Herbert", "en", ""), with_wikis({DUNE_API: "Dune Wiki"}))
+    assert wiki_keys(sources) == [], "a guess that cannot be proved is not made"
+
+
+def test_a_shortcut_named_after_the_book_points_at_its_wiki(tmp_path):
+    (tmp_path / "Dune - wiki.url").write_text("[InternetShortcut]\nURL=https://tolkiengateway.net/wiki/Main_Page\n", encoding="utf-8")
+    looked = with_wikis({"https://tolkiengateway.net/w/api.php": "Tolkien Gateway"})
+    sources = companion.offered(Reading("d1", "Dune", "Frank Herbert", "en", ""), looked, str(tmp_path))
+    assert wiki_keys(sources) == [("wiki:https://tolkiengateway.net/w/api.php", "Tolkien Gateway · fan wiki", False)], (
+        "what you point at is taken at your word, wherever its api lives, and needs no proof"
+    )
+    assert not [source for source in sources if source.key.startswith("file:")], "the shortcut itself is not a glossary"
+
+
+def test_a_wiki_explains_the_names_nothing_else_has():
+    key = f"wiki:{DUNE_API}"
+    made = companion.built(dune(), with_wikis({DUNE_API: "Dune Wiki"}), choices={key: True})
+    explained = {subject.title: subject for subject in made.subjects}
+    assert sorted(explained) == ["Arrakis", "Paul Atreides", "Sardaukar"], (
+        "a page for each name; one that only points elsewhere is left out"
+    )
+    assert explained["Arrakis"].text == "Arrakis\nArrakis was a harsh desert planet.\n(Dune Wiki)", "its first sentence, and whose it is"
+    assert explained["Paul Atreides"].terms == ("Paul Atreides", "Paul"), "the name the book uses leads to the page it redirects to"
+    assert made.found[key] == 3, "and the source is counted"
+
+
+def test_a_wiki_is_not_read_unless_switched_on():
+    made = companion.built(dune(), with_wikis({DUNE_API: "Dune Wiki"}))
+    assert made.subjects == [] and f"wiki:{DUNE_API}" not in made.found, "it starts off"
+
+
+def test_a_wiki_leaves_alone_what_a_companion_file_explains(tmp_path):
+    (tmp_path / "Dune.tsv").write_text("Arrakis\tThe desert planet, in my own words.\n", encoding="utf-8")
+    made = companion.built(dune(), with_wikis({DUNE_API: "Dune Wiki"}), str(tmp_path), choices={f"wiki:{DUNE_API}": True})
+    texts = [subject.text for subject in made.subjects if subject.title == "Arrakis"]
+    assert len(texts) == 1 and texts[0].startswith("Arrakis\nThe desert planet, in my own words."), (
+        "your own entry is the only one for that word"
+    )
+
+
+def test_a_wiki_that_cannot_be_reached_costs_only_its_own_entries(tmp_path):
+    def away(*_):
+        raise OSError("timed out")
+
+    (tmp_path / "Dune.tsv").write_text("Arrakis\tThe desert planet.\n", encoding="utf-8")
+    looked = with_wikis({DUNE_API: "Dune Wiki"})
+    sources = companion.offered(dune(), looked, str(tmp_path))
+    made = companion.built(dune(), looked._replace(intros=away), str(tmp_path), choices={f"wiki:{DUNE_API}": True})
+    assert wiki_keys(sources) and [subject.title for subject in made.subjects] == ["Arrakis"], "the file's entry is still made"

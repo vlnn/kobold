@@ -1,0 +1,15 @@
+{{Or-DE,Ex}}
+{{Planet
+|name = Rakis
+|Rulers = * [[Rakian Priesthood]] (formerly)
+|Fauna =* [[Sandworm]]
+** [[Sandtrout]]
+|nested = {{small|[[10193 AG]]}}
+}}
+{{Quote|[[God]] created Arrakis to train the faithful.<ref name = "Dune CH34">''[[Dune (novel)|Dune]]'' - Chapter 34</ref>|by the [[Princess]]}}
+[[File:Arrakis.png|thumb|The planet, with [[Spice Melange|spice]] fields]]
+'''Arrakis''' (/əˈrɑːkɪs/), also known as "'''Dune'''", and later "'''Rakis'''" after the fall of [[God-Emperor|God Emperor]] [[Leto Atreides II]], was a harsh desert planet located on the far edge of the Old [[Imperium]] in the [[Stars#Alpha Carinae|Canopus]] star system. It later became the Imperium's center.
+
+Arrakeen time was twenty-one minutes ahead.<ref>''Dune'' - Chapter 17</ref>
+[[ru:Арракис]]
+[[Category:Planets]]
