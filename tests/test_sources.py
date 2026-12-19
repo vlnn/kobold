@@ -5,7 +5,7 @@ from hoard import api
 from hoard.items import Item
 from hoard.testing import make_epub
 
-from kobold import KIND, companion, views, window
+from kobold import KIND, companion, explain, views, window
 from kobold.stardict import Article, write_dictionary
 from kobold.wikidata import Person, Work
 from tests import stardict_reader
@@ -174,3 +174,27 @@ def test_a_book_with_no_sources_says_so(ctx, companions, looked):
     looked.works.return_value = []
     (companions / "I, Claudius - notes.tsv").unlink()
     assert [title for title, _ in listed(picker(ctx))] == ["No sources found"], "an empty list should explain itself"
+
+
+def test_the_article_is_listed_and_can_be_switched_off(ctx, device, looked, wikidata_unasked):
+    wikidata_unasked.return_value = looked._replace(
+        articles=lambda works, languages: {"Q135215": [("en", "I, Claudius")]},
+        linked=lambda language, title: [("Capri", "Island in the Tyrrhenian Sea, Italy"), ("Castor", "Twin of Pollux")],
+    )
+    document = picker(ctx)
+    assert ("✓ Wikipedia (en) · I, Claudius", "what each page its article links to is, in a line") in listed(document), (
+        "a row like the others"
+    )
+    picked(ctx, picked(ctx, document, "I, Claudius - notes.tsv"), "Make the dictionary")
+    assert dictionary(device, ctx)["Castor"] == "Castor\nTwin of Pollux\n(Wikipedia)", "its pages are in the dictionary"
+    picked(ctx, picked(ctx, picker(ctx), "Wikipedia (en) · I, Claudius"), "Make the dictionary")
+    assert "Castor" not in dictionary(device, ctx), "and out again when it is switched off"
+
+
+def test_an_offer_kept_by_an_older_kobold_is_asked_for_again(ctx, looked):
+    picker(ctx)
+    book = book_of(ctx)
+    kept = explain.notes(ctx)[book]
+    explain.noted(ctx, book, asked=kept["asked"] - 1)
+    picker(ctx)
+    assert looked.works.call_count == 2, "it may lack the sources this kobold has learnt of"

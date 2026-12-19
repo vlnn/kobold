@@ -10,7 +10,7 @@ from pathlib import Path
 
 from hoard.alfred.settings import is_on
 
-from kobold import booktext, companion
+from kobold import booktext, companion, wikipedia
 from kobold.callings import chat_of
 from kobold.connected import shelf_of
 from kobold.metadata import read_book
@@ -22,7 +22,8 @@ GUESSING = "KOBOLD_NAME_GUESSES"
 REMEMBERED = "companions.json"
 LOG = "dictionary.log"
 GUESSED = "guessed"
-CHOSEN, OFFERED, FOUND = "sources", "offered", "found"
+CHOSEN, OFFERED, FOUND, ASKED = "sources", "offered", "found", "asked"
+KINDS_KNOWN = 2
 
 
 def wanted(ctx) -> bool:
@@ -70,11 +71,13 @@ def found_last(ctx, book: str) -> dict:
 
 
 def sources_kept(ctx, book: str) -> list:
-    return [companion.Source(*told) for told in notes(ctx).get(book, {}).get(OFFERED, [])]
+    # an offer kept by a kobold that knew fewer kinds of source is asked for anew
+    kept = notes(ctx).get(book, {})
+    return [companion.Source(*told) for told in kept.get(OFFERED, [])] if kept.get(ASKED) == KINDS_KNOWN else []
 
 
 def is_looked_up(source: companion.Source) -> bool:
-    return source.key.startswith(companion.WIKIDATA)
+    return source.key.startswith((companion.WIKIDATA, companion.WIKIPEDIA))
 
 
 def sources_for(ctx, book: str, title: str, authors: str, language: str) -> list:
@@ -84,7 +87,7 @@ def sources_for(ctx, book: str, title: str, authors: str, language: str) -> list
     works = [source for source in sources_kept(ctx, book) if is_looked_up(source)]
     if not works:
         works = [source for source in companion.offered(reading, lookups_for(ctx)) if is_looked_up(source)]
-        noted(ctx, book, **{OFFERED: works})
+        noted(ctx, book, **{OFFERED: works, ASKED: KINDS_KNOWN})
     return works + files
 
 
@@ -93,8 +96,12 @@ def reading_of(found, path: Path) -> companion.Reading:
     return companion.Reading(found.entity.id, found.entity.title, found.entity.fields[0], language, booktext.text_of(path))
 
 
+def online(ask=None) -> companion.Lookups:
+    return companion.Lookups(ask=ask, articles=wikipedia.fetch_articles, linked=wikipedia.fetch_linked)
+
+
 def lookups_for(ctx) -> companion.Lookups:
-    return companion.Lookups(ask=chat_of(ctx))
+    return online(chat_of(ctx))
 
 
 def without_mac_leftovers(folder: Path) -> None:
@@ -120,7 +127,7 @@ def explained(reading: companion.Reading, path: Path, ctx, say) -> int:
     lookups = lookups_for(ctx) if guessing else lookups_for(ctx)._replace(ask=None)
     kept = guesses_kept(ctx, reading.id) if guessing else {}
     made = companion.built(reading, lookups, ctx.setting(GLOSSARIES), kept, choices_of(ctx, reading.id), say)
-    noted(ctx, reading.id, **{OFFERED: made.sources, FOUND: made.found})
+    noted(ctx, reading.id, **{OFFERED: made.sources, FOUND: made.found, ASKED: KINDS_KNOWN})
     if guessing and made.guesses is not None:
         note(ctx, reading.id, made.guesses)
     return replaced(shelf_of(path), reading, made.subjects)
@@ -185,7 +192,7 @@ def main(argv=None) -> None:
     chosen = arguments(argv)
     reading = reading_at(chosen.book)
     print(f"{reading.title!r} by {reading.authors!r}, language {reading.language!r}, {len(reading.text)} characters of text")
-    subjects, _ = companion.subjects_for(reading, companion.Lookups(), chosen.companions, None, print)
+    subjects, _ = companion.subjects_for(reading, online(), chosen.companions, None, print)
     print(outcome(replaced(shelf_of(chosen.book), reading, subjects), chosen.book))
 
 

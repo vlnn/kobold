@@ -150,10 +150,12 @@ TOPICS = (
         (
             "When a book goes to the nook, kobold looks its people up on Wikidata and keeps the ones its text names. "
             "Long-press a name in KOReader and it says who that is, by kinship to the narrator when there is one.",
-            "Dictionary… lists what the dictionary can be made from: each Wikidata work of the book's title, the author's "
-            "own switched on, and each file of the companions folder named after the book, a glossary or a StarDict "
-            "dictionary you downloaded. ↩ switches a source on or off, and the first row makes the dictionary from those "
-            "that are on. The choice is kept for the book, and after a build each source says how many entries it gave. "
+            "Dictionary… lists what the dictionary can be made from. Each Wikidata work of the book's title, the "
+            "author's own switched on. The Wikipedia article of each, which explains the people, places and things "
+            "it links to that nothing else has explained. And each file of the companions folder named after the "
+            "book, a glossary or a StarDict dictionary you downloaded. ↩ switches a source on or off, and the first "
+            "row makes the dictionary from those that are on. The choice is kept for the book, and after a build "
+            "each source says how many entries it gave. "
             "The dictionary is kept in the book's sidecar and travels with it; "
             "the firstmention plugin in KOReader puts it to use, and the side pane says when it has.",
             "A chat model can be asked which person an unclaimed name means, when Let the chat model guess names is on. "
