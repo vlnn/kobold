@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import gzip
+import html
+import re
 import struct
 from dataclasses import dataclass
 from pathlib import Path
@@ -81,3 +84,41 @@ def write_dictionary(articles, folder: Path, name: str, title: str) -> Path:
     ifo = folder / f"{name}.ifo"
     ifo.write_text(info(title, len(ordered), len(pairs), len(index_bytes)), encoding="utf-8")
     return ifo
+
+
+TEXTUAL = frozenset("mlgtxhk")
+MARKUP = re.compile(r"<[^>]+>")
+IFO = ".ifo"
+
+
+def told_by(ifo: Path) -> dict:
+    lines = ifo.read_text(encoding="utf-8", errors="replace").splitlines()[1:]
+    return dict(line.split("=", 1) for line in lines if "=" in line)
+
+
+def beside(ifo: Path, suffix: str) -> bytes:
+    plain, packed = ifo.with_suffix(suffix), ifo.with_suffix(f"{suffix}.dz" if suffix == ".dict" else f"{suffix}.gz")
+    return plain.read_bytes() if plain.exists() else gzip.decompress(packed.read_bytes())
+
+
+def indexed(raw: bytes) -> list:
+    found, at = [], 0
+    while at < len(raw):
+        end = raw.index(b"\0", at)
+        found.append((raw[at:end].decode("utf-8", "replace"), *struct.unpack(">II", raw[end + 1 : end + 9])))
+        at = end + 9
+    return found
+
+
+def readable(body: bytes, kinds: str) -> str:
+    text = body.split(b"\0")[0].decode("utf-8", "replace")
+    return html.unescape(MARKUP.sub("", text)).strip() if kinds in ("h", "x", "g") else text.strip()
+
+
+def read_dictionary(ifo: Path) -> list:
+    told = told_by(ifo)
+    kinds = told.get("sametypesequence", "")
+    if len(kinds) != 1 or kinds not in TEXTUAL or told.get("idxoffsetbits", "32") != "32":
+        raise ValueError(f"{ifo.name} is not a plain-text StarDict dictionary")
+    body = beside(ifo, ".dict")
+    return [(word, readable(body[offset : offset + size], kinds)) for word, offset, size in indexed(beside(ifo, ".idx"))]

@@ -10,6 +10,7 @@ ONE, ALL = "one", "all"
 DO = "do"
 LOOK, FIX, PICK, COPY, EVERY = "look", "fix", "pick", "copy", "every"
 COVER = "cover"
+EXPLAIN = "explain"
 ORDER = ("open", "to_nook", "done", PICK, FIX, "stamp", COVER, "explain", "remove", "like", "reveal", LOOK, COPY)
 LABELS = {
     **cells.LABELS,
@@ -17,7 +18,7 @@ LABELS = {
     FIX: "Fix its place and name",
     "stamp": "Stamp its genre into the file",
     COVER: "Cover…",
-    "explain": "Make its dictionary",
+    EXPLAIN: "Dictionary…",
     "like": "More like it",
 }
 KEYS = {PICK: "⌘↩", "reveal": "⌘⌥↩", "like": "⌃↩", LOOK: "⌘Y", COPY: "⌥⌘C"}

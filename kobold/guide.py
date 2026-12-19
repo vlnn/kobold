@@ -146,18 +146,21 @@ TOPICS = (
     ),
     Topic(
         "Dictionary",
-        "a nook book gets a who-is-who dictionary in KOReader, made from its own text · Make its dictionary in the menu makes it again",
+        "a nook book gets a who-is-who dictionary in KOReader, made from its own text · Dictionary… in the menu chooses its sources",
         (
             "When a book goes to the nook, kobold looks its people up on Wikidata and keeps the ones its text names. "
             "Long-press a name in KOReader and it says who that is, by kinship to the narrator when there is one.",
-            "Make its dictionary builds it again: after you put a glossary for the book into the companions folder, "
-            "or when Wikidata could not be reached. The dictionary is kept in the book's sidecar and travels with it; "
+            "Dictionary… lists what the dictionary can be made from: each Wikidata work of the book's title, the author's "
+            "own switched on, and each file of the companions folder named after the book, a glossary or a StarDict "
+            "dictionary you downloaded. ↩ switches a source on or off, and the first row makes the dictionary from those "
+            "that are on. The choice is kept for the book, and after a build each source says how many entries it gave. "
+            "The dictionary is kept in the book's sidecar and travels with it; "
             "the firstmention plugin in KOReader puts it to use, and the side pane says when it has.",
             "A chat model can be asked which person an unclaimed name means, when Let the chat model guess names is on. "
             "It is off unless you turn it on: the guesses are marked as such and are often wrong.",
         ),
         (
-            ("+nook ↩ dict ↩", "Make its dictionary, for the first nook book"),
+            ("+nook ↩ dict ↩", "the sources for the first nook book's dictionary"),
             ("+nook ⇧↩ dict ↩", "Make their dictionaries, for every nook book"),
         ),
     ),

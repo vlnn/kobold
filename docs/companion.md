@@ -5,7 +5,7 @@ When a book goes to the nook, kobold makes a small dictionary for it and puts it
 ## When one is made
 
 - **To the nook** makes one for each book it brings, once the file is there. Switch this off with **Make a dictionary for each nook book**.
-- **Make its dictionary** in a nook book's menu, or `kb dict`, makes it again: after you have added a glossary, or to try once more when Wikidata could not be reached.
+- **Dictionary…** in a nook book's menu lists the sources a dictionary can be made from, and its first row makes it again. `kb dict`, or **Make their dictionaries** for a whole search, rebuilds with each book's kept choice.
 
 A dictionary lives in the book's own sidecar, `<book>.sdr/kobold/`, beside KOReader's reading progress. It is synced with the book and moves with it when the book is finished, fixed or removed; nothing has to be synced from `.adds/koreader`. KOReader itself only reads dictionaries from its own folder, so the plugin below is what puts a book's dictionary to use.
 
@@ -27,6 +27,10 @@ It prints the title, author and language as read from the file and each step aft
 - Everyone else gets Wikidata's one-line description.
 
 **The book's text decides what goes in.** A person is only included when the text names them: by their full name, by one of Wikidata's other names for them, or by a part of their name ("Drusus" for Nero Claudius Drusus). A name several people share gets one article listing up to four of them, nearest relation first. In languages other than English a one-word name also matches with up to three letters added, and every form found becomes a lookup word.
+
+**Choosing the sources.** A book's sources are every Wikidata work of its title and every file of the companions folder whose name starts with the title. The author's own work and your files start switched on; another author's work of the same title (a play, a film) is listed switched off, for when kobold took the wrong one. ↩ on a row switches it. The choice, what Wikidata offered and how many entries each source gave at the last build are kept in `companions.json` in the data folder.
+
+**A dictionary you downloaded.** A StarDict dictionary (`.ifo` with its `.idx` and `.dict` or `.dict.dz`) named after the book is a source like a glossary: the entries whose headwords occur in the book are taken, as plain text. Dictionaries that hold more than one field per entry, or sound and pictures, are passed over, as are Kindle-format ones.
 
 **The chat model, for names nobody claims, when you turn it on.** With **Let the chat model guess names** on and a chat model set up, kobold shows it the capitalised words that are frequent in the book but belong to no one ("Castor"), each in a sentence, beside the list of people, and asks which person each one means. An answer is kept only when it pairs an asked name with a listed person; it shows in the article as "In the book: Castor (guessed)". The answers are kept in `companions.json` in the data folder and not asked for again; delete a book's entry there to ask anew. The setting is off by default: for *I, Claudius* a local model attached France, Germany and the Rhine to the narrator's father and two tutors to Nero. With it off, earlier guesses are not used either.
 

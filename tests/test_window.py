@@ -817,4 +817,4 @@ def test_a_book_just_brought_to_the_nook_keeps_its_whole_menu_in_a_view_opened_b
     nova = uid_of(shelved, "", "Nova")
     api.act(KIND, "to_nook", [nova], shelved, follow_up=lambda then: None)
     titles = [row.title for row in window.offered_by(views.menu_for(nova, "to_nook"), shelved)]
-    assert "Make its dictionary" in titles, "only a menu opened on a removed book is the short one"
+    assert "Dictionary…" in titles, "only a menu opened on a removed book is the short one"
