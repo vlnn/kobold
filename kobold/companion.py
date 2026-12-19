@@ -5,10 +5,10 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, NamedTuple
 
-from kobold import glossary, wikidata
+from kobold import glossary, wikidata, wikipedia
 from kobold.callings import guessed
 from kobold.kinship import STEP_COST, paths_from, relation
-from kobold.mentions import forms_of, is_inflected, occurs, strangers
+from kobold.mentions import forms_of, is_inflected, lowercase_words, occurs, strangers
 from kobold.shelf import normalize_title
 from kobold.stardict import Article, write_dictionary
 
@@ -24,7 +24,7 @@ BYNAME_WORDS = 2
 LINKING = ("of", "the")
 FEMALE = "female"
 NARRATOR, CHARACTER, SUBJECT = "narrator", "character", "subject"
-WIKIDATA, FILE = "wikidata:", "file:"
+WIKIDATA, FILE, WIKIPEDIA = "wikidata:", "file:", "wikipedia:"
 GLOSSARIES = (".epub", ".fb2", ".html", ".htm", ".xhtml", ".tsv", ".txt", ".ifo")
 
 
@@ -70,6 +70,8 @@ class Lookups(NamedTuple):
     cast: Callable = wikidata.fetch_cast
     family: Callable = wikidata.fetch_family
     ask: Callable | None = None
+    articles: Callable | None = None
+    linked: Callable | None = None
 
 
 def name_words(text: str) -> set:
@@ -119,6 +121,23 @@ def work_source(work, chosen) -> Source:
     return Source(f"{WIKIDATA}{work.id}", f"Wikidata · {by}", f"the cast of {work.id}, and its narrator's family", work == chosen)
 
 
+def page_source(language: str, title: str, default: bool) -> Source:
+    return Source(
+        f"{WIKIPEDIA}{language}:{title}", f"Wikipedia ({language}) · {title}", "what each page its article links to is, in a line", default
+    )
+
+
+def page_sources(works: list, chosen, lookups: Lookups, languages: tuple, say: Callable) -> list:
+    if not (works and lookups.articles):
+        return []
+    try:
+        found = lookups.articles([work.id for work in works], languages)
+    except (OSError, ValueError, KeyError) as error:
+        say(f"Wikipedia's articles could not be found: {error}")
+        return []
+    return [page_source(language, title, work == chosen) for work in works for language, title in found.get(work.id, ())]
+
+
 def work_sources(reading: Reading, lookups: Lookups, languages: tuple, say: Callable) -> list:
     try:
         works = works_titled(reading, lookups, languages)
@@ -128,7 +147,7 @@ def work_sources(reading: Reading, lookups: Lookups, languages: tuple, say: Call
     chosen = chosen_work(works, reading.authors)
     if chosen is None:
         say(f"Wikidata has no work titled {reading.title!r} by {reading.authors or 'an unknown author'}")
-    return [work_source(work, chosen) for work in works]
+    return [work_source(work, chosen) for work in works] + page_sources(works, chosen, lookups, languages, say)
 
 
 def file_sources(reading: Reading, folder: str) -> list:
@@ -398,15 +417,63 @@ def from_file(name: str, reading: Reading, folder: str) -> list:
     return file_subjects(Path(folder).expanduser() / name, reading)
 
 
+def first_word(name: str) -> str:
+    words = name.split()
+    return words[0] if len(words) > 1 and len(words[0]) > SHORTEST_PART else ""
+
+
+def called_in(name: str, reading: Reading, firsts: Counter) -> str:
+    # "Athenodorus Cananites" is plain Athenodorus in a novel, when no other page starts so
+    inflected = is_inflected(reading.language)
+    if occurs(name, reading.text, inflected):
+        return name
+    first = first_word(name)
+    return first if first and firsts[first] == 1 and occurs(first, reading.text, inflected) else ""
+
+
+def page_subject(source: str, title: str, about: str, reading: Reading, firsts: Counter, shunned: set):
+    name = wikipedia.plain(title)
+    found = called_in(name, reading, firsts)
+    if not found or found in shunned or found.lower() in shunned:
+        return None
+    return Subject(f"{source}:{title}", name, f"{name}\n{about}\n(Wikipedia)", tuple(dict.fromkeys((name, *forms_in((found,), reading)))))
+
+
+def page_subjects(source: str, pages: list, reading: Reading, taken: set) -> list:
+    firsts = Counter(first_word(wikipedia.plain(title)) for title, _ in pages)
+    shunned = taken | lowercase_words(reading.text) | {reading.title}
+    made = (page_subject(source, title, about, reading, firsts, shunned) for title, about in pages)
+    return [subject for subject in made if subject]
+
+
+def from_wikipedia(source: Source, reading: Reading, lookups: Lookups, taken: set, say: Callable) -> list:
+    language, title = source.key[len(WIKIPEDIA) :].split(":", 1)
+    try:
+        pages = lookups.linked(language, title) if lookups.linked else []
+    except (OSError, ValueError, KeyError) as error:
+        say(f"Wikipedia could not be asked: {error}")
+        return []
+    return page_subjects(source.key, pages, reading, taken)
+
+
+def is_page(source: Source) -> bool:
+    return source.key.startswith(WIKIPEDIA)
+
+
+def terms_of(subjects: list) -> set:
+    return {term for subject in subjects for term in subject.terms}
+
+
 def built(reading: Reading, lookups: Lookups, folder: str = "", remembered=None, choices=None, say: Callable = quiet) -> Built:
     say(f"{len(reading.text)} characters of text, language given as {reading.language!r}")
     sources = offered(reading, lookups, folder, say)
     subjects, found, guesses = [], {}, remembered
-    for source in sources:
-        if not is_on(source, choices or {}):
-            continue
+    # Wikipedia goes last and explains only what nothing else has: its line may say what becomes of a person
+    for source in sorted((each for each in sources if is_on(each, choices or {})), key=is_page):
         if source.key.startswith(WIKIDATA):
             made, guesses = from_wikidata(source.key[len(WIKIDATA) :], reading, lookups, guesses, say)
+        elif is_page(source):
+            made = from_wikipedia(source, reading, lookups, terms_of(subjects), say)
         else:
             made = from_file(source.key[len(FILE) :], reading, folder)
         found[source.key] = len(made)

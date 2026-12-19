@@ -380,3 +380,83 @@ def test_wikidata_being_away_leaves_the_files(tmp_path):
     assert [source.key for source in made.sources] == ["file:I, Claudius - notes.tsv"] and len(made.subjects) == 1, (
         "your own file is still a source"
     )
+
+
+PAGES = [
+    ("Athenodorus Cananites", "Greek Stoic philosopher"),
+    ("Capri", "Island in the Tyrrhenian Sea, Italy"),
+    ("Clemens (impostor)", "Roman slave and imposter"),
+    ("Livia", "Roman empress from 27 BC to AD 14"),
+    ("Autobiography", "Self-written biography"),
+    ("Charles Laughton", "British actor"),
+    ("I, Claudius", "1934 novel by Robert Graves"),
+    ("Drusus the Elder", "Roman general"),
+    ("Drusus Caesar", "Son of Germanicus"),
+]
+WIKI_TEXT = (
+    "I, Claudius, write my autobiography. Livia sent Athenodorus to teach me. Clemens was taken on Capri. "
+    "My father Drusus was dead. I, Claudius, went on."
+)
+ARTICLE = "wikipedia:en:I, Claudius"
+
+
+def with_wikipedia(pages=PAGES, articles=None) -> Lookups:
+    found = {"Q135215": [("en", "I, Claudius")]} if articles is None else articles
+    return lookups()._replace(articles=lambda works, languages: found, linked=lambda language, title: pages)
+
+
+def test_the_article_of_the_authors_work_is_a_source():
+    sources = companion.offered(reading(), with_wikipedia())
+    assert [(source.key, source.title, source.default) for source in sources][-1] == (ARTICLE, "Wikipedia (en) · I, Claudius", True), (
+        "it follows the works and starts on with the author's own"
+    )
+
+
+def test_the_article_of_another_authors_work_starts_off():
+    sources = companion.offered(reading(), with_wikipedia(articles={"Q9": [("en", "I, Claudius (play)")]}))
+    assert [(source.key, source.default) for source in sources][-1] == ("wikipedia:en:I, Claudius (play)", False), (
+        "it is offered with the work it belongs to"
+    )
+
+
+def test_wikipedia_explains_what_the_other_sources_do_not():
+    made = companion.built(reading(WIKI_TEXT), with_wikipedia())
+    by_title = {subject.title: subject for subject in made.subjects if subject.key.startswith(ARTICLE)}
+    assert sorted(by_title) == ["Athenodorus Cananites", "Capri", "Clemens"], "pages the text names, and nobody Wikidata already explains"
+    assert by_title["Capri"].text == "Capri\nIsland in the Tyrrhenian Sea, Italy\n(Wikipedia)", "the page's own line, and where it is from"
+    assert made.found[ARTICLE] == 3, "and they are counted for the source"
+
+
+@pytest.mark.parametrize(
+    ("title", "why"),
+    [
+        ("Livia", "Wikidata's kinship line is kept free of what became of her"),
+        ("Autobiography", "the word is an ordinary one in the book"),
+        ("Charles Laughton", "the book never names him"),
+        ("I, Claudius", "it is the book itself"),
+        ("Drusus the Elder", "two pages start with Drusus, so the bare name is neither's"),
+    ],
+)
+def test_a_page_is_passed_over_when(title, why):
+    made = companion.built(reading(WIKI_TEXT), with_wikipedia())
+    assert title not in {subject.title for subject in made.subjects if subject.key.startswith(ARTICLE)}, f"{title} is left out: {why}"
+
+
+def test_a_person_is_found_by_the_first_of_their_names():
+    made = companion.built(reading(WIKI_TEXT), with_wikipedia())
+    athenodorus = next(subject for subject in made.subjects if subject.title == "Athenodorus Cananites")
+    assert athenodorus.terms == ("Athenodorus Cananites", "Athenodorus"), "the novel's plain Athenodorus leads to the page"
+
+
+def test_wikipedia_being_away_costs_only_its_own_entries():
+    def away(*_):
+        raise OSError("timed out")
+
+    made = companion.built(reading(WIKI_TEXT), with_wikipedia()._replace(linked=away))
+    assert made.found[ARTICLE] == 0 and made.found["wikidata:Q135215"] > 0, "the people of Wikidata are still explained"
+
+
+def test_without_wikipedia_lookups_no_article_is_offered():
+    assert not [source for source in companion.offered(reading(), lookups()) if source.key.startswith("wikipedia:")], (
+        "a build that cannot ask Wikipedia does not list it"
+    )
