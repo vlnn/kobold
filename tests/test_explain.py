@@ -158,7 +158,7 @@ def test_the_models_guesses_are_asked_once_and_kept_with_kobolds_data(guessing, 
     act(ctx, "explain", "I, Claudius")
     act(ctx, "explain", "I, Claudius")
     assert ask.call_count == 1, "a second build reuses what the model said"
-    assert explain.notes(ctx)[book] == {"guessed": {"Castor": "k"}}, "guesses live in the data folder, not in the repository"
+    assert explain.notes(ctx)[book]["guessed"] == {"Castor": "k"}, "guesses live in the data folder, not in the repository"
     assert "Castor (guessed)" in lookup(device, book)["Castor"], "the guessed name is a lookup word"
 
 
@@ -185,7 +185,7 @@ def test_every_step_is_written_to_a_log_in_the_data_folder(ctx, device, wikidata
     act(ctx, "explain", "I, Claudius")
     log = explain.log_path(ctx).read_text(encoding="utf-8")
     assert "I, Claudius: Wikidata work Q135215: 4 listed, narrator Claudius, 4 relatives" in log, "what was found is on record"
-    assert "I, Claudius: people named in the text: 1, glossary entries used: 0" in log, "and what the text held of it"
+    assert "I, Claudius: Wikidata · Robert Graves: 1 entry found in the text" in log, "and what the text held of it"
     assert f"articles in {device / 'Nook' / 'claudius.sdr' / 'kobold'}" in log, "and where the dictionary went"
 
 
@@ -209,7 +209,7 @@ def test_a_failing_model_does_not_cost_the_dictionary(guessing, device, wikidata
     assert "the chat model could not be asked: HTTP 400 Bad Request" in explain.log_path(ctx).read_text(encoding="utf-8"), (
         "and the log says why"
     )
-    assert book not in explain.notes(ctx), "a failed question is asked again next time"
+    assert "guessed" not in explain.notes(ctx).get(book, {}), "a failed question is asked again next time"
 
 
 def test_a_failing_wikidata_still_leaves_the_glossary(context_with, device, library, tmp_path, wikidata_unasked):

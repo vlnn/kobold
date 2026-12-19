@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import struct
+import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
-from kobold import booktext
+from kobold import booktext, stardict
 
 BLOCKS = ("p", "dt", "dd", "h1", "h2", "h3", "h4", "h5", "h6", "li", "div")
 HEADINGS = ("h2", "h3", "h4", "h5", "h6")
@@ -108,7 +110,17 @@ def tabbed(text: str) -> list:
     return [(term.strip(), body.strip()) for term, body in rows if term.strip() and body.strip()]
 
 
+def from_dictionary(path: Path) -> list:
+    try:
+        return [(word, text) for word, text in stardict.read_dictionary(path) if word and text]
+    except (OSError, ValueError, struct.error) as error:
+        print(f"dictionary: {path.name}: {error}", file=sys.stderr)
+        return []
+
+
 def entries_of(path: Path) -> list:
+    if path.suffix.lower() == stardict.IFO:
+        return from_dictionary(path)
     if path.suffix.lower() in (".tsv", ".txt"):
         return tabbed(path.read_text(encoding="utf-8"))
     found: dict = {}

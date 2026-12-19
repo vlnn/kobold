@@ -10,8 +10,9 @@ HELP = "help"
 ARTICLE = "article"
 MENU = "menu"
 COVER = "cover"
+SOURCES = "sources"
 EVERY = "#*"
-NARROWED = ("tag", "retag", "std", "name", "fix", MENU, STATS, HELP, COVER)
+NARROWED = ("tag", "retag", "std", "name", "fix", MENU, STATS, HELP, COVER, SOURCES)
 UNTAGGED_IN_NOOK = "+nook +untagged"
 BACK = "⎋ back to the search"
 SEARCH_HINT = "Search books · +nook +vault +library +untagged · help"
@@ -22,6 +23,7 @@ HINTS = {
     "name": f"Type to narrow the names · {BACK}",
     "fix": f"Type to narrow the steps · {BACK}",
     STATS: f"Type to narrow the stats · +nook +vault +library +untagged · {BACK}",
+    SOURCES: f"↩ switches a source on or off · the first row makes the dictionary · {BACK}",
     COVER: f"↩ puts the picture into the book · type to narrow · {BACK}",
     MENU: f"Pick what to do · type to narrow · {BACK}",
     HELP: f"Type to narrow the help · ↩ opens a line's article · {BACK}",
@@ -90,6 +92,14 @@ def menu_for(book: str, lead: str) -> str:
 
 def lead_of(view: str) -> str:
     return " ".join(view.split()[2:3])
+
+
+def sources_for(book: str) -> str:
+    return f"{SOURCES} #{book}"
+
+
+def is_sources(view: str) -> bool:
+    return name_of(view) == SOURCES
 
 
 def cover_for(book: str) -> str:

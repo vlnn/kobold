@@ -22,6 +22,7 @@ GUESSING = "KOBOLD_NAME_GUESSES"
 REMEMBERED = "companions.json"
 LOG = "dictionary.log"
 GUESSED = "guessed"
+CHOSEN, OFFERED, FOUND = "sources", "offered", "found"
 
 
 def wanted(ctx) -> bool:
@@ -39,14 +40,52 @@ def notes(ctx) -> dict:
         return {}
 
 
-def note(ctx, book: str, guesses: dict) -> None:
-    kept = {**notes(ctx), book: {GUESSED: guesses}}
+def noted(ctx, book: str, **told) -> None:
+    kept = notes(ctx)
+    kept[book] = {**kept.get(book, {}), **told}
     notes_path(ctx).parent.mkdir(parents=True, exist_ok=True)
     notes_path(ctx).write_text(json.dumps(kept, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+def note(ctx, book: str, guesses: dict) -> None:
+    noted(ctx, book, **{GUESSED: guesses})
+
+
 def guesses_kept(ctx, book: str):
     return notes(ctx).get(book, {}).get(GUESSED)
+
+
+def choices_of(ctx, book: str) -> dict:
+    return notes(ctx).get(book, {}).get(CHOSEN, {})
+
+
+def switched(ctx, book: str, source: companion.Source) -> bool:
+    now = not companion.is_on(source, choices_of(ctx, book))
+    noted(ctx, book, **{CHOSEN: {**choices_of(ctx, book), source.key: now}})
+    return now
+
+
+def found_last(ctx, book: str) -> dict:
+    return notes(ctx).get(book, {}).get(FOUND, {})
+
+
+def sources_kept(ctx, book: str) -> list:
+    return [companion.Source(*told) for told in notes(ctx).get(book, {}).get(OFFERED, [])]
+
+
+def is_looked_up(source: companion.Source) -> bool:
+    return source.key.startswith(companion.WIKIDATA)
+
+
+def sources_for(ctx, book: str, title: str, authors: str, language: str) -> list:
+    # what Wikidata offered is kept from the last asking; the companions folder is cheap to read again
+    reading = companion.Reading(book, title, authors, language, "")
+    files = companion.file_sources(reading, ctx.setting(GLOSSARIES))
+    works = [source for source in sources_kept(ctx, book) if is_looked_up(source)]
+    if not works:
+        works = [source for source in companion.offered(reading, lookups_for(ctx)) if is_looked_up(source)]
+        noted(ctx, book, **{OFFERED: works})
+    return works + files
 
 
 def reading_of(found, path: Path) -> companion.Reading:
@@ -80,10 +119,11 @@ def explained(reading: companion.Reading, path: Path, ctx, say) -> int:
     guessing = is_on(ctx.setting(GUESSING, "0"))
     lookups = lookups_for(ctx) if guessing else lookups_for(ctx)._replace(ask=None)
     kept = guesses_kept(ctx, reading.id) if guessing else {}
-    subjects, guesses = companion.subjects_for(reading, lookups, ctx.setting(GLOSSARIES), kept, say)
-    if guessing and guesses is not None:
-        note(ctx, reading.id, guesses)
-    return replaced(shelf_of(path), reading, subjects)
+    made = companion.built(reading, lookups, ctx.setting(GLOSSARIES), kept, choices_of(ctx, reading.id), say)
+    noted(ctx, reading.id, **{OFFERED: made.sources, FOUND: made.found})
+    if guessing and made.guesses is not None:
+        note(ctx, reading.id, made.guesses)
+    return replaced(shelf_of(path), reading, made.subjects)
 
 
 def log_path(ctx) -> Path:

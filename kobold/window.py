@@ -27,10 +27,11 @@ from kobold import (
     opened,
     scope,
     selection,
+    sourcepick,
     views,
 )
 from kobold.facts import WINDOW_KIND, unpacked
-from kobold.menus import ALL, COPY, COVER, EVERY, FIX, LOOK, ONE
+from kobold.menus import ALL, COPY, COVER, EVERY, EXPLAIN, FIX, LOOK, ONE
 from kobold.pane import pane_of
 from kobold.query import FILTERS, UNTAGGED, Query, filters_of, is_bare, is_narrowed, parsed, signs, toggled, words_of
 from kobold.views import Spot
@@ -113,6 +114,8 @@ def listed(typed: str, view: str = views.SEARCH, ctx=None, module: str | None = 
         return Items(menus.narrowed(offered_by(view, ctx), typed))
     if views.is_cover(view):
         return Items(menus.narrowed(covers_offered(views.book_of(view), ctx), typed))
+    if views.is_sources(view):
+        return Items(menus.narrowed(sources_offered(views.book_of(view), ctx), typed))
     if view:
         return api.filter(WINDOW_KIND, views.asked(view, typed), ctx, module)
     return found(typed, ctx, module)
@@ -124,6 +127,15 @@ def facts_of(row) -> dict:
 
 def genre_heads(query: Query, ctx) -> list:
     return menus.genre_heads(api.filter(KIND, f"tag {query.words}".strip(), ctx).rows)
+
+
+def told_of(book: Item) -> tuple:
+    return book.id, book.title, facts_of(book).get("authors", ""), book.locator
+
+
+def sources_offered(book_id: str, ctx) -> tuple:
+    book = selection.book(book_id, ctx)
+    return sourcepick.rows(*told_of(book), api.settings(KIND, ctx)) if book else (menus.GONE,)
 
 
 def covers_offered(book_id: str, ctx) -> tuple:
@@ -508,6 +520,8 @@ def done_to_book(verb: str, spot: Spot, ctx) -> dict:
         return copied(book.locator or "", spot, ctx)
     if verb == COVER:
         return opened_menu(views.cover_for(book.id), spot, ctx)
+    if verb == EXPLAIN:
+        return opened_menu(views.sources_for(book.id), spot, ctx)
     if verb == LOOK:
         previewed(book)
         return moved(next_spot(spot, None), spot, "", ctx)
@@ -523,6 +537,15 @@ def picked(entry: Head, spot: Spot, ctx) -> dict:
     if views.takes_all(spot.view):
         return finished(entry.verb, for_all(entry.verb, entry.arg, parsed(views.searched(spot.view)), ctx), None, spot, ctx)
     return done_to_book(entry.verb, spot, ctx)
+
+
+def source_picked(row: Head, spot: Spot, ctx) -> dict:
+    book = selection.book(views.book_of(spot.view), ctx)
+    if book is None or row.name == sourcepick.NOTHING.name:
+        return {}
+    if row.name == sourcepick.BUILD:
+        return finished(EXPLAIN, acted(KIND, EXPLAIN, [book.id], ctx), None, spot, ctx)
+    return moved(spot, spot, sourcepick.switched(book.id, row.name, *told_of(book)[1:], api.settings(KIND, ctx)), ctx)
 
 
 def cover_picked(row: Item, spot: Spot, ctx) -> dict:
@@ -544,6 +567,8 @@ def act(
         return picked(row, spot, ctx) if isinstance(row, Head) and key == DEFAULT else {}
     if views.is_cover(view):
         return cover_picked(row, spot, ctx) if isinstance(row, Item) and key == DEFAULT else {}
+    if views.is_sources(view):
+        return source_picked(row, spot, ctx) if isinstance(row, Head) and key == DEFAULT else {}
     if isinstance(row, Head) and row.verb == guide.READ:
         return read(row, spot, ctx) if key == DEFAULT else {}
     if isinstance(row, Head) and row.complete and key == DEFAULT:

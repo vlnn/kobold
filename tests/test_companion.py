@@ -75,12 +75,12 @@ def test_the_root_is_a_narrator_who_is_also_in_the_story(roles, human, found):
     assert companion.narrator_of(cast) == found, "an audiobook reader narrates too, but is not a character"
 
 
-def test_a_book_wikidata_does_not_know_has_no_cast():
-    assert companion.detected(reading(), lookups(works=[])) == companion.Cast({}), "nothing found means nobody to explain"
+def test_a_book_wikidata_does_not_know_has_nobody_to_explain():
+    assert companion.built(reading(), lookups(works=[])).subjects == [], "nothing found means nobody to explain"
 
 
 def test_the_family_of_the_narrator_joins_the_listed_cast():
-    cast = companion.detected(reading(), lookups())
+    cast = companion.cast_of("Q135215", lookups(), ("en",), companion.quiet)
     assert cast.root == "c" and set(cast.people) == set(FAMILY) | {"e"}, "the family walk and the work's own list are one cast"
     assert cast.people["l"].roles == ("character",), "a relative who is also listed keeps the role"
 
@@ -172,7 +172,7 @@ def test_glossary_entries_the_book_uses_become_articles(tmp_path):
 
 
 def test_a_missing_glossary_folder_is_no_trouble():
-    assert companion.glossary_subjects(reading(), "/nowhere/at/all") == [], "the folder is optional"
+    assert companion.file_sources(reading(), "/nowhere/at/all") == [], "the folder is optional"
 
 
 def test_the_written_dictionary_answers_and_lists_its_terms(tmp_path):
@@ -193,8 +193,10 @@ def test_a_title_is_searched_in_each_language_until_a_work_fits():
         return [Work("Q135215", ("Robert Graves",))] if languages[0] == "en" else []
 
     looked = Lookups(works=works, cast=lambda *_: CAST, family=lambda *_: FAMILY)
-    cast = companion.detected(reading(language="ru"), looked)
-    assert asked == [("ru", "en"), ("en", "ru")] and cast.root == "c", "a file that names the wrong language should still find its book"
+    found = companion.built(reading(language="ru"), looked).found
+    assert asked == [("ru", "en"), ("en", "ru")] and found["wikidata:Q135215"], (
+        "a file that names the wrong language should still find its book"
+    )
 
 
 def test_the_model_is_asked_about_people_by_name_and_kinship_only(mocker):
@@ -323,3 +325,58 @@ def test_a_parent_known_only_from_their_side_is_still_named():
     }
     explained = told(people, "Claudius loved Germanicus.")
     assert "Parents: Antonia Minor" in explained["Germanicus"].text, "a mother who lists the child is the child's mother"
+
+
+MORTIMER, GRAVES = "wikidata:Q9", "wikidata:Q135215"
+
+
+def test_every_work_of_that_title_and_every_companion_file_is_a_source(tmp_path):
+    (tmp_path / "I, Claudius - notes.tsv").write_text("Livia\tWife of Augustus.\n", encoding="utf-8")
+    (tmp_path / "Dune.tsv").write_text("Arrakis\tA desert.\n", encoding="utf-8")
+    sources = companion.offered(reading(), lookups(), str(tmp_path))
+    assert [(source.key, source.title, source.default) for source in sources] == [
+        (MORTIMER, "Wikidata · John Mortimer", False),
+        (GRAVES, "Wikidata · Robert Graves", True),
+        ("file:I, Claudius - notes.tsv", "I, Claudius - notes.tsv", True),
+    ], "the author's own work and your files start on; another author's work of the same title is offered, off"
+
+
+def test_a_work_without_authors_says_so():
+    (source,) = companion.offered(reading(), lookups(works=[Work("Q7")]))
+    assert (source.title, source.default) == ("Wikidata · author unknown", False), "it cannot be taken for the author's"
+
+
+def test_what_each_source_found_is_counted(tmp_path):
+    (tmp_path / "I, Claudius - notes.tsv").write_text("Castor\tA nickname.\nNobody\tNot in the book.\n", encoding="utf-8")
+    made = companion.built(reading(), lookups(), str(tmp_path))
+    assert set(made.found) == {GRAVES, "file:I, Claudius - notes.tsv"}, "only sources that are on are tried"
+    assert made.found[GRAVES] > 1 and made.found["file:I, Claudius - notes.tsv"] == 1, "and only what the text names counts"
+
+
+def test_a_source_switched_off_is_left_out(tmp_path):
+    (tmp_path / "I, Claudius - notes.tsv").write_text("Castor\tA nickname.\n", encoding="utf-8")
+    made = companion.built(reading(), lookups(), str(tmp_path), choices={GRAVES: False})
+    assert [subject.title for subject in made.subjects] == ["Castor"] and GRAVES not in made.found, "your choice outweighs the default"
+
+
+def test_a_source_switched_on_is_used_though_it_starts_off():
+    asked = []
+
+    def cast(work, languages):
+        asked.append(work)
+        return CAST
+
+    looked = Lookups(works=lambda *_: [Work("Q9", ("John Mortimer",))], cast=cast, family=lambda *_: FAMILY)
+    made = companion.built(reading(), looked, choices={MORTIMER: True})
+    assert asked == ["Q9"] and made.found[MORTIMER], "the other work is read when you say it is the book"
+
+
+def test_wikidata_being_away_leaves_the_files(tmp_path):
+    def away(*_):
+        raise OSError("timed out")
+
+    (tmp_path / "I, Claudius - notes.tsv").write_text("Castor\tA nickname.\n", encoding="utf-8")
+    made = companion.built(reading(), Lookups(works=away, cast=away, family=away), str(tmp_path))
+    assert [source.key for source in made.sources] == ["file:I, Claudius - notes.tsv"] and len(made.subjects) == 1, (
+        "your own file is still a source"
+    )

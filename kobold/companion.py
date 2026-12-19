@@ -24,7 +24,8 @@ BYNAME_WORDS = 2
 LINKING = ("of", "the")
 FEMALE = "female"
 NARRATOR, CHARACTER, SUBJECT = "narrator", "character", "subject"
-GLOSSARIES = (".epub", ".fb2", ".html", ".htm", ".xhtml", ".tsv", ".txt")
+WIKIDATA, FILE = "wikidata:", "file:"
+GLOSSARIES = (".epub", ".fb2", ".html", ".htm", ".xhtml", ".tsv", ".txt", ".ifo")
 
 
 @dataclass(frozen=True)
@@ -48,6 +49,20 @@ class Subject:
 class Cast(NamedTuple):
     people: dict
     root: str = ""
+
+
+class Source(NamedTuple):
+    key: str
+    title: str
+    note: str
+    default: bool = True
+
+
+class Built(NamedTuple):
+    subjects: list
+    guesses: dict | None
+    sources: list
+    found: dict
 
 
 class Lookups(NamedTuple):
@@ -89,27 +104,60 @@ def search_orders(languages: tuple) -> list:
     return [languages[turn:] + languages[:turn] for turn in range(len(languages))]
 
 
-def work_for(reading: Reading, lookups: Lookups, languages: tuple):
-    found = (chosen_work(lookups.works(reading.title, order), reading.authors) for order in search_orders(languages))
-    return next((work for work in found if work), None)
+def works_titled(reading: Reading, lookups: Lookups, languages: tuple) -> list:
+    # each language order is another question to Wikidata, asked only until one of the works is the author's
+    known: dict = {}
+    for order in search_orders(languages):
+        known.update({work.id: work for work in lookups.works(reading.title, order) if work.id not in known})
+        if chosen_work(list(known.values()), reading.authors):
+            break
+    return list(known.values())
 
 
-def detected(reading: Reading, lookups: Lookups, say: Callable = quiet) -> Cast:
-    languages = wikidata.languages_for(reading.language)
-    work = work_for(reading, lookups, languages)
-    if work is None:
+def work_source(work, chosen) -> Source:
+    by = ", ".join(work.authors) or "author unknown"
+    return Source(f"{WIKIDATA}{work.id}", f"Wikidata · {by}", f"the cast of {work.id}, and its narrator's family", work == chosen)
+
+
+def work_sources(reading: Reading, lookups: Lookups, languages: tuple, say: Callable) -> list:
+    try:
+        works = works_titled(reading, lookups, languages)
+    except (OSError, ValueError, KeyError) as error:
+        say(f"Wikidata could not be asked: {error}")
+        return []
+    chosen = chosen_work(works, reading.authors)
+    if chosen is None:
         say(f"Wikidata has no work titled {reading.title!r} by {reading.authors or 'an unknown author'}")
-        return Cast({})
-    cast = lookups.cast(work.id, languages)
+    return [work_source(work, chosen) for work in works]
+
+
+def file_sources(reading: Reading, folder: str) -> list:
+    return [Source(f"{FILE}{path.name}", path.name, "from your companions folder") for path in glossaries_for(reading, folder)]
+
+
+def offered(reading: Reading, lookups: Lookups, folder: str = "", say: Callable = quiet) -> list:
+    return work_sources(reading, lookups, wikidata.languages_for(reading.language), say) + file_sources(reading, folder)
+
+
+def counted(entries: int) -> str:
+    return "1 entry" if entries == 1 else f"{entries} entries"
+
+
+def is_on(source: Source, choices: dict) -> bool:
+    return bool(choices.get(source.key, source.default))
+
+
+def cast_of(work: str, lookups: Lookups, languages: tuple, say: Callable) -> Cast:
+    cast = lookups.cast(work, languages)
     root = narrator_of(cast)
     family = lookups.family(root, DEPTH, languages) if root else {}
-    say(f"Wikidata work {work.id}: {len(cast)} listed, narrator {cast[root].name if root else 'none'}, {len(family)} relatives")
+    say(f"Wikidata work {work}: {len(cast)} listed, narrator {cast[root].name if root else 'none'}, {len(family)} relatives")
     return Cast(with_roles(family, cast), root)
 
 
-def looked_up(reading: Reading, lookups: Lookups, say: Callable) -> Cast:
+def looked_up(work: str, reading: Reading, lookups: Lookups, say: Callable) -> Cast:
     try:
-        return detected(reading, lookups, say)
+        return cast_of(work, lookups, wikidata.languages_for(reading.language), say)
     except (OSError, ValueError, KeyError) as error:
         say(f"Wikidata could not be asked: {error}")
         return Cast({})
@@ -305,10 +353,8 @@ def entry_subject(source: Path, term: str, body: str, reading: Reading):
     return Subject(f"{source.name}:{term}", term, text, tuple(dict.fromkeys((term, *forms)))) if forms else None
 
 
-def glossary_subjects(reading: Reading, folder: str) -> list:
-    made = (
-        entry_subject(path, term, body, reading) for path in glossaries_for(reading, folder) for term, body in glossary.entries_of(path)
-    )
+def file_subjects(path: Path, reading: Reading) -> list:
+    made = (entry_subject(path, term, body, reading) for term, body in glossary.entries_of(path))
     return [subject for subject in made if subject]
 
 
@@ -341,14 +387,37 @@ def articles(subjects: list) -> list:
     return [article(sharing, terms) for sharing, terms in terms_by_holders(holders(subjects)).values()]
 
 
-def subjects_for(reading: Reading, lookups: Lookups, folder: str = "", remembered: dict | None = None, say: Callable = quiet) -> tuple:
-    say(f"{len(reading.text)} characters of text, language given as {reading.language!r}")
-    cast, reading = in_the_texts_language(looked_up(reading, lookups, say), reading, say)
+def from_wikidata(work: str, reading: Reading, lookups: Lookups, remembered: dict | None, say: Callable) -> tuple:
+    cast, spoken = in_the_texts_language(looked_up(work, reading, lookups, say), reading, say)
     paths = paths_from(cast.root, cast.people) if cast.root else {}
-    guesses = remembered if remembered is not None else asked_once(cast, paths, reading, lookups.ask, say)
-    people, entries = people_subjects(cast, reading, guesses or {}), glossary_subjects(reading, folder)
-    say(f"people named in the text: {len(people)}, glossary entries used: {len(entries)}")
-    return people + entries, guesses
+    guesses = remembered if remembered is not None else asked_once(cast, paths, spoken, lookups.ask, say)
+    return people_subjects(cast, spoken, guesses or {}), guesses
+
+
+def from_file(name: str, reading: Reading, folder: str) -> list:
+    return file_subjects(Path(folder).expanduser() / name, reading)
+
+
+def built(reading: Reading, lookups: Lookups, folder: str = "", remembered=None, choices=None, say: Callable = quiet) -> Built:
+    say(f"{len(reading.text)} characters of text, language given as {reading.language!r}")
+    sources = offered(reading, lookups, folder, say)
+    subjects, found, guesses = [], {}, remembered
+    for source in sources:
+        if not is_on(source, choices or {}):
+            continue
+        if source.key.startswith(WIKIDATA):
+            made, guesses = from_wikidata(source.key[len(WIKIDATA) :], reading, lookups, guesses, say)
+        else:
+            made = from_file(source.key[len(FILE) :], reading, folder)
+        found[source.key] = len(made)
+        subjects += made
+        say(f"{source.title}: {counted(len(made))} found in the text")
+    return Built(subjects, guesses, sources, found)
+
+
+def subjects_for(reading: Reading, lookups: Lookups, folder: str = "", remembered: dict | None = None, say: Callable = quiet) -> tuple:
+    made = built(reading, lookups, folder, remembered, None, say)
+    return made.subjects, made.guesses
 
 
 def terms_table(written: list) -> str:
