@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, NamedTuple
 
-from kobold import glossary, wikidata, wikipedia
+from kobold import fanwiki, glossary, wikidata, wikipedia
 from kobold.callings import guessed
 from kobold.kinship import STEP_COST, paths_from, relation
 from kobold.mentions import forms_of, is_inflected, lowercase_words, occurs, strangers
@@ -24,7 +24,9 @@ BYNAME_WORDS = 2
 LINKING = ("of", "the")
 FEMALE = "female"
 NARRATOR, CHARACTER, SUBJECT = "narrator", "character", "subject"
-WIKIDATA, FILE, WIKIPEDIA = "wikidata:", "file:", "wikipedia:"
+WIKIDATA, FILE, WIKIPEDIA, WIKI = "wikidata:", "file:", "wikipedia:", "wiki:"
+AT_LEAST_FOR_GUESS, NAMES_TRIED, PAGES_NEEDED = 5, 12, 3
+AT_LEAST_FOR_ENTRY, MOST_NAMES = 3, 150
 GLOSSARIES = (".epub", ".fb2", ".html", ".htm", ".xhtml", ".tsv", ".txt", ".ifo")
 
 
@@ -35,6 +37,7 @@ class Reading:
     authors: str
     language: str
     text: str
+    series: str = ""
 
 
 @dataclass(frozen=True)
@@ -72,6 +75,8 @@ class Lookups(NamedTuple):
     ask: Callable | None = None
     articles: Callable | None = None
     linked: Callable | None = None
+    site: Callable | None = None
+    intros: Callable | None = None
 
 
 def name_words(text: str) -> set:
@@ -154,8 +159,45 @@ def file_sources(reading: Reading, folder: str) -> list:
     return [Source(f"{FILE}{path.name}", path.name, "from your companions folder") for path in glossaries_for(reading, folder)]
 
 
+def wiki_source(api: str, name: str) -> Source:
+    return Source(f"{WIKI}{api}", f"{name} · fan wiki", "the first sentence of each page the book names · may give the plot away", False)
+
+
+def pointed_at(reading: Reading, folder: str) -> list:
+    addresses = (fanwiki.address_in(shortcut) for shortcut in named_after(reading, folder, fanwiki.SHORTCUTS))
+    return [api for address in addresses for api in fanwiki.apis_at(address)]
+
+
+def unexplained(reading: Reading, known: set, at_least: int, at_most: int) -> list:
+    return [name for name, _ in strangers(reading.text, known, at_least, at_most)]
+
+
+def knows_the_book(api: str, reading: Reading, lookups: Lookups) -> bool:
+    # a wiki guessed from the title is the book's only if it has pages for the names the book is full of
+    names = unexplained(reading, set(), AT_LEAST_FOR_GUESS, NAMES_TRIED)
+    return len(names) >= PAGES_NEEDED and len(lookups.intros(api, names)) >= PAGES_NEEDED
+
+
+def wikis_for(reading: Reading, lookups: Lookups, folder: str) -> dict:
+    pointed = {api: lookups.site(api) for api in pointed_at(reading, folder)}
+    guessed = {api: lookups.site(api) for api in fanwiki.guesses_for(reading.series, reading.title) if api not in pointed}
+    known = {api: name for api, name in guessed.items() if name and knows_the_book(api, reading, lookups)}
+    return {api: name for api, name in {**pointed, **known}.items() if name}
+
+
+def wiki_sources(reading: Reading, lookups: Lookups, folder: str, say: Callable) -> list:
+    if not (lookups.site and lookups.intros):
+        return []
+    try:
+        return [wiki_source(api, name) for api, name in wikis_for(reading, lookups, folder).items()]
+    except (OSError, ValueError, KeyError) as error:
+        say(f"fan wikis could not be asked: {error}")
+        return []
+
+
 def offered(reading: Reading, lookups: Lookups, folder: str = "", say: Callable = quiet) -> list:
-    return work_sources(reading, lookups, wikidata.languages_for(reading.language), say) + file_sources(reading, folder)
+    looked = work_sources(reading, lookups, wikidata.languages_for(reading.language), say)
+    return looked + wiki_sources(reading, lookups, folder, say) + file_sources(reading, folder)
 
 
 def counted(entries: int) -> str:
@@ -357,13 +399,17 @@ def people_subjects(cast: Cast, reading: Reading, guesses: dict) -> list:
     return [subject for subject in made if subject]
 
 
-def belongs_to(path: Path, reading: Reading) -> bool:
-    return path.suffix.lower() in GLOSSARIES and normalize_title(path.stem).startswith(normalize_title(reading.title))
+def belongs_to(path: Path, reading: Reading, suffixes: tuple = GLOSSARIES) -> bool:
+    return path.suffix.lower() in suffixes and normalize_title(path.stem).startswith(normalize_title(reading.title))
+
+
+def named_after(reading: Reading, folder: str, suffixes: tuple) -> list:
+    found = Path(folder).expanduser() if folder else None
+    return sorted(path for path in found.iterdir() if belongs_to(path, reading, suffixes)) if found and found.is_dir() else []
 
 
 def glossaries_for(reading: Reading, folder: str) -> list:
-    found = Path(folder).expanduser() if folder else None
-    return sorted(path for path in found.iterdir() if belongs_to(path, reading)) if found and found.is_dir() else []
+    return named_after(reading, folder, GLOSSARIES)
 
 
 def entry_subject(source: Path, term: str, body: str, reading: Reading):
@@ -456,8 +502,39 @@ def from_wikipedia(source: Source, reading: Reading, lookups: Lookups, taken: se
     return page_subjects(source.key, pages, reading, taken)
 
 
+def wiki_subject(source: Source, page: str, sentence: str, names: list) -> Subject:
+    site = source.title.rsplit(" · ", 1)[0]
+    return Subject(f"{source.key}:{page}", page, f"{page}\n{sentence}\n({site})", tuple(dict.fromkeys((page, *names))))
+
+
+def wiki_subjects(source: Source, found: dict) -> list:
+    by_page: dict = {}
+    for name, (page, wikitext) in found.items():
+        by_page.setdefault(page, (fanwiki.first_sentence(wikitext), []))[1].append(name)
+    return [wiki_subject(source, page, sentence, names) for page, (sentence, names) in by_page.items() if sentence]
+
+
+def from_wiki(source: Source, reading: Reading, lookups: Lookups, taken: set, say: Callable) -> list:
+    names = unexplained(reading, taken, AT_LEAST_FOR_ENTRY, MOST_NAMES)
+    try:
+        found = lookups.intros(source.key[len(WIKI) :], names) if lookups.intros and names else {}
+    except (OSError, ValueError, KeyError) as error:
+        say(f"{source.title} could not be asked: {error}")
+        return []
+    return wiki_subjects(source, found)
+
+
 def is_page(source: Source) -> bool:
     return source.key.startswith(WIKIPEDIA)
+
+
+def is_wiki(source: Source) -> bool:
+    return source.key.startswith(WIKI)
+
+
+def reading_order(source: Source) -> int:
+    # each later kind explains only what the earlier left unexplained, and a fan wiki tells the most
+    return 2 if is_wiki(source) else 1 if is_page(source) else 0
 
 
 def terms_of(subjects: list) -> set:
@@ -468,12 +545,13 @@ def built(reading: Reading, lookups: Lookups, folder: str = "", remembered=None,
     say(f"{len(reading.text)} characters of text, language given as {reading.language!r}")
     sources = offered(reading, lookups, folder, say)
     subjects, found, guesses = [], {}, remembered
-    # Wikipedia goes last and explains only what nothing else has: its line may say what becomes of a person
-    for source in sorted((each for each in sources if is_on(each, choices or {})), key=is_page):
+    for source in sorted((each for each in sources if is_on(each, choices or {})), key=reading_order):
         if source.key.startswith(WIKIDATA):
             made, guesses = from_wikidata(source.key[len(WIKIDATA) :], reading, lookups, guesses, say)
         elif is_page(source):
             made = from_wikipedia(source, reading, lookups, terms_of(subjects), say)
+        elif is_wiki(source):
+            made = from_wiki(source, reading, lookups, terms_of(subjects), say)
         else:
             made = from_file(source.key[len(FILE) :], reading, folder)
         found[source.key] = len(made)

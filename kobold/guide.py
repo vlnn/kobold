@@ -152,7 +152,8 @@ TOPICS = (
             "Long-press a name in KOReader and it says who that is, by kinship to the narrator when there is one.",
             "Dictionary… lists what the dictionary can be made from. Each Wikidata work of the book's title, the "
             "author's own switched on. The Wikipedia article of each, which explains the people, places and things "
-            "it links to that nothing else has explained. And each file of the companions folder named after the "
+            "it links to that nothing else has explained. A fan wiki of the book's world, switched off because its "
+            "first sentences may give the plot away. And each file of the companions folder named after the "
             "book, a glossary or a StarDict dictionary you downloaded. ↩ switches a source on or off, and the first "
             "row makes the dictionary from those that are on. The choice is kept for the book, and after a build "
             "each source says how many entries it gave. "

@@ -4,7 +4,8 @@ from pathlib import Path
 
 from hoard.items import Head
 
-from kobold import companion, covers, explain
+from kobold import booktext, companion, explain
+from kobold.metadata import read_book
 
 BUILD = "build"
 ON, OFF = "✓", "○"
@@ -15,12 +16,20 @@ NOTHING = Head(
 )
 
 
-def language_of(locator: str | None) -> str:
-    return covers.language_at(Path(locator)) if locator else ""
+def read_from(locator: str | None) -> tuple:
+    # a wiki is guessed from the series and proved by the names in the text, so the file is read
+    try:
+        path = Path(locator)
+        told = read_book(path, path.parent)
+        return told.language, booktext.text_of(path), told.series
+    except Exception:  # an unreadable or absent book still has its other sources
+        return "", "", ""
 
 
 def offered(book: str, title: str, authors: str, locator: str | None, ctx) -> list:
-    return explain.sources_for(ctx, book, title, authors, language_of(locator))
+    kept = explain.sources_kept(ctx, book)
+    told = ("", "", "") if kept else read_from(locator)
+    return explain.sources_for(ctx, companion.Reading(book, title, authors, *told))
 
 
 def counted(source: companion.Source, found: dict) -> str:
