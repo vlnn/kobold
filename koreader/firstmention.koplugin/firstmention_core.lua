@@ -1,5 +1,8 @@
 local core = {}
 
+-- raised when kobold must be able to tell an older plugin on the reader from this one
+core.VERSION = 2
+
 function core.trimmed(text)
     return (text:gsub("^%s+", ""):gsub("%s+$", ""))
 end
@@ -173,8 +176,11 @@ function core.headword_count(entries)
     return count
 end
 
-function core.report(names, marked, problem)
-    local lines = { "connected", "names " .. names, "marked " .. marked }
+function core.report(names, marked, problem, terms)
+    local lines = { "connected", "plugin " .. core.VERSION, "names " .. names, "marked " .. marked }
+    if terms then
+        table.insert(lines, "terms " .. terms)
+    end
     if problem then
         table.insert(lines, "problem " .. (problem:gsub("%s+", " ")))
     end

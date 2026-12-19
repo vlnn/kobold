@@ -249,3 +249,17 @@ def test_the_log_says_when_the_book_has_left_the_nook(ctx, device):
     assert "claudius.epub is not in the nook any more" in (Path(ctx.data) / explain.LOG).read_text(), (
         "a book removed on the reader should be named as the reason"
     )
+
+
+def test_the_files_macos_leaves_beside_a_dictionary_are_removed(tmp_path, mocker):
+    def written(reading, subjects, folder):
+        folder.mkdir(parents=True)
+        for name in ("f00.ifo", "._f00.ifo", "f00.terms.tsv", "._f00.terms.tsv"):
+            (folder / name).write_text("x")
+        return [1]
+
+    mocker.patch("kobold.explain.companion.write_companion", side_effect=written)
+    explain.replaced(tmp_path / "kobold", None, ["a subject"])
+    assert sorted(path.name for path in (tmp_path / "kobold").iterdir()) == ["f00.ifo", "f00.terms.tsv"], (
+        "an older plugin takes ._f00.ifo for the dictionary, so none should be left"
+    )

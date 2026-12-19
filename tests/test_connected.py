@@ -100,11 +100,11 @@ def test_the_window_declares_the_label_and_the_selection_fills_it():
 @pytest.mark.parametrize(
     ("mark", "expected"),
     [
-        ("connected\nnames 150\nmarked 43\n", "✓ dictionary in use on the reader · 43 of 150 names underlined ahead"),
-        ("connected\nnames 150\nmarked 0\n", "✓ dictionary in use on the reader · 0 of 150 names underlined ahead"),
+        ("connected\nplugin 2\nnames 150\nmarked 43\n", "✓ dictionary in use on the reader · 43 of 150 names underlined ahead"),
+        ("connected\nplugin 2\nnames 150\nmarked 0\n", "✓ dictionary in use on the reader · 0 of 150 names underlined ahead"),
         ("2026-12-18 10:00\n", connected.IN_USE),
         (
-            "connected\nnames 150\nmarked 0\nproblem main.lua:12: attempt to index nil\n",
+            "connected\nplugin 2\nnames 150\nmarked 0\nproblem main.lua:12: attempt to index nil\n",
             f"{connected.FAILED}: main.lua:12: attempt to index nil",
         ),
     ],
@@ -112,4 +112,21 @@ def test_the_window_declares_the_label_and_the_selection_fills_it():
 def test_the_mark_says_what_the_plugin_did(book, mark, expected):
     carry(book, "f00.ifo")
     (connected.shelf_of(book) / connected.MARK).write_text(mark, encoding="utf-8")
+    assert connected.note_at(book) == expected, f"a mark reading {mark!r} should show {expected!r}"
+
+
+@pytest.mark.parametrize(
+    ("mark", "expected"),
+    [
+        ("connected\nnames 0\nmarked 0\n", connected.OUTDATED),
+        ("connected\nnames 1\nmarked 0\n", connected.OUTDATED),
+        ("connected\nplugin 1\nnames 150\nmarked 43\n", connected.OUTDATED),
+        ("connected\nplugin 2\nnames 0\nmarked 0\nterms f00.terms.tsv\n", f"{connected.EMPTY}: f00.terms.tsv"),
+        ("connected\nplugin 2\nnames 0\nmarked 0\n", f"{connected.EMPTY}: no terms file"),
+        ("connected\nplugin 3\nnames 5\nmarked 1\n", "✓ dictionary in use on the reader · 1 of 5 names underlined ahead"),
+    ],
+)
+def test_the_mark_gives_away_an_old_plugin_or_an_empty_read(book, mark, expected):
+    carry(book, "f00.ifo")
+    (connected.shelf_of(book) / "connected.txt").write_text(mark, encoding="utf-8")
     assert connected.note_at(book) == expected, f"a mark reading {mark!r} should show {expected!r}"
