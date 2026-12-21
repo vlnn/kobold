@@ -1,9 +1,10 @@
 import json
+import re
 from pathlib import Path
 
 import pytest
 
-from kobold import KIND, cells, guide, menus, window
+from kobold import actions, cells, guide, menus, query, window
 
 SIDE = Path(__file__).parent.parent / "workflow" / "kobold.alfredui" / "components" / "side.json"
 
@@ -29,8 +30,38 @@ def article_texts(document: dict) -> list:
     return [part["text"] for part in ids(document)[guide.PANE]["components"]]
 
 
+def number_of_topic(title: str) -> int:
+    return [topic.title for topic in guide.TOPICS].index(title)
+
+
 def uid_of_topic(title: str) -> str:
-    return f"head:help:{[topic.title for topic in guide.TOPICS].index(title)}"
+    return f"head:help:{number_of_topic(title)}"
+
+
+def article_of(title: str) -> str:
+    return f"article {number_of_topic(title)}"
+
+
+def told_by(topic: guide.Topic) -> str:
+    examples = " ".join(f"{typed} {does}" for typed, does in topic.examples)
+    return f"{topic.title} {topic.note} {' '.join(topic.article)} {examples}"
+
+
+TOLD = " ".join(told_by(topic) for topic in guide.TOPICS).lower()
+WORDS_TOLD = set(re.findall(r"[\w?]+", TOLD))
+TYPED = [typed for topic in guide.TOPICS for typed, _ in topic.examples]
+MENU_LABELS = [*(menus.LABELS[verb] for verb in menus.ORDER), menus.FOR_EVERY.title]
+KEYS = [*menus.KEYS.values(), *cells.MOD_KEYS.values(), "⇧↩", "⌘⇧↩", "→", "⎋", "↑", "↓", "⌘↑", "⌘↓"]
+FILTER_WORDS = [sign + name for sign in query.SIGNS for name in query.FILTERS]
+ACTION_WORDS = [word for action in actions.ACTIONS for word in action.words]
+
+
+def named(label: str) -> str:
+    return label.replace("…", "").lower()
+
+
+def filters_typed(typed: str) -> list:
+    return [token for token in typed.split() if query.is_filter(token) and token[1:].isalpha()]
 
 
 @pytest.mark.parametrize("topic", guide.TOPICS, ids=lambda topic: topic.title)
@@ -44,12 +75,46 @@ def test_topic_titles_are_told_apart():
     assert len(names) == len(set(names)), "a line of the help is found by its title"
 
 
-@pytest.mark.parametrize("verb", sorted(KIND.verbs))
-def test_every_action_a_book_menu_offers_is_named_in_the_help(verb):
-    label = menus.LABELS[verb].lower()
-    words = [word for word in label.replace("…", "").split() if len(word) > 3]
-    told = " ".join(f"{topic.title} {topic.note} {' '.join(topic.article)}" for topic in guide.TOPICS).lower()
-    assert any(word in told for word in words), f"the help should mention {label!r}"
+@pytest.mark.parametrize("label", MENU_LABELS)
+def test_every_entry_of_a_book_menu_is_named_in_the_help(label):
+    assert named(label) in TOLD, f"the help should name the menu entry {label!r} as the menu does"
+
+
+@pytest.mark.parametrize("label", sorted(set(menus.BATCHED.values())))
+def test_every_entry_for_all_the_books_found_is_named_in_the_help(label):
+    assert named(label) in TOLD, f"the help should name the ⇧↩ entry {label!r} as the menu does"
+
+
+@pytest.mark.parametrize("key", sorted(set(KEYS)))
+def test_every_key_the_window_answers_is_named_in_the_help(key):
+    assert key.lower() in TOLD, f"the help should say what {key} does"
+
+
+@pytest.mark.parametrize("word", FILTER_WORDS)
+def test_every_filter_is_named_in_the_help(word):
+    assert word in TOLD, f"the help should show the filter {word}"
+
+
+@pytest.mark.parametrize("action", actions.ACTIONS, ids=lambda action: action.name)
+def test_every_action_without_a_book_is_named_in_the_help(action):
+    assert action.title.lower() in TOLD, f"the help should name {action.title!r} as its row does"
+
+
+@pytest.mark.parametrize("word", ACTION_WORDS)
+def test_every_word_that_brings_an_action_is_named_in_the_help(word):
+    assert word in WORDS_TOLD, f"the help should say that typing {word!r} brings an action"
+
+
+@pytest.mark.parametrize("typed", TYPED)
+def test_every_filter_in_an_example_is_one_the_search_knows(typed):
+    unknown = [token for token in filters_typed(typed) if query.named(token) is None]
+    assert not unknown, f"{typed!r} should only use filters the search knows, not {unknown}"
+
+
+@pytest.mark.parametrize("topic", guide.TOPICS, ids=lambda topic: topic.title)
+def test_an_example_is_told_once_in_its_topic(topic):
+    typed = [example for example, _ in topic.examples]
+    assert len(typed) == len(set(typed)), f"{topic.title!r} should not show the same thing to type twice"
 
 
 @pytest.mark.parametrize(
@@ -101,7 +166,7 @@ def test_a_help_line_says_what_return_does():
 
 def test_return_on_a_line_opens_its_article(shelved):
     opened = window.act("default", "nook", uid_of_topic("Dictionary"), "help", ctx=shelved)
-    assert where(opened) == ("article 8", "nook", "help"), "the article remembers the help it was opened from"
+    assert where(opened) == (article_of("Dictionary"), "nook", "help"), "the article remembers the help it was opened from"
     assert ids(opened)["query"]["text"] == "", "the field is cleared for the article"
     assert article_texts(opened)[0] == "Dictionary", "the side pane holds the article"
     assert titles(opened) == ["+nook ↩ dict ↩", "+nook ⇧↩ dict ↩"], "the rows are its examples"
@@ -121,7 +186,7 @@ def test_an_article_gives_the_line_the_paragraphs_and_a_hint(shelved):
 
 def test_return_on_a_help_line_in_the_search_opens_the_article_too(shelved):
     opened = window.act("default", "? dictionary", uid_of_topic("Dictionary"), "", ctx=shelved)
-    assert where(opened) == ("article 8", "? dictionary", ""), "⎋ will lead back to the search that asked"
+    assert where(opened) == (article_of("Dictionary"), "? dictionary", ""), "⎋ will lead back to the search that asked"
 
 
 def test_the_menu_key_on_a_help_line_reads_it(shelved):
@@ -134,18 +199,18 @@ def test_other_keys_do_nothing_on_a_help_line(shelved):
 
 
 def test_escape_from_an_article_returns_to_where_it_was_opened(shelved):
-    back = window.leave("article 8", "nook", "help", ctx=shelved)
+    back = window.leave(article_of("Dictionary"), "nook", "help", ctx=shelved)
     assert (back["variables"]["view"], ids(back)["query"]["text"]) == ("help", "nook"), "the help as it was narrowed"
 
 
 def test_typing_over_an_article_searches_the_help_again(shelved):
-    typed = window.search("genre", "article 8", shelved)
+    typed = window.search("genre", article_of("Dictionary"), shelved)
     assert typed["variables"]["view"] == "help" and "Genres" in titles(typed), "an article is left for the help by typing"
     assert "help" in ids(typed)["query"]["placeholder"], "and the field says so"
 
 
 def test_an_example_row_does_nothing_on_return(shelved):
-    assert window.act("default", "", "head:example:0", "article 8", ctx=shelved) == {}, "an example is to read, not to run"
+    assert window.act("default", "", "head:example:0", article_of("Dictionary"), ctx=shelved) == {}, "an example is to read, not to run"
 
 
 def test_an_article_that_does_not_exist_is_no_crash(shelved):
