@@ -8,6 +8,7 @@ FIX = "fix"
 READING_THE_DEVICE = (FIX,)
 HELP = "help"
 ARTICLE = "article"
+ANSWER = "answer"
 MENU = "menu"
 COVER = "cover"
 SOURCES = "sources"
@@ -28,6 +29,7 @@ HINTS = {
     MENU: f"Pick what to do · type to narrow · {BACK}",
     HELP: f"Type to narrow the help · ↩ opens a line's article · {BACK}",
     ARTICLE: "Type to search the help again · ⎋ back",
+    ANSWER: "Type to search the help again · ↩ opens a line's article · ⎋ back",
 }
 
 
@@ -59,6 +61,10 @@ def is_article(view: str) -> bool:
     return name_of(view) == ARTICLE
 
 
+def is_answer(view: str) -> bool:
+    return name_of(view) == ANSWER
+
+
 def article(number: int) -> str:
     return f"{ARTICLE} {number}"
 
@@ -68,7 +74,7 @@ def article_number(view: str) -> str:
 
 
 def kept(view: str, typed: str) -> str:
-    if is_article(view) and typed.strip():
+    if (is_article(view) or is_answer(view)) and typed.strip():
         return HELP
     return view if narrows(view) or not typed.strip() else SEARCH
 

@@ -146,6 +146,8 @@ Type the name of one of these, even roughly (`upd`, `sts`, `spell`), and it is t
 
 **Help** is a list like the others. Every line that is not an action has an article: ↩ on the line puts a few paragraphs in the side pane and examples of what to type in the list, and ⎋ goes back to the same lines. Typing narrows the help to the lines that hold every word, and typing over an article searches the help again. In the search, `? genre` puts the help lines on that word above the books.
 
+With a chat model set, the help also takes questions: type one in the help, or after `?` in the search, and ↩ on **Ask the model: …**, the row after the lines that match. The model picks the help lines that bear on the question and answers from their articles alone; the answer is in the side pane, the lines it used are the rows, and ↩ on one reads it in full. It is the model's reading of the help and may be wrong, so the lines are there to check it.
+
 ## One library folder
 
 The library is one folder. Kobold reads it and copies from it, and a book there is never rewritten.
@@ -227,7 +229,7 @@ Libraries spell the same writer several ways (`Samuel R. Delany`, `Delany, Samue
 
 ## A local model, if you run one
 
-Everything above works with no model. With llama.cpp's `llama-server` on the Mac, it can be asked for a genre (⇧↩ on a search, **Ask about N books for a genre**) and, under **Names**, for a real title and author for a file named `7_815203.epub`. The model never moves a file. Set **Chat model server** in the workflow configuration; [docs/model.md](docs/model.md) has the settings, what the model sees, and how to run the server.
+Everything above works with no model. With llama.cpp's `llama-server` on the Mac, it can be asked for a genre (⇧↩ on a search, **Ask about N books for a genre**) and, under **Names**, for a real title and author for a file named `7_815203.epub`. It can also answer a question about kobold from the help: `? how do I …` and ↩ on **Ask the model**. The model never moves a file. Set **Chat model server** in the workflow configuration; [docs/model.md](docs/model.md) has the settings, what the model sees, and how to run the server.
 
 ## KOReader users
 

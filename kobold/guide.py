@@ -425,17 +425,25 @@ TOPICS = (
     ),
     Topic(
         "help or ?",
-        "this list: type to narrow it · ↩ on a line opens its article, with examples · ? word in the search brings the lines on that word",
+        "this list: type to narrow it · ↩ on a line opens its article, with examples · "
+        "? word in the search brings the lines on that word · with a chat model, ask it a question",
         (
             "Type help, keys or ? and ↩ Help. Every line here that is not an action has an article: "
             "a few paragraphs in the side pane and examples as rows. ↩ on the line opens it, and ⎋ goes back to the same lines.",
             "Typing narrows the help to the lines that hold every word. Typing over an article searches the help again.",
             "In the search, ? and a word puts the help lines on that word above the books.",
+            "With a chat model set, whatever you type here, or after ? in the search, can be put to it as a question: "
+            "the row Ask the model: … comes after the lines that match. ↩ on it has the model pick the help lines that bear "
+            "on the question and answer from their articles alone. The answer is in the side pane and the lines it used are the rows, "
+            "so ↩ on one reads it in full and ⎋ goes back to the answer.",
+            "The model is only asked on ↩, never while you type, and the window waits for it. "
+            "The answer is the model's reading of the help and may be wrong; the lines are there to check it.",
         ),
         (
             ("? ↩", "the help"),
             ("? genre", "the help lines that mention a genre, above the list"),
             ("help ↩ nook", "the help narrowed to the lines about the nook"),
+            ("? how do I get a book onto the reader ↩", "Ask the model: the answer, and the help lines it came from"),
         ),
     ),
 )

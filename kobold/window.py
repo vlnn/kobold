@@ -9,12 +9,15 @@ import time
 from typing import Callable
 
 from hoard import api, cli
+from hoard.alfred.chat import ModelError
 from hoard.items import Head, Item, Items
 
 from kobold import (
     KIND,
     absent,
     actions,
+    asking,
+    callings,
     cells,
     coverpick,
     covers,
@@ -56,6 +59,9 @@ FOUND = re.compile(r"(\d+)$")
 NEEDS_A_SEARCH = "⇧↩ takes every book of a search: type one, or a +filter, first"
 NO_BOOKS = "No books found"
 COPIED = "Copied the path"
+NOT_ASKED = "The chat model could not be asked: {}"
+NO_MODEL = "no chat model is set"
+GARBLED = (ModelError, ValueError, KeyError, IndexError, TypeError)
 COUNTED = re.compile(r"(\d+) of (\d+)")
 
 
@@ -89,8 +95,20 @@ def with_help(items: Items, explained: tuple) -> Items:
     return Items(explained + rest, rerun=items.rerun)
 
 
+def explained(typed: str, ctx) -> tuple:
+    return guide.about(typed, ctx) + asking.offered(guide.asked_about(typed), api.settings(KIND, ctx))
+
+
 def found(typed: str, ctx=None, module: str | None = None) -> Items:
-    return with_help(searched(typed, ctx, module), guide.about(typed, ctx))
+    return with_help(searched(typed, ctx, module), explained(typed, ctx))
+
+
+def help_rows(typed: str, ctx) -> tuple:
+    return asking.with_offer(guide.rows(ctx, typed), typed, api.settings(KIND, ctx))
+
+
+def answer_given(ctx):
+    return asking.recalled(api.settings(KIND, ctx))
 
 
 def topic_of(view: str):
@@ -105,7 +123,9 @@ def books_found(typed: str, ctx=None, module: str | None = None) -> Items:
 
 def listed(typed: str, view: str = views.SEARCH, ctx=None, module: str | None = None) -> Items:
     if view == views.HELP:
-        return Items(guide.rows(ctx, typed))
+        return Items(help_rows(typed, ctx))
+    if views.is_answer(view):
+        return Items(asking.rows(answer_given(ctx)))
     if views.is_article(view):
         return Items(guide.example_rows(topic_of(view)))
     if narrows_stats(Spot(typed, view)):
@@ -254,7 +274,7 @@ def is_for_all(view: str) -> bool:
 def pane_for(view: str) -> str:
     if is_stats(view):
         return STATS_PANE
-    if views.is_article(view):
+    if views.is_article(view) or views.is_answer(view):
         return guide.PANE
     return mosaic.PANE if is_for_all(view) else BOOK_PANE
 
@@ -283,8 +303,9 @@ def mosaic_panel(view: str, ctx) -> dict:
     return {mosaic.PANE: {"components": mosaic.panel(*covers_of(parsed(views.searched(view)), ctx))}}
 
 
-def article_panel(view: str) -> dict:
-    return {guide.PANE: {"components": guide.panel(topic_of(view))}}
+def article_panel(view: str, ctx) -> dict:
+    shown = asking.panel(answer_given(ctx)) if views.is_answer(view) else guide.panel(topic_of(view))
+    return {guide.PANE: {"components": shown}}
 
 
 def panes(con, ctx, spot: Spot) -> dict:
@@ -292,7 +313,7 @@ def panes(con, ctx, spot: Spot) -> dict:
     fillers = {
         STATS_PANE: lambda: stats_panels(con, ctx, spot),
         mosaic.PANE: lambda: mosaic_panel(spot.view, ctx),
-        guide.PANE: lambda: article_panel(spot.view),
+        guide.PANE: lambda: article_panel(spot.view, ctx),
     }
     filled = fillers.get(shown, dict)()
     return merged({pane: {"hidden": pane != shown} for pane in PANES}, filled)
@@ -558,6 +579,22 @@ def read(row: Head, spot: Spot, ctx) -> dict:
     return moved(Spot("", views.article(guide.number_of(row)), *came_from(spot)), spot, "", ctx)
 
 
+def answered_by(ask, question: str):
+    if ask is None:
+        raise ModelError(NO_MODEL)
+    return asking.answer_to(question, ask)
+
+
+def ask_the_help(row: Head, spot: Spot, ctx) -> dict:
+    settings = api.settings(KIND, ctx)
+    try:
+        answer = answered_by(callings.chat_of(settings), row.arg)
+    except GARBLED as error:
+        return told(NOT_ASKED.format(error))
+    asking.remember(answer, settings)
+    return moved(Spot("", views.ANSWER, *came_from(spot)), spot, "", ctx)
+
+
 def act(
     key: str = DEFAULT, typed: str = "", uid: str = "", view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None
 ) -> dict:
@@ -571,6 +608,8 @@ def act(
         return source_picked(row, spot, ctx) if isinstance(row, Head) and key == DEFAULT else {}
     if isinstance(row, Head) and row.verb == guide.READ:
         return read(row, spot, ctx) if key == DEFAULT else {}
+    if isinstance(row, Head) and row.verb == asking.ASK:
+        return ask_the_help(row, spot, ctx) if key == DEFAULT else {}
     if isinstance(row, Head) and row.complete and key == DEFAULT:
         return moved(Spot(view=row.complete), spot, "", ctx)
     verb = as_it_stands(verb_for(row, key), row, ctx) if row else None
