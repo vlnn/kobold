@@ -164,7 +164,9 @@ Books seldom arrive there, though. **Folders that feed the library** names where
 
 What one update pulled is one batch in the journal: **Undo** puts every file back where it arrived, the trashed copies too. Undoing means *no*: those files are then left where they are until they are renamed or moved.
 
-The pull writes into the library folder, so do not let folders feed a library another program keeps, Calibre's say: Calibre would not know the new files. With **Folders that feed the library** empty nothing is ever moved into the library.
+**Keep vault books in the library**, off unless you turn it on, makes the library hold whatever the reader does: every update also copies into the library each vault book it lacks, filed the same way. The vault keeps its files, nook books wait until they are finished, and a book without an author or an unfinished download is not copied. The copies belong to the same batch, so **Undo** takes them out again, and a vault book whose copy was undone is not copied again until its file is renamed or moved. A book new to the vault is copied by the update after the one that first sees it. The first update after you turn this on copies the whole vault, which takes a while from a card.
+
+The pull writes into the library folder, so do not let folders feed a library another program keeps, Calibre's say: Calibre would not know the new files. With **Folders that feed the library** empty and **Keep vault books in the library** off, nothing is ever written into the library.
 
 **Upgrading from 0.20:** **Library folders** used to take several folders. It is **Library folder** now and only the first one named is read; name the others under **Folders that feed the library** if their books should be moved in.
 

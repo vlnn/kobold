@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from hoard import api
 from hoard.items import Item
+from hoard.render import text
 from hoard.testing import make_epub
 
 from kobold import KIND, pulling
@@ -212,3 +213,118 @@ def test_a_file_that_cannot_be_moved_does_not_stop_the_others(ctx, library, down
 
 def fail():
     raise OSError("read-only")
+
+
+SCI_FI = "01_Fiction/02_Sci-Fi"
+DHALGREN_KEPT = "Delany, Samuel R/Delany, Samuel R. - Dhalgren (1975).epub"
+
+
+@pytest.fixture
+def shelved_device(device) -> Path:
+    make_epub(device / SCI_FI / "dhalgren.epub", title="Dhalgren", authors=DELANY, date="1975", chapters=("Dhalgren text.",))
+    return device
+
+
+@pytest.fixture
+def keeping(context_with, shelved_device, library, trash):
+    ctx = context_with(KOBOLD_ROOT=str(shelved_device), KOBOLD_SOURCES=str(library), KOBOLD_KEEP_VAULT="1")
+    api.update(KIND, ctx)
+    return ctx
+
+
+def test_a_vault_book_the_library_lacks_is_copied_into_it(keeping, library, shelved_device):
+    api.update(KIND, keeping)
+    assert files(library) == [DHALGREN_KEPT, "Delany/Nova.epub"], "the copy should be filed under its author, by its canonical name"
+    assert (shelved_device / SCI_FI / "dhalgren.epub").is_file(), "the vault should keep its book"
+
+
+def test_a_kept_book_is_listed_in_both_places_by_the_same_update(keeping):
+    api.update(KIND, keeping)
+    assert "vault +library" in text.render(api.filter(KIND, "dhalgren", keeping))[0], "the index should know the new copy at once"
+
+
+def test_a_vault_book_is_copied_once(keeping, library):
+    api.update(KIND, keeping)
+    api.update(KIND, keeping)
+    assert files(library) == [DHALGREN_KEPT, "Delany/Nova.epub"], "a book the library now holds needs no second copy"
+
+
+def test_only_the_vault_is_kept_not_the_nook(keeping, library):
+    api.update(KIND, keeping)
+    assert not [name for name in files(library) if "Ubik" in name], "what you are reading is not filed until it is finished"
+
+
+@pytest.mark.parametrize("setting", [{}, {"KOBOLD_KEEP_VAULT": "0"}])
+def test_vault_books_are_copied_only_when_asked(context_with, shelved_device, library, trash, setting):
+    ctx = context_with(KOBOLD_ROOT=str(shelved_device), KOBOLD_SOURCES=str(library), **setting)
+    api.update(KIND, ctx)
+    api.update(KIND, ctx)
+    assert files(library) == ["Delany/Nova.epub"], "keeping the vault in the library is a choice"
+
+
+def test_a_vault_book_without_an_author_is_not_copied(keeping, library, shelved_device):
+    make_epub(shelved_device / SCI_FI / "nameless.epub", title="Nameless", authors=(), chapters=("No author.",))
+    api.update(KIND, keeping)
+    api.update(KIND, keeping)
+    assert files(library) == [DHALGREN_KEPT, "Delany/Nova.epub"], "there is no author folder to file it under yet"
+
+
+def test_an_unfinished_download_in_the_vault_is_not_copied(keeping, library, shelved_device):
+    (shelved_device / SCI_FI / "Delany, Samuel R - Triton - 1976.epub.part").write_bytes(b"half")
+    api.update(KIND, keeping)
+    api.update(KIND, keeping)
+    assert files(library) == [DHALGREN_KEPT, "Delany/Nova.epub"], "half a book is not worth keeping"
+
+
+def test_an_unplugged_reader_copies_nothing_and_breaks_nothing(keeping, library, shelved_device, tmp_path):
+    shelved_device.rename(tmp_path / "unplugged")
+    api.update(KIND, keeping)
+    assert files(library) == ["Delany/Nova.epub"], "a book that cannot be read cannot be copied"
+
+
+def test_a_book_that_arrives_and_is_in_the_vault_is_filed_once(context_with, shelved_device, library, downloads, trash):
+    shutil.copy(shelved_device / SCI_FI / "dhalgren.epub", downloads / "dhalgren.epub")
+    ctx = context_with(KOBOLD_ROOT=str(shelved_device), KOBOLD_SOURCES=str(library), KOBOLD_INBOXES=str(downloads), KOBOLD_KEEP_VAULT="1")
+    api.update(KIND, ctx)
+    api.update(KIND, ctx)
+    assert [name for name in files(library) if "Dhalgren" in name] == [DHALGREN_KEPT], (
+        "the arrival is filed and the vault adds no second copy"
+    )
+    assert files(trash) == [], "and nothing was redundant"
+
+
+def test_undo_takes_the_copy_out_and_leaves_the_vault_alone(keeping, library, shelved_device):
+    before = tree(library, shelved_device)
+    api.update(KIND, keeping)
+    assert undo(keeping) == "Undid Pull into the library", "the copies are part of the pull"
+    assert tree(library, shelved_device) == before, "the library should be as it was and the vault untouched"
+
+
+def test_a_copy_that_was_undone_is_not_made_again(keeping, library):
+    api.update(KIND, keeping)
+    undo(keeping)
+    api.update(KIND, keeping)
+    assert files(library) == ["Delany/Nova.epub"], "undoing means no: that vault book is left out of the library"
+
+
+def test_a_vault_book_held_back_stays_held_while_the_reader_is_unplugged(keeping, library, shelved_device, tmp_path):
+    api.update(KIND, keeping)
+    undo(keeping)
+    shelved_device.rename(tmp_path / "unplugged")
+    api.update(KIND, keeping)
+    (tmp_path / "unplugged").rename(shelved_device)
+    api.update(KIND, keeping)
+    api.update(KIND, keeping)
+    assert files(library) == ["Delany/Nova.epub"], "a no should outlast the reader being away"
+
+
+def test_a_vault_book_that_cannot_be_copied_does_not_stop_the_others(keeping, library, shelved_device, mocker, capsys):
+    make_epub(shelved_device / SCI_FI / "triton.epub", title="Triton", authors=DELANY, date="1976", chapters=("Triton text.",))
+    real = shutil.copy2
+    mocker.patch("shutil.copy2", side_effect=lambda source, target: real(source, target) if "triton" in source else fail())
+    api.update(KIND, keeping)
+    api.update(KIND, keeping)
+    assert files(library) == ["Delany, Samuel R/Delany, Samuel R. - Triton (1976).epub", "Delany/Nova.epub"], (
+        "the other should still be copied"
+    )
+    assert "pull: " in capsys.readouterr().err, "the failure should be logged for worker.log"
