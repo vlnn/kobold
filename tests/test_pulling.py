@@ -328,3 +328,36 @@ def test_a_vault_book_that_cannot_be_copied_does_not_stop_the_others(keeping, li
         "the other should still be copied"
     )
     assert "pull: " in capsys.readouterr().err, "the failure should be logged for worker.log"
+
+
+UNREADABLE = "Herbert, Frank/Herbert, Frank - Dune (1965).mobi"
+
+
+def test_a_vault_book_the_library_cannot_read_is_still_copied_only_once(keeping, library, shelved_device):
+    (shelved_device / SCI_FI / "Herbert, Frank").mkdir()
+    (shelved_device / SCI_FI / UNREADABLE).write_bytes(b"not what a mobi starts with")
+    for _ in range(4):
+        api.update(KIND, keeping)
+    assert [name for name in files(library) if "Dune" in name] == [UNREADABLE], (
+        "a copy the library does not list is a copy all the same: no second one, and no numbered ones"
+    )
+
+
+def test_a_copy_already_made_leaves_no_batch_behind(keeping, shelved_device):
+    (shelved_device / SCI_FI / "Herbert, Frank").mkdir()
+    (shelved_device / SCI_FI / UNREADABLE).write_bytes(b"not what a mobi starts with")
+    for _ in range(3):
+        api.update(KIND, keeping)
+    undo(keeping)
+    undo(keeping)
+    assert undo(keeping) == "Nothing to undo", "only the updates that copied something should be in the journal"
+
+
+def test_a_different_file_under_the_same_name_does_not_pass_for_the_copy(keeping, library, shelved_device):
+    (library / "Herbert, Frank").mkdir()
+    (library / UNREADABLE).write_bytes(b"some other file of that name")
+    (shelved_device / SCI_FI / "Herbert, Frank").mkdir()
+    (shelved_device / SCI_FI / UNREADABLE).write_bytes(b"not what a mobi starts with")
+    api.update(KIND, keeping)
+    api.update(KIND, keeping)
+    assert "Herbert, Frank/Herbert, Frank - Dune (1965) (2).mobi" in files(library), "only the same bytes count as the copy"
