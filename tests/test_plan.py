@@ -1,3 +1,4 @@
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
@@ -149,3 +150,107 @@ def test_series_counted_across_article_variants():
     dsts = [o.dst for o in plan(rows, [], genres(a="fiction", b="fiction"))]
 
     assert all("/Grey Tide/" in d for d in dsts), "both books belong to one series folder named without the article"
+
+
+SHELF = "01_Fiction/02_Sci-Fi"
+QUIET, SHOUTED = "Anderson, Poul", "ANDERSON, POUL"
+CORRIDORS = "ANDERSON, POUL - The Corridors of Time (2011).epub"
+
+
+def anderson(title: str, year: str, folder: str, authors: str = "Poul Anderson", **overrides) -> Placed:
+    author = SHOUTED if authors.isupper() else QUIET
+    return named(f"{author} - {title} ({year}).epub", folder=folder, title=title, authors=authors, series="", year=year, **overrides)
+
+
+def andersons(folder: str, shouting: int = 1, quiet: int = 3) -> list[Placed]:
+    loud = [anderson(f"Loud {n}", "2011", folder, authors=SHOUTED, fingerprint=f"loud{n}") for n in range(shouting)]
+    calm = [anderson(f"Calm {n}", "1979", folder, fingerprint=f"calm{n}") for n in range(quiet)]
+    return loud + calm
+
+
+def sci_fi(row: Placed) -> str:
+    return "fiction/sci-fi"
+
+
+def moved_by(operations: list[Operation], rows: list[Placed]) -> list[Placed]:
+    landed = {o.src: o.dst for o in operations if o.kind == "move"}
+    for row in rows:
+        row.rel_path = landed.get(row.rel_path, row.rel_path)
+        row.folder = str(Path(row.rel_path).parent)
+    return rows
+
+
+def test_an_author_spelled_in_capitals_shares_the_folder_of_the_others():
+    rows = andersons(f"{SHELF}/{QUIET}")
+    assert plan(rows, [], sci_fi) == [], "a card does not tell ANDERSON, POUL from Anderson, Poul: it is one folder, and they are in it"
+
+
+def test_a_folder_left_in_capitals_is_respelled_once_for_all_its_books():
+    rows = andersons(f"{SHELF}/{SHOUTED}")
+    first = plan(rows, [], sci_fi)
+    assert {o.dst.rsplit("/", 1)[0] for o in first} == {f"{SHELF}/{QUIET}"}, "every book should want the spelling most of them use"
+    assert [o.reason for o in first] == ["relocate"] * 4, "only the folder changes"
+    assert plan(moved_by(first, rows), [], sci_fi) == [], "and once it is respelled there is nothing left to do"
+
+
+@pytest.mark.parametrize(
+    "shouting, quiet, folder",
+    [(1, 3, QUIET), (3, 1, SHOUTED), (2, 2, QUIET), (1, 1, QUIET)],
+    ids=["most are quiet", "most shout", "a tie goes to the quiet one", "one of each"],
+)
+def test_the_spelling_most_books_use_names_the_folder(shouting, quiet, folder):
+    wanted = {o.dst.rsplit("/", 1)[0] for o in plan(andersons("00_Inbox", shouting, quiet), [], sci_fi)}
+    assert wanted == {f"fiction/sci-fi/{folder}"}, f"{shouting} shouting and {quiet} quiet should all go to {folder}"
+
+
+def test_tidying_twice_never_moves_the_same_books_back():
+    rows = andersons(f"{SHELF}/{QUIET}", shouting=2, quiet=5)
+    for _ in range(3):
+        rows = moved_by(plan(rows, [], sci_fi), rows)
+    assert plan(rows, [], sci_fi) == [], "a plan that was applied should leave nothing to apply"
+
+
+def test_a_series_spelled_in_two_cases_gets_one_folder():
+    common = {"folder": "00_Inbox", "authors": "Poul Anderson", "year": ""}
+    rows = [
+        named("a.epub", title="Guardians", series="Time Patrol", series_index="1", fingerprint="a", **common),
+        named("b.epub", title="Shield", series="Time Patrol", series_index="2", fingerprint="b", **common),
+        named("c.epub", title="Year", series="TIME PATROL", series_index="3", fingerprint="c", **common),
+    ]
+    folders = {o.dst.rsplit("/", 1)[0] for o in plan(rows, [], sci_fi)}
+    assert folders == {"fiction/sci-fi/Anderson, Poul/Time Patrol"}, "one series, one folder, in the spelling most books use"
+
+
+def test_an_accent_typed_two_ways_is_one_folder():
+    import unicodedata
+
+    composed, decomposed = "Stanisław Łem", unicodedata.normalize("NFD", "Stanisław Łem")
+    common = {"folder": "00_Inbox", "series": "", "year": ""}
+    rows = [
+        named("a.epub", title="Solaris", authors=composed, fingerprint="a", **common),
+        named("b.epub", title="Fiasco", authors=composed, fingerprint="b", **common),
+        named("c.epub", title="Eden", authors=decomposed, fingerprint="c", **common),
+    ]
+    assert len({o.dst.rsplit("/", 1)[0] for o in plan(rows, [], sci_fi)}) == 1, "the same letters should not make two folders"
+
+
+def test_one_book_fixed_alone_takes_the_spelling_of_the_folder_the_others_are_in():
+    loud = anderson("Loud", "2011", "00_Inbox", authors=SHOUTED, fingerprint="loud")
+    standing = Counter({f"{SHELF}/{QUIET}": 178})
+    (operation,) = plan([loud], [], sci_fi, frozenset({SHELF, *standing}), standing)
+    assert operation.dst == f"{SHELF}/{QUIET}/ANDERSON, POUL - Loud (2011).epub", "one book should not rename a folder that 178 are in"
+
+
+def test_a_book_fixed_alone_in_a_shared_folder_stays_put():
+    loud = anderson("Loud", "2011", f"{SHELF}/{QUIET}", authors=SHOUTED, fingerprint="loud")
+    standing = Counter({f"{SHELF}/{QUIET}": 178})
+    assert plan([loud], [], sci_fi, frozenset({SHELF, *standing}), standing) == [], (
+        "it is in its author's folder already, however that is spelled"
+    )
+
+
+def test_a_folder_that_stands_wins_a_tie_with_a_book_that_wants_another_spelling():
+    quiet = anderson("Calm", "1979", "00_Inbox", fingerprint="calm")
+    standing = Counter({f"{SHELF}/{SHOUTED}": 1})
+    (operation,) = plan([quiet], [], sci_fi, frozenset({SHELF, *standing}), standing)
+    assert operation.dst.startswith(f"{SHELF}/{SHOUTED}/"), "one book against one book: the folder that is there stays as it is spelled"

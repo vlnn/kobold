@@ -368,3 +368,55 @@ def test_undo_after_forgetting_leaves_everything_as_it_is(ctx, library_taken_awa
 def test_return_on_a_book_out_of_reach_leads_with_remove(ctx, library_taken_away):
     assert books(ctx)["Nova"].verb == "remove", "there is nothing else to do with it"
     assert "to_nook" not in can(ctx, "Nova"), "and no copy to bring to the nook"
+
+
+LOUD_HOME = "01_Fiction/02_Sci-Fi/Delany, Samuel R/DELANY, SAMUEL R. - Triton (1976).epub"
+
+
+@pytest.fixture
+def filed_dhalgren(ctx, device, mocker):
+    mocker.patch("kobold.standards.authors", return_value=[])
+    api.act(KIND, "apply", ["plan:"], ctx)
+    assert (device / "01_Fiction/02_Sci-Fi/Delany, Samuel R").is_dir(), (
+        "the fixture needs Delany's folder, and the two spellings kept apart"
+    )
+    return ctx
+
+
+def test_finishing_a_book_whose_author_is_in_capitals_uses_the_folder_that_is_there(filed_dhalgren, device):
+    make_epub(device / "Nook" / "triton.epub", title="Triton", authors=("DELANY, SAMUEL R.",), date="1976", chapters=("Triton text.",))
+    api.update(KIND, filed_dhalgren)
+    tag(filed_dhalgren, "Triton", "fiction/sci-fi")
+    act(filed_dhalgren, "done", "Triton")
+    assert (device / LOUD_HOME).is_file(), "the book should join the author's other books"
+    assert not (device / "01_Fiction/02_Sci-Fi/DELANY, SAMUEL R").exists(), (
+        "on a card that ignores case this second spelling would rename the folder everyone else is in"
+    )
+
+
+def test_fixing_one_book_whose_author_is_in_capitals_uses_the_folder_that_is_there(filed_dhalgren, device):
+    make_epub(
+        device / "01_Fiction" / "02_Sci-Fi" / "triton.epub",
+        title="Triton",
+        authors=("DELANY, SAMUEL R.",),
+        date="1976",
+        chapters=("Triton text.",),
+    )
+    api.update(KIND, filed_dhalgren)
+    triton = books(filed_dhalgren)["Triton"]
+    api.act(selection.fixing(selection.only(triton.id)), "apply", ["plan:"], filed_dhalgren)
+    assert (device / LOUD_HOME).is_file(), "one book fixed alone should go where its author's books are"
+    assert not (device / "01_Fiction/02_Sci-Fi/DELANY, SAMUEL R").exists(), "and make no folder of its own spelling"
+
+
+def test_tidying_the_device_twice_plans_nothing_the_second_time(filed_dhalgren, device):
+    make_epub(
+        device / "01_Fiction" / "02_Sci-Fi" / "triton.epub",
+        title="Triton",
+        authors=("DELANY, SAMUEL R.",),
+        date="1976",
+        chapters=("Triton text.",),
+    )
+    api.update(KIND, filed_dhalgren)
+    api.act(KIND, "apply", ["plan:"], filed_dhalgren)
+    assert [step for step in api.plan(KIND, "", filed_dhalgren) if step.verb == "move"] == [], "an applied plan leaves no book to move"
