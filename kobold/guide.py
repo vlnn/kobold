@@ -28,10 +28,11 @@ TOPICS = (
         "Type to find books",
         "every word must begin a word of the title, the authors, the series, the year, the format or a genre you set",
         (
-            "The field only searches: no word is a command, and nothing changes until you press ↩ on a row.",
-            "Every word must match, from its start, a word of the title, the authors, the series, the year, the format or a genre you set. "
-            "Case and accents are ignored. The list shows the first 40 books; the footer says when there are more, so add a word.",
-            "With nothing typed the list is home: what you are reading, then the books opened and added last.",
+            "The field only searches. Nothing changes until you press ↩ on a row.",
+            "Every word must match, from its start, a word of the title, the authors, the series, the year, the format "
+            "or a genre you set. Case and accents are ignored, and the order of the words does not matter.",
+            "The list searches when you pause typing and shows the first 40 books. "
+            "When more were found the footer says how many, so add a word.",
         ),
         (
             ("dhalgren", "one book"),
@@ -41,13 +42,29 @@ TOPICS = (
         ),
     ),
     Topic(
+        "Home",
+        "with nothing typed: what you are reading, then the books opened and added last, newest first",
+        (
+            "With nothing typed the list is home: 24 rows at most, each book once, each row saying why it is there.",
+            "What you are reading comes first, eight books at most: the nook books KOReader has opened, the one read last on top. "
+            "A book it marked finished leads them all, and its menu starts with Finish. An abandoned one is shown and left to you.",
+            "Then one timeline, newest first: opened 2 h ago, added 3 d ago. Opened is what the last update found on the device, "
+            "and the books you open from the window, which count at once. Added is when an update first saw the book.",
+        ),
+        (
+            ("⎋", "from any list back to the search; with the field empty that is home"),
+            ("+nook", "every nook book, not only the eight on top"),
+        ),
+    ),
+    Topic(
         "+nook  +vault  +library  +untagged",
         "narrow the search to a place, or to books without a genre; click a counter to do the same",
         (
             "A word that starts with + is a filter and can stand anywhere among the others. A place keeps the books that are there; "
             "+untagged keeps the books without a genre you set.",
-            "A filter may be cut short while it names only one: +lib, +u. "
-            "A click on a counter in the header types it, or takes it out again.",
+            "A filter may be cut short while it names only one: +lib, +u.",
+            "The header counts the books in each place and the books without a genre. "
+            "A click on a counter types its filter, or takes it out again; a counter in use reads +nook 5.",
         ),
         (
             ("+nook", "what you are reading"),
@@ -60,8 +77,7 @@ TOPICS = (
         "leave a place out: +library -vault -nook is what the device lacks",
         (
             "A word that starts with - leaves out the books that are in that place, or with -untagged the books that have no genre.",
-            "A book in several places is one row, shown at its nearest: nook, then vault, then library. "
-            "So leaving places out is how to ask what is only somewhere else.",
+            "A book in several places is one row, so leaving places out is how to ask what is only somewhere else.",
         ),
         (
             ("heinlein +library -vault -nook", "the Heinlein the device lacks"),
@@ -70,36 +86,45 @@ TOPICS = (
         ),
     ),
     Topic(
+        "What a row shows",
+        "the cover framed in the colour of its place, the genre, where the book is, how far you have read · the side pane has the rest",
+        (
+            "The frame around the cover is green for the nook, orange for the vault, blue for the library. "
+            "A book in several places is one row, shown at its nearest: nook, then vault, then library. "
+            "The right side says where it is and where else: vault +library.",
+            "Under the title come the genre, the authors, the series, the year and the format. The genre is the one you set, "
+            "or else the one the book's vault folder gives it. A guess ends with a question mark, "
+            "and a nook book with neither reads needs a genre.",
+            "A nook book also says how far KOReader got: 73% with a bar under it, or finished or abandoned once you closed it that way. "
+            "The progress is the one the last update saw.",
+            "The side pane shows the selected book: its cover, a library → nook → vault strip lit where the book is, "
+            "a ring of reading progress, whether its dictionary is in use, the path of the file, and every key the row answers.",
+        ),
+        (
+            ("delany", "each Delany once, framed in the colour of its nearest place"),
+            ("↑ ↓", "the side pane follows the selected row"),
+        ),
+    ),
+    Topic(
         "↩ on a book",
         "a menu of what can be done with it: open, to the nook, finish, genre, fix, stamp, cover, dictionary, remove, more like it",
         (
             "↩ lists what can be done with the book, the usual thing first and selected, so ↩ ↩ does it. "
-            "↑ ↓ pick another, typing narrows the entries, ⎋ goes back to the search.",
-            "An entry is there only when it fits: To the nook for a book that is not there, Finish for one that is, "
-            "Remove only for a device book the library still holds.",
-            "Every batch is one entry in the journal, and undo reverses the last one.",
+            "↑ ↓ pick another, typing narrows the entries, ⎋ goes back to the search. A double-click is ↩.",
+            "The entries, in their order: Open, To the nook, Finish, Genre…, Fix its place and name, Stamp its genre into the file, "
+            "Cover…, Dictionary…, Remove, More like it, Reveal in Finder, Quick Look, Copy its path, and last Every book found…, "
+            "which is ⇧↩.",
+            "An entry is there only when it fits. To the nook is for a book that is not there; Finish and Dictionary… for a nook book; "
+            "Fix for a vault book; Cover… for a book on the device; Stamp for an epub or fb2 on the device that has a genre; "
+            "Remove for a device book the library still holds.",
+            "What follows an action stays in the window. To the nook on a library book without a genre shows the genre picker; "
+            "pick one, or press ⎋, and you are back in the search you came from. The footer says what was done.",
         ),
         (
             ("dhalgren ↩ ↩", "To the nook, when the book is in the library or the vault"),
+            ("+nook ↩ ↩", "Open, for the first nook book"),
             ("+nook ↩ fin ↩", "Finish: typing narrows the menu to it"),
-            ("dhalgren ↩ rev ↩", "shows the file in Finder"),
-        ),
-    ),
-    Topic(
-        "To the nook · Finish",
-        "the nook holds what you are reading: a book comes in from the library or the vault, "
-        "and is filed into the vault when you are through",
-        (
-            "To the nook copies a library book, or moves a vault book, into the nook under its canonical name. "
-            "If it has no genre the genre picker follows; ⎋ there keeps it untagged for now.",
-            "Finish files a nook book into the vault under its genre and author, "
-            "and writes the genre into the file when that setting is on. "
-            "A book without a genre gets the picker instead; one without an author stays until it has one.",
-        ),
-        (
-            ("dhalgren ↩ ↩", "To the nook: Dhalgren"),
-            ("+nook ⇧↩ fin ↩", "files every nook book that has a genre and an author"),
-            ("undo ↩", "takes the last of these back"),
+            ("dhalgren ↩ rev ↩", "Reveal in Finder"),
         ),
     ),
     Topic(
@@ -108,12 +133,210 @@ TOPICS = (
         (
             "⇧↩ lists the actions for every book the search found, not only the 40 shown. Each entry says what it would take: "
             "To the nook · 12 of the 57 books found. The side pane pictures the books, nine covers at most.",
+            "The entries: To the nook, Finish, Fix places and names, Stamp genres into the files, "
+            "Find covers for those without a good one, Make their dictionaries, Remove, and then the genre entries: "
+            "Accept N suggested genres, Tag all N without a genre…, Genre for all N… and, with a chat model, "
+            "Ask about N books for a genre. An entry that would take no book is left out.",
             "It needs a search or a filter, so that nothing takes the whole library by accident.",
+            "One genre for all goes by the words alone. With a place filter or -untagged in the search, "
+            "that entry only says why it is not offered.",
         ),
         (
             ("+nook ⇧↩", "Finish · N, and the other actions for the nook books"),
-            ("pohl ⇧↩ genre ↩", "one genre for every Pohl"),
-            ("heinlein +library -vault -nook ⇧↩ ↩", "copies them all to the nook"),
+            ("pohl ⇧↩ for all ↩", "Genre for all N…: one genre for every Pohl"),
+            ("heinlein +library -vault -nook ⇧↩ ↩", "To the nook: copies them all"),
+        ),
+    ),
+    Topic(
+        "To the nook · Finish",
+        "the nook holds what you are reading: a book comes in from the library or the vault, "
+        "and is filed into the vault when you are through",
+        (
+            "To the nook copies a library book, or moves a vault book, into the nook under its canonical name. "
+            "A book that is in both is moved out of the vault, and the library keeps its file.",
+            "If the copied book has no genre the genre picker follows; ⎋ there keeps it untagged for now.",
+            "Finish files a nook book into the vault under its genre and author, "
+            "and writes the genre into an epub or fb2 when Stamp the genre on finish is on. "
+            "A book without a genre gets the picker instead; one without an author stays until it has one.",
+            "For every book found, To the nook takes the books that are not there, and Finish files the nook books "
+            "that have a genre and an author. The rest are listed as +nook +untagged, or handed to the picker when it is only one.",
+        ),
+        (
+            ("dhalgren ↩ ↩", "To the nook: Dhalgren"),
+            ("+nook ⇧↩ fin ↩", "files every nook book that has a genre and an author"),
+            ("undo ↩", "takes the last of these back"),
+        ),
+    ),
+    Topic(
+        "Genres",
+        "the vault is laid out by genre: pick one with ⌘↩, accept the suggested ones, or give one to everything a search found",
+        (
+            "A genre is the first two folder levels of the vault, without their order prefixes: fiction/sci-fi. "
+            "A vault book has the genre of its folder until you give it one, and a genre you set wins over the folder.",
+            "The picker offers the genres found in the vault and the ones listed under Genres in the workflow's configuration, "
+            "the suggested one first. Type to narrow them or to name a new one; ⎋ leaves without picking.",
+            "Only genres you set are searchable. Each update suggests a genre for a book that has none, from what the file says "
+            "it is, the folder it left and your earlier picks. A suggestion shows with a question mark, "
+            "and ⇧↩ offers to accept them all.",
+            "Stamp its genre into the file writes the genre into an epub or fb2 on the device, where KOReader's genre menu reads it. "
+            "The library is never written.",
+        ),
+        (
+            ("dhalgren ⌘↩ sci ↩", "picks the genre that has sci in it"),
+            ("+untagged ⇧↩", "Tag all N without a genre…, or Accept N suggested genres"),
+            ("pohl ⇧↩ for all ↩", "Genre for all N…: one genre for every Pohl, tagged or not"),
+            ("+vault ⇧↩ stamp ↩", "Stamp genres into the files, for the vault books that have one"),
+        ),
+    ),
+    Topic(
+        "Fix · Remove · Tidy the device",
+        "Fix moves a vault book to its home, Remove sets a device copy aside, tidy does both for the whole device · "
+        "all of it goes to a trash that undo brings back from",
+        (
+            "Fix its place and name moves a vault book to genre / author / series under its canonical name. "
+            "The nook is never touched: the books there are being read.",
+            "Remove sends the device copies of a book to the trash when the library still holds it, or when it is an unfinished "
+            "download. The only copy of a book stays where it is. A book whose library folder is gone is forgotten instead.",
+            "Type tidy, fix or trash for Tidy the device: one step a row with its reason, Apply N on top. "
+            "↩ on a step runs that one alone, and typing narrows the steps. Every vault book goes to its home; "
+            "of several copies of a title the best stays; identical copies and files that are not books go to the trash.",
+            "The trash is a hidden folder on the device, so the reader stops listing what went there and undo can bring it back. "
+            "Empty the trash, the last row of Tidy the device, is the one action that cannot be undone.",
+        ),
+        (
+            ("tidy ↩", "what tidying would do, nothing moved yet"),
+            ("delany +vault ⇧↩ fix ↩", "Fix places and names, for the Delany in the vault"),
+            ("+nook +library ⇧↩ rem ↩", "Remove: the nook copies of books the library holds"),
+        ),
+    ),
+    Topic(
+        "Covers",
+        "Cover… in a book's menu offers covers from Open Library, Wikipedia and your folder · for a whole search it fills in missing ones",
+        (
+            "Cover… lists the covers of the book's editions in Open Library, those in the book's own language first, each "
+            "with its publisher, year and language. Then the pictures of the Wikipedia pages that title finds, "
+            "the Ukrainian and Russian ones too for a Cyrillic title, and the newest pictures of the folder set as "
+            "Your cover pictures. A Wikipedia picture may be a film poster: its row says which page it is from.",
+            "Each row shows its picture and size, and ↩ puts it into the epub or fb2 on the reader in place of the cover it had. "
+            "A pdf, djvu or mobi is not rewritten: its picture goes beside it as cover.jpg in the book's sidecar, "
+            "where KOReader takes it for the cover. Undo puts everything back as it was.",
+            "For every book of a search, Find covers for those without a good one looks only at books with no cover or a poor one: "
+            "smaller than 300 pixels on its long side, or not book-shaped. It takes a picture only when Open Library's title "
+            "and author agree with the book's, and leaves the rest to you. A pdf shows its first page, which cannot be judged, "
+            "so pdfs are left to Cover….",
+            "KOReader remembers covers it has shown: long-press the book in its file browser and refresh the cached book "
+            "information to see the new one.",
+        ),
+        (
+            ("dhalgren ↩ cov ↩", "the covers on offer, when Dhalgren is on the device"),
+            ("+nook ⇧↩ cov ↩", "Find covers for the nook books that lack a good one"),
+        ),
+    ),
+    Topic(
+        "Dictionary",
+        "a nook book gets a who-is-who dictionary in KOReader, made from its own text · Dictionary… in the menu chooses its sources",
+        (
+            "When a book goes to the nook, kobold looks its people up on Wikidata and keeps the ones its text names. "
+            "Long-press a name in KOReader and it says who that is, by kinship to the narrator when there is one. "
+            "Make a dictionary for each nook book in the workflow's configuration turns this off.",
+            "Dictionary… lists what the dictionary can be made from: each Wikidata work of the book's title, the author's own "
+            "switched on; the Wikipedia article of each, which explains the people, places and things it links to; "
+            "a fan wiki of the book's world, switched off because its first sentences may give the plot away; "
+            "and each file of the Companion glossaries folder whose name starts with the book's title, "
+            "a glossary or a StarDict dictionary you downloaded.",
+            "↩ switches a source on or off, and the first row, Make the dictionary, makes it from those that are on. "
+            "The choice is kept for the book, and after a build each source says how many entries it gave.",
+            "The dictionary is kept in the book's sidecar and travels with it. The firstmention plugin in KOReader puts it to use, "
+            "and the side pane says when it has.",
+            "With Let the chat model guess names on, a chat model is asked which person an unexplained name means. "
+            "It is off unless you turn it on: the guesses are marked as such and are often wrong.",
+        ),
+        (
+            ("+nook ↩ dict ↩", "the sources for the first nook book's dictionary"),
+            ("+nook ⇧↩ dict ↩", "Make their dictionaries, for every nook book"),
+        ),
+    ),
+    Topic(
+        "More like it",
+        "⌃↩ on a book lists the books that read most like it · like starts from the book KOReader opened last",
+        (
+            "⌃↩ on a book, or More like it in its menu, lists the books that read most like it, each with how close it is. "
+            "↩ on one opens its menu, as in a search.",
+            "Closeness goes by authors, series, genre, decade and shared words of the title, the description and the opening text. "
+            "It is a likeness of words, not of meaning, and it needs no model.",
+            "Type like or similar for More like the last book: the same list for the book KOReader opened last, or else the newest.",
+        ),
+        (
+            ("dhalgren ⌃↩", "the neighbours of Dhalgren"),
+            ("like ↩", "More like the last book"),
+        ),
+    ),
+    Topic(
+        "Undoing",
+        "every batch is one entry in the journal, and undo reverses the last one · only Empty the trash cannot be taken back",
+        (
+            "Whatever moves, copies or writes files is one batch in the journal, whether it took one book or every book found. "
+            "Type undo and the first row names the last batch; ↩ reverses it.",
+            "Undoing To the nook deletes the copy, and the library still has the book. A book that was moved goes back, "
+            "with its KOReader sidecar. A genre, a stamp and a cover are taken back the same way.",
+            "What went to the trash comes back from it. Empty the trash is the one action that cannot be undone.",
+        ),
+        (
+            ("undo ↩", "reverses the last batch"),
+            ("und", "the row that names the last batch, nothing undone yet"),
+        ),
+    ),
+    Topic(
+        "The index",
+        "the list is the device as the last update found it · an update runs in the background, by itself when the index is old",
+        (
+            "Typing never reads the device, so the list answers at once even when the card is asleep. "
+            "Between updates the rows say what the last update found; ↩ on a book reads the device as it is.",
+            "Type update, refresh or index and ↩ Update the index to read every place again. It runs in the background: "
+            "a thin bar under the field fills, with N of M checked beside it. "
+            "A search typed when the index is more than ten minutes old starts an update by itself.",
+            "A book removed on the reader stays in the list until the next update. ↩ on it finds the file gone, and its menu "
+            "starts with To the nook, which brings it again from the library or the vault, or with Update the index "
+            "when there is no other copy.",
+            "Reading progress, new genre folders and suggested genres are all read at an update.",
+        ),
+        (
+            ("upd ↩", "reads every place again, in the background"),
+            ("+nook", "the nook as the last update found it"),
+        ),
+    ),
+    Topic(
+        "Inside the stats",
+        "counts per place, and bars for what you are reading, books finished per month, genres and formats · type there to count a search",
+        (
+            "Type stats or statistics and ↩ Stats. The rows count the books in each place and say when each was last updated; "
+            "the side pane draws the bars.",
+            "Move to nook, vault or library and the bars narrow to that place. → on one of them types its filter.",
+            "Type words or filters there and the list becomes the books found, while the bars count every one of them, "
+            "not only the 40 listed. ↩ and ⇧↩ work on them as in a search.",
+        ),
+        (
+            ("sts ↩", "the stats, with bars in the side pane"),
+            ("sts ↩ +vault delany", "the Delany in the vault, counted by genre and format"),
+        ),
+    ),
+    Topic(
+        "Spellings · Names · Models",
+        "one spelling per writer and per genre · with a chat model server set, its unsure titles and authors, and which model answers",
+        (
+            "Type spellings, standard or std for Spellings: writers and genres spelled in ways that look like one. "
+            "An update merges the safe ones by itself, such as case, word order and accents, and lists the rest here. "
+            "↩ makes the offered spelling the standard, ⌘↩ picks another or keeps them apart, and Accept N takes them all.",
+            "A writer spelled in two scripts is offered as a link: either name then finds every edition, and each book keeps its own.",
+            "Names and Models are there once Chat model server is set in the workflow's configuration. "
+            "Type name or names for the titles and authors the model is unsure of; ↩ accepts one. "
+            "Type model or models for what the server serves; ↩ uses that model.",
+            "Everything else works without a model, and the model never moves a file.",
+        ),
+        (
+            ("spell ↩", "spellings of one writer or genre that look alike"),
+            ("names ↩", "the model's unsure titles and authors"),
+            ("models ↩", "what the chat model server serves"),
         ),
     ),
     Topic(
@@ -131,87 +354,13 @@ TOPICS = (
         ),
     ),
     Topic(
-        "Genres",
-        "the vault is laid out by genre: pick one with ⌘↩, accept the suggested ones, or give one to everything a search found",
-        (
-            "A genre is the first two folder levels of the vault: fiction/sci-fi. The picker offers the genres found there "
-            "and the ones listed in the workflow's configuration, the suggested one first. Type to narrow them or to name a new one.",
-            "Only genres you set are searchable. A book with a guess shows it with a question mark, and ⇧↩ offers to accept them all.",
-        ),
-        (
-            ("+untagged ⇧↩", "Tag all N without a genre…, or Accept N suggested genres"),
-            ("pohl ⇧↩ genre ↩", "Genre for all N…: one genre for every Pohl, tagged or not"),
-            ("dhalgren ⌘↩ sci ↩", "picks the genre that has sci in it"),
-        ),
-    ),
-    Topic(
-        "Dictionary",
-        "a nook book gets a who-is-who dictionary in KOReader, made from its own text · Dictionary… in the menu chooses its sources",
-        (
-            "When a book goes to the nook, kobold looks its people up on Wikidata and keeps the ones its text names. "
-            "Long-press a name in KOReader and it says who that is, by kinship to the narrator when there is one.",
-            "Dictionary… lists what the dictionary can be made from. Each Wikidata work of the book's title, the "
-            "author's own switched on. The Wikipedia article of each, which explains the people, places and things "
-            "it links to that nothing else has explained. A fan wiki of the book's world, switched off because its "
-            "first sentences may give the plot away. And each file of the companions folder named after the "
-            "book, a glossary or a StarDict dictionary you downloaded. ↩ switches a source on or off, and the first "
-            "row makes the dictionary from those that are on. The choice is kept for the book, and after a build "
-            "each source says how many entries it gave. "
-            "The dictionary is kept in the book's sidecar and travels with it; "
-            "the firstmention plugin in KOReader puts it to use, and the side pane says when it has.",
-            "A chat model can be asked which person an unclaimed name means, when Let the chat model guess names is on. "
-            "It is off unless you turn it on: the guesses are marked as such and are often wrong.",
-        ),
-        (
-            ("+nook ↩ dict ↩", "the sources for the first nook book's dictionary"),
-            ("+nook ⇧↩ dict ↩", "Make their dictionaries, for every nook book"),
-        ),
-    ),
-    Topic(
-        "Covers",
-        "Cover… in a book's menu offers covers from Open Library, Wikipedia and your folder · for a whole search it fills in missing ones",
-        (
-            "Cover… lists the covers of the book's editions in Open Library, those in the book's own language first, each "
-            "with its publisher, year and language; then the pictures of the Wikipedia pages "
-            "that title finds (the Ukrainian and Russian ones too for a Cyrillic title), and the newest pictures of your "
-            "covers folder when one is set. A Wikipedia picture may be a film poster: its row says which page it is from. "
-            "Each row shows its picture and size; ↩ puts it into the epub or fb2 on the reader, "
-            "in place of the cover it had. A pdf, djvu or mobi is not rewritten: its picture goes beside it as cover.jpg in "
-            "the book's sidecar, where KOReader takes it for the cover. Undo puts everything back as it was.",
-            "For every book of a search, Find covers looks only at books with no cover or a poor one: smaller than 300 pixels "
-            "on its long side, or not book-shaped. It takes a picture only when Open Library's title and author agree with the "
-            "book's, and leaves the rest to you. A pdf shows its first page, which cannot be judged, so pdfs are left to Cover….",
-            "KOReader remembers covers it has shown: long-press the book in its file browser and refresh the cached book "
-            "information to see the new one.",
-        ),
-        (
-            ("dhalgren ↩ cov ↩", "the covers on offer for Dhalgren"),
-            ("+nook ⇧↩ cov ↩", "Find covers for the nook books that lack a good one"),
-        ),
-    ),
-    Topic(
-        "Tidy · Fix · the trash",
-        "Fix moves a vault book to its home; tidy lists that for the whole device, with copies and junk sent to a trash you can undo",
-        (
-            "Fix in a book's menu moves it to genre / author / series under its canonical name. Type tidy for the whole device: "
-            "one step a row with its reason, Apply N on top. ↩ on a step runs that one alone.",
-            "Of several copies of a title the best stays and the rest go to the trash, "
-            "a hidden folder on the device that undo can bring back from. "
-            "Empty the trash is the one action that cannot be undone.",
-        ),
-        (
-            ("tidy ↩", "what tidying would do, nothing moved yet"),
-            ("delany +vault ⇧↩ fix ↩", "fixes the places and names of the Delany in the vault"),
-            ("undo ↩", "brings back what the last batch moved or trashed"),
-        ),
-    ),
-    Topic(
         "→ on a row",
         "puts it in the field: a book becomes a search for its title, an action opens, a place in the stats becomes its filter",
         (
             "→ takes the selected row into the field. A book becomes a search for its title, with the +filters already typed kept, "
             "which is a quick way to see its other copies and editions.",
-            "On an action row → opens it, as ↩ does. In the stats, → on nook, vault or library types its filter.",
+            "On an action that opens a list → opens it, as ↩ does. In the stats, → on nook, vault or library types its filter.",
+            "The caret no longer steps right with →; ⌥→ and ⌘→ still move it.",
         ),
         (
             ("delany →", "the field becomes the title of the first Delany"),
@@ -219,20 +368,41 @@ TOPICS = (
         ),
     ),
     Topic(
-        "⎋",
-        "back to the search from a list such as this one",
+        "↑ ↓ · ⎋",
+        "move through the list, ⌘↑ ⌘↓ jump to its ends · ⎋ goes back to the search a list was opened from",
         (
+            "↑ ↓ move through the list, and ⌘↑ ⌘↓ jump to its first and last row.",
             "⎋ leaves a menu, a picker, the help or an article for the search it was opened from, with the field as it was. "
             "In a search it closes the window.",
         ),
-        (("help ↩ ⎋", "the help, and back to an empty search"),),
+        (
+            ("help ↩ ⎋", "the help, and back to an empty search"),
+            ("⌘↓", "the last row of the list"),
+        ),
+    ),
+    Topic(
+        "update, undo, stats, tidy, spellings, names, models, like, random",
+        "what needs no book: type one, even roughly, and it is the first row",
+        (
+            "These need no book. Type the name, even roughly (upd, sts, spell), and it is the first row, above the books the word finds. "
+            "↩ runs it or opens its list. With a second word or a filter in the field it is an ordinary search again.",
+            "Update the index and Undo run at once. Stats, Tidy the device, Spellings, Names, Models and More like the last book "
+            "open a list; typing there narrows it, and ⎋ goes back.",
+            "Type random or rnd for Random books: ten to stumble upon.",
+            "Each of them is also a row of this help, under the lines.",
+        ),
+        (
+            ("upd ↩", "reads every place again, in the background"),
+            ("sts ↩", "the stats, with bars in the side pane"),
+            ("rnd ↩", "ten random books"),
+        ),
     ),
     Topic(
         "help or ?",
         "this list: type to narrow it · ↩ on a line opens its article, with examples · ? word in the search brings the lines on that word",
         (
-            "Every line here that is not an action has an article: a few paragraphs in the side pane and examples as rows. "
-            "↩ on the line opens it, and ⎋ goes back to the same lines.",
+            "Type help, keys or ? and ↩ Help. Every line here that is not an action has an article: "
+            "a few paragraphs in the side pane and examples as rows. ↩ on the line opens it, and ⎋ goes back to the same lines.",
             "Typing narrows the help to the lines that hold every word. Typing over an article searches the help again.",
             "In the search, ? and a word puts the help lines on that word above the books.",
         ),
@@ -240,20 +410,6 @@ TOPICS = (
             ("? ↩", "the help"),
             ("? genre", "the help lines that mention a genre, above the list"),
             ("help ↩ nook", "the help narrowed to the lines about the nook"),
-        ),
-    ),
-    Topic(
-        "update, undo, stats, tidy, spellings, names, models, random",
-        "type one, even roughly, and it is the first row",
-        (
-            "These need no book. Type the name, even roughly (upd, sts, spell), and it is the first row, above the books the word finds. "
-            "↩ runs it or opens its list.",
-            "Each of them is also a row of this help, under the lines.",
-        ),
-        (
-            ("upd ↩", "reads every place again, in the background"),
-            ("sts ↩", "the stats, with bars in the side pane"),
-            ("spell ↩", "spellings of one writer or genre that look alike"),
         ),
     ),
 )
