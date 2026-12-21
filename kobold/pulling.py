@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import filecmp
 import json
 import os
 import shutil
 import sys
 from collections.abc import Iterator
+from itertools import takewhile
 from pathlib import Path
 from typing import NamedTuple
 
@@ -41,6 +43,19 @@ def trash_folder() -> str:
 def numbered(path: str, number: int) -> str:
     stem, extension = os.path.splitext(path)
     return path if number == 1 else f"{stem} ({number}){extension}"
+
+
+def taken(path: str) -> list:
+    names = (numbered(path, number) for number in range(1, 10_000))
+    return list(takewhile(os.path.lexists, names))
+
+
+def is_the_same_file(one: str, other: str) -> bool:
+    return os.path.isfile(other) and filecmp.cmp(one, other, shallow=False)
+
+
+def is_copied_already(source: str, target: str) -> bool:
+    return any(is_the_same_file(source, standing) for standing in taken(target))
 
 
 def free(path: str) -> str:
@@ -228,7 +243,7 @@ def lacking(founds, held: set, shelf: Shelf) -> list:
 
 def kept(found, locator: str, shelf: Shelf, ctx) -> Change | None:
     target = place_for(found.entity, locator, shelf, ctx)
-    if not target or holds(shelf, found.entity.id):
+    if not target or holds(shelf, found.entity.id) or is_copied_already(locator, target):
         return None
     landed = copied(locator, target)
     shelf.shelved[found.entity.id] = landed
