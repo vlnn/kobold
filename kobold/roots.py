@@ -8,6 +8,7 @@ from kobold.timing import timed_call
 
 ROOT_SETTING = "KOBOLD_ROOT"
 SOURCES_SETTING = "KOBOLD_SOURCES"
+INBOXES_SETTING = "KOBOLD_INBOXES"
 NEW_NOOK = "Nook"
 
 
@@ -54,11 +55,36 @@ class vault_of(NamedTuple):
         return [os.path.join(device, name) for name in top_folders(device) if is_vault_folder(name)]
 
 
-class library_of(NamedTuple):
+def folders_in(value: str) -> list:
+    named = (os.path.normpath(os.path.expanduser(part.strip())) for part in value.split(":") if part.strip())
+    return list(dict.fromkeys(named))
+
+
+def is_inside(path: str, folder: str) -> bool:
+    return path == folder or path.startswith(folder.rstrip(os.sep) + os.sep)
+
+
+def library_home(ctx, setting: str) -> str:
+    return next(iter(folders_in(ctx.setting(setting))), "")
+
+
+class inboxes_of(NamedTuple):
+    library: str
     setting: str
 
     def __call__(self, ctx) -> list:
-        return [os.path.expanduser(part.strip()) for part in ctx.setting(self.setting).split(":") if part.strip()]
+        home = library_home(ctx, self.library)
+        return [folder for folder in folders_in(ctx.setting(self.setting)) if folder != home] if home else []
+
+
+class library_of(NamedTuple):
+    setting: str
+    inboxes: str
+
+    def __call__(self, ctx) -> list:
+        home = library_home(ctx, self.setting)
+        apart = [folder for folder in inboxes_of(self.setting, self.inboxes)(ctx) if not is_inside(folder, home)]
+        return [home, *apart] if home else []
 
 
 def parent_is_dir(root: str) -> bool:

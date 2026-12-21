@@ -12,9 +12,15 @@ description = "The folder that is, or syncs with, your e-reader, e.g. ~/Books/ko
 
 [[configuration]]
 variable = "KOBOLD_SOURCES"
-label = "Library folders"
+label = "Library folder"
 type = "text"
-description = "Where books arrive, separated by ':', e.g. ~/Calibre Library:~/Downloads"
+description = "The one folder your books are kept in, e.g. ~/Books. Kobold reads it and files what the folders below bring into it."
+
+[[configuration]]
+variable = "KOBOLD_INBOXES"
+label = "Folders that feed the library"
+type = "text"
+description = "Optional. Where books arrive, separated by ':', e.g. ~/Downloads. Every update moves their books into the library folder, under the author's name; a book the library already holds goes to the Trash. Undo takes the last pull back."
 
 [[configuration]]
 variable = "KOBOLD_GENRES"

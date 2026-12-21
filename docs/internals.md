@@ -21,7 +21,7 @@ Nothing on the device. Alfred runs `kb` afresh for every key, and a card or disk
 
 - **Where the nook and the vault folders are, and that they are reachable**, is what the last update recorded in the index, as long as that update reached all of them. An update that found the device missing records that too, and then every keystroke looks for it, so plugging it in shows at once; a missing device answers immediately.
 - **Each nook book's progress, the vault's genre folders and KOReader's last book** (the seed of **More like the last book**) are noted by every update in `seen.json` in the cache folder, and read from there while the device is left asleep. Clearing the cache leaves rows without progress until the next update.
-- **The library folders** are looked at on every keystroke as before; they are on the Mac's own disk.
+- **The library folder and the folders that feed it** are looked at on every keystroke as before; they are on the Mac's own disk.
 
 A book removed on the reader stays in the list as a nook book until the next update, since the list does not look at the card. Opening its menu does look, once: when the file is gone and the nook is there, the menu leads with **To the nook** for a book the vault or the library still has, and with **Update the index** for a book with no other copy, and leaves out what needs the file. The same check stands behind a ↩ that would open the book directly. **To the nook** itself checks the file too, so it copies again over a stale index. A sidecar the reader left behind is kept, and a dictionary in it is replaced only when a new one was made.
 
@@ -85,9 +85,13 @@ Two races are closed in the script. Searches run in the background, so each clai
 
 `workflow/assemble.py` builds what is released: hoard's bundle, plus the window bundle, a `kb` keyword that opens it, the old list moved to `kbc`, and every workflow setting exported to the window's scripts.
 
+## Feeding the library
+
+`KIND.gather` names the `pull` verb (`kobold.pulling`), and hoard runs it at the start of every asked-for update, before the storages are read, with the index as the last update left it. The library storage is the library folder and then the feeding folders, so a book that waits in one is listed where it is. The verb walks each feeding folder itself: a file the index knows is filed from its indexed title and author, corrected names included; a new one is read once. Files are moved with `shutil.move`, so a library on another volume works, and never through hoard's steps, which stay inside the device. The changes go into the journal under `pull`; its undo moves the files back and writes their paths to `held-back.json`, which the next pull reads.
+
 ## Where things are
 
-Alfred's workflow data folder, `~/Library/Application Support/Alfred/Workflow Data/com.anokhin.kobold`, holds `kobold.sqlite`: the index (what kobold reads back from it is in `kobold.index`), your genres, the standard spellings, the model's answers and the last 300 exchanges with it, the vectors and the undo journal, `opened.json`: the books opened from the window, `runs.json`: when each update ran, and `kobold-rules.sqlite`: each book's subjects and the genre rules learned from your picks. Both survive workflow updates and cache clears. The cache folder, `~/Library/Caches/com.runningwithcrayons.Alfred/Workflow Data/com.anokhin.kobold`, holds the covers, `seen.json` and `worker.log`, where background updates and model passes write what went wrong.
+Alfred's workflow data folder, `~/Library/Application Support/Alfred/Workflow Data/com.anokhin.kobold`, holds `kobold.sqlite`: the index (what kobold reads back from it is in `kobold.index`), your genres, the standard spellings, the model's answers and the last 300 exchanges with it, the vectors and the undo journal, `opened.json`: the books opened from the window, `runs.json`: when each update ran, `held-back.json`: the files an undone pull left where they arrived, and `kobold-rules.sqlite`: each book's subjects and the genre rules learned from your picks. Both survive workflow updates and cache clears. The cache folder, `~/Library/Caches/com.runningwithcrayons.Alfred/Workflow Data/com.anokhin.kobold`, holds the covers, `seen.json` and `worker.log`, where background updates and model passes write what went wrong.
 
 **Upgrading from 0.5:** 0.6 is kobold rebuilt on hoard. **Device root** and **Library folders** carry over; the first update builds the new index. Not carried over: genres from `catalogue.tsv` (vault books get theirs from their folders again, nook books need one set), the model's answers and vectors, and the model settings, which are now **Chat model server**, **Embeddings server** and their keys. `books.db`, `oracle.tsv`, `oracle.log`, `vectors.db`, `journal.jsonl` and `covers/` in the data folder are no longer read; delete them when you like. Gone for now: `kb catalogue`, `kb classify` (use `kb tag`), the `kbi` keyword (use `kb lib`), searching by folder, path, subject or language, the green nook frame and pdf thumbnails.
 
@@ -97,7 +101,8 @@ The workflow is hoard's command line with the kobold kind, so the same commands 
 
 ```
 export KOBOLD_ROOT=/Volumes/Transcend/kobo
-export KOBOLD_SOURCES="$HOME/Calibre Library:$HOME/Downloads"
+export KOBOLD_SOURCES="$HOME/Books"
+export KOBOLD_INBOXES="$HOME/Downloads"
 export alfred_workflow_data="$HOME/Library/Application Support/Alfred/Workflow Data/com.anokhin.kobold"
 export alfred_workflow_cache="$HOME/Library/Caches/com.runningwithcrayons.Alfred/Workflow Data/com.anokhin.kobold"
 uv run python -m hoard kobold update
