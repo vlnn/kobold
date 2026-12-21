@@ -169,7 +169,8 @@ TOPICS = (
     ),
     Topic(
         "The library and the folders that feed it",
-        "one folder holds your books · other folders, Downloads say, can feed it: every update moves their books in, under the author",
+        "one folder holds your books · other folders, Downloads say, can feed it: every update moves their books in, under the author · "
+        "it can keep a copy of every vault book too",
         (
             "The library is one folder, set as Library folder in the workflow's configuration. "
             "Kobold reads it and copies from it; a book there is never rewritten.",
@@ -179,13 +180,17 @@ TOPICS = (
             "A book the library already holds goes to the Mac's Trash instead. A book without an author waits where it arrived, "
             "listed as a library book, until it has one. Unfinished downloads and files that are not books are left alone, "
             "and so are the library and the device when they lie inside such a folder.",
-            "What one update pulled is one batch. Undo puts every file back where it arrived, "
-            "and those files are then left there until they are renamed or moved.",
+            "With Keep vault books in the library on, every update also copies into the library each vault book it lacks, "
+            "filed the same way, so the library holds whatever the reader does. The vault keeps its files, "
+            "and nook books are not copied until they are finished.",
+            "What one update pulled and copied is one batch. Undo puts every file back where it arrived and takes the copies out, "
+            "and those books are then left alone until their files are renamed or moved.",
         ),
         (
             ("upd ↩", "pulls what arrived, then reads every place again"),
             ("undo ↩", "Undo Pull into the library: the files go back, and stay"),
             ("+library", "the library, and what still waits in the folders that feed it"),
+            ("+vault -library", "vault books the library lacks: none, once the vault is kept there"),
         ),
     ),
     Topic(

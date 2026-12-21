@@ -23,6 +23,13 @@ type = "text"
 description = "Optional. Where books arrive, separated by ':', e.g. ~/Downloads. Every update moves their books into the library folder, under the author's name; a book the library already holds goes to the Trash. Undo takes the last pull back."
 
 [[configuration]]
+variable = "KOBOLD_KEEP_VAULT"
+label = "Keep vault books in the library"
+type = "checkbox"
+default = false
+description = "Every update copies into the library folder each vault book the library lacks, under the author's name, so the library holds whatever the reader does. The vault keeps its files. Undo takes the copies out again."
+
+[[configuration]]
 variable = "KOBOLD_GENRES"
 label = "Genres"
 type = "lines"

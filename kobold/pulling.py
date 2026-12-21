@@ -8,17 +8,19 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
+from hoard.alfred.settings import is_on
 from hoard.contract import Change
 
 from kobold.naming import author_folder, canonical_name, fat_safe, known_authors
 from kobold.paths import SIDECAR_SUFFIX
-from kobold.places import LIBRARY
+from kobold.places import LIBRARY, VAULT, is_unfinished
 from kobold.reading import read_library_book, wanted
 from kobold.roots import INBOXES_SETTING, SOURCES_SETTING, device_root, inboxes_of, is_inside
 from kobold.vault import vault_folders
-from kobold.verbs import book_row
+from kobold.verbs import book_row, reachable
 
-PULLED, SPARED = "pull", "spare"
+PULLED, SPARED, KEPT = "pull", "spare", "keep"
+KEEP_VAULT = "KOBOLD_KEEP_VAULT"
 HELD = "held-back.json"
 AUTHORS = "authors"
 SEVERAL = "; "
@@ -52,6 +54,13 @@ def moved(source: str, target: str) -> str:
     return landing
 
 
+def copied(source: str, target: str) -> str:
+    landing = free(target)
+    os.makedirs(os.path.dirname(landing), exist_ok=True)
+    shutil.copy2(source, landing)
+    return landing
+
+
 def is_emptied(folder: str) -> bool:
     return os.path.isdir(folder) and not [name for name in os.listdir(folder) if name != FINDER_NOTES]
 
@@ -79,9 +88,13 @@ def hold_back(paths: set, ctx) -> None:
         json.dump(sorted(paths), handle, ensure_ascii=False)
 
 
-def still_held(ctx) -> set:
+def is_away(path: str, places: list) -> bool:
+    return any(is_inside(path, place) and not os.path.isdir(place) for place in places)
+
+
+def still_held(ctx, places: list) -> set:
     held = held_back(ctx)
-    waiting = {path for path in held if os.path.lexists(path)}
+    waiting = {path for path in held if os.path.lexists(path) or is_away(path, places)}
     if waiting != held:
         hold_back(waiting, ctx)
     return waiting
@@ -151,9 +164,9 @@ def brought(path: str, shelf: Shelf, ctx) -> Change | None:
     return filed(entity, path, target, shelf) if target else None
 
 
-def attempted(path: str, shelf: Shelf, ctx) -> Change | None:
+def attempted(path: str, work) -> Change | None:
     try:
-        return brought(path, shelf, ctx)
+        return work()
     except OSError as error:
         print(f"pull: {path}: {error!r}", file=sys.stderr)
         return None
@@ -189,7 +202,7 @@ def feeds(inbox: str, home: str, ctx) -> bool:
 
 def pulled_from(inbox: str, kept: tuple, held: set, shelf: Shelf, ctx) -> list:
     waiting = [path for path in arrivals(inbox, kept) if path not in held]
-    changes = [change for change in (attempted(path, shelf, ctx) for path in waiting) if change]
+    changes = [change for change in (attempted(path, lambda path=path: brought(path, shelf, ctx)) for path in waiting) if change]
     for change in changes:
         pruned(os.path.dirname(change.before), inbox)
     return changes
@@ -199,13 +212,46 @@ def home_of(ctx) -> str:
     return next(iter(ctx.roots_of(LIBRARY)), "")
 
 
+def keeps_the_vault(ctx) -> bool:
+    return is_on(ctx.setting(KEEP_VAULT, "0"))
+
+
+def vault_file(found) -> str:
+    locator = reachable(found, VAULT) or ""
+    return locator if os.path.isfile(locator) and not is_unfinished(found) else ""
+
+
+def lacking(founds, held: set, shelf: Shelf) -> list:
+    on_the_device = ((found, vault_file(found)) for found in founds)
+    return [(found, locator) for found, locator in on_the_device if locator and locator not in held and not holds(shelf, found.entity.id)]
+
+
+def kept(found, locator: str, shelf: Shelf, ctx) -> Change | None:
+    target = place_for(found.entity, locator, shelf, ctx)
+    if not target or holds(shelf, found.entity.id):
+        return None
+    landed = copied(locator, target)
+    shelf.shelved[found.entity.id] = landed
+    return Change(found.entity.id, KEPT, locator, landed)
+
+
+def kept_from_the_vault(founds, held: set, shelf: Shelf, ctx) -> list:
+    wanted_here = lacking(founds, held, shelf) if keeps_the_vault(ctx) else []
+    made = (attempted(locator, lambda found=found, locator=locator: kept(found, locator, shelf, ctx)) for found, locator in wanted_here)
+    return [change for change in made if change]
+
+
 def pull(founds, ctx) -> list:
     home = home_of(ctx)
-    feeding = [inbox for inbox in inboxes_of(SOURCES_SETTING, INBOXES_SETTING)(ctx) if feeds(inbox, home, ctx)]
-    if not feeding or not os.path.isdir(home):
+    if not os.path.isdir(home):
         return []
-    kept, held, shelf = kept_apart(home, ctx), still_held(ctx), shelf_of(founds, home, feeding, ctx)
-    return [change for inbox in feeding for change in pulled_from(inbox, kept, held, shelf, ctx)]
+    feeding = [inbox for inbox in inboxes_of(SOURCES_SETTING, INBOXES_SETTING)(ctx) if feeds(inbox, home, ctx)]
+    if not feeding and not keeps_the_vault(ctx):
+        return []
+    kept_out, held = kept_apart(home, ctx), still_held(ctx, [*feeding, device_root(ctx)])
+    shelf = shelf_of(founds, home, feeding, ctx)
+    arrived = [change for inbox in feeding for change in pulled_from(inbox, kept_out, held, shelf, ctx)]
+    return arrived + kept_from_the_vault(founds, held, shelf, ctx)
 
 
 def can_go_back(change) -> bool:
@@ -222,7 +268,18 @@ def put_back(change, home: str) -> bool:
     return True
 
 
+def taken_out(change, home: str) -> bool:
+    if os.path.isfile(change.after):
+        os.remove(change.after)
+        pruned(os.path.dirname(change.after), home)
+    return True
+
+
+def reversed_one(change, home: str) -> bool:
+    return taken_out(change, home) if change.kind_of_change == KEPT else put_back(change, home)
+
+
 def undo(changes, ctx) -> None:
     home = home_of(ctx)
-    back = {change.before for change in reversed(list(changes)) if put_back(change, home)}
+    back = {change.before for change in reversed(list(changes)) if reversed_one(change, home)}
     hold_back(held_back(ctx) | back, ctx)
