@@ -193,7 +193,7 @@ and it is in `01_Fiction/02_Sci-Fi/Delany, Samuel R./`. A nook book without a ge
 
 **Fix** in a book's menu moves that book to its home; ⇧↩ · **Fix places and names** does it for the books a search found. For the whole device type `tidy` and ↩ **Tidy the device**: it lists what tidying would do, one row per step with its reason — `Delany, Samuel R - Dhalgren (1975).epub · relocate + rename · from dhalgren.epub` — under **Apply N**. ↩ on that row runs them all; ↩ on one row runs that step alone; words typed there narrow the list to matching books. The steps:
 
-- every vault book with a genre and an author moves to its home, `genre / Author / Series / canonical name`. The nook is never touched: books there are being read;
+- every vault book with a genre and an author moves to its home, `genre / Author / Series / canonical name`. The nook is never touched: books there are being read. A card does not tell `ANDERSON, POUL` from `Anderson, Poul`, so two such spellings are one folder: it takes the spelling most of its books ask for, and a single book fixed or finished alone joins the folder as it stands;
 - of several copies of a title the best stays (the nook copy, then complete, in a genre folder, epub > fb2 > mobi > azw3 > azw > pdf > djvu, newest, largest) and the rest go to `_dups/` inside the trash, mirroring their path;
 - identical copies and files that are not books (`FSCK*`, `.zip`, `.txt`, empty folders) go to the trash, mirroring their path. Junk is only swept from **Tidy the device**, never from a book's menu.
 

@@ -220,7 +220,8 @@ TOPICS = (
         "all of it goes to a trash that undo brings back from",
         (
             "Fix its place and name moves a vault book to genre / author / series under its canonical name. "
-            "The nook is never touched: the books there are being read.",
+            "The nook is never touched: the books there are being read. A folder is one folder however its name is capitalised "
+            "or accented: it keeps the spelling most of its books ask for, and one book alone never renames it.",
             "Remove sends the device copies of a book to the trash when the library still holds it, or when it is an unfinished "
             "download. The only copy of a book stays where it is. A book whose library folder is gone is forgotten instead.",
             "Type tidy, fix or trash for Tidy the device: one step a row with its reason, Apply N on top. "

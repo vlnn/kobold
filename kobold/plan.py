@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from collections import Counter
+import unicodedata
+from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -88,13 +89,58 @@ def home_of(row: Placed, genre_of: GenreOf, shape: Shape) -> str:
     return destination(row, genre_of(row), shape.layout, shape.series_counts[series_key(row.series)])
 
 
-def desired(rows: list[Placed], genre_of: GenreOf, folders: frozenset[str] = frozenset()) -> dict[str, str]:
+def folded(path: str) -> str:
+    return unicodedata.normalize("NFC", path).casefold()
+
+
+def leading_paths(folder: str) -> list[str]:
+    parts = folder.split("/")
+    return ["/".join(parts[:depth]) for depth in range(1, len(parts) + 1)]
+
+
+def named_in(folders: Counter) -> dict[str, Counter]:
+    used: dict[str, Counter] = defaultdict(Counter)
+    for folder, books in folders.items():
+        for path in leading_paths(folder):
+            used[folded(path)][path.rsplit("/", 1)[-1]] += books
+    return used
+
+
+def agreed(wanted: Counter, stands: Counter) -> str:
+    votes = wanted + stands
+    return min(votes, key=lambda name: (-votes[name], name not in stands, name.isupper(), name))
+
+
+def spelling_of(wanted: Counter, standing: Counter) -> dict[str, str]:
+    asked, stands = named_in(wanted), named_in(standing)
+    return {path: agreed(asked[path], stands[path]) for path in asked}
+
+
+def in_agreed_spelling(folder: str, spelling: dict[str, str]) -> str:
+    return "/".join(spelling[folded(path)] for path in leading_paths(folder))
+
+
+def in_one_spelling(homes: dict[str, str], standing: Counter | None = None) -> dict[str, str]:
+    split = {src: dst.rpartition("/") for src, dst in homes.items()}
+    spelling = spelling_of(Counter(folder for folder, _, _ in split.values()), standing or Counter())
+    return {src: f"{in_agreed_spelling(folder, spelling)}/{name}" for src, (folder, _, name) in split.items()}
+
+
+def spelled_as_it_stands(home: str, standing: Counter) -> str:
+    return in_one_spelling({home: home}, standing)[home]
+
+
+def desired(
+    rows: list[Placed], genre_of: GenreOf, folders: frozenset[str] = frozenset(), standing: Counter | None = None
+) -> dict[str, str]:
     shape = shape_of(rows, folders)
-    return {r.rel_path: home_of(r, genre_of, shape) for r in rows if wants_home(r, genre_of)}
+    return in_one_spelling({r.rel_path: home_of(r, genre_of, shape) for r in rows if wants_home(r, genre_of)}, standing)
 
 
-def relocations(rows: list[Placed], genre_of: GenreOf, settled: set[str], folders: frozenset[str] = frozenset()) -> list[Operation]:
-    wanted = {src: dst for src, dst in desired(rows, genre_of, folders).items() if src not in settled}
+def relocations(
+    rows: list[Placed], genre_of: GenreOf, settled: set[str], folders: frozenset[str] = frozenset(), standing: Counter | None = None
+) -> list[Operation]:
+    wanted = {src: dst for src, dst in desired(rows, genre_of, folders, standing).items() if src not in settled}
     moving = {src for src, dst in wanted.items() if src != dst}
     occupied = {r.rel_path: r.rel_path for r in rows if r.rel_path not in moving}
     ops = []
@@ -108,8 +154,14 @@ def relocations(rows: list[Placed], genre_of: GenreOf, settled: set[str], folder
     return ops
 
 
-def plan(rows: list[Placed], findings: list[Finding], genre_of: GenreOf, folders: frozenset[str] = frozenset()) -> list[Operation]:
+def plan(
+    rows: list[Placed],
+    findings: list[Finding],
+    genre_of: GenreOf,
+    folders: frozenset[str] = frozenset(),
+    standing: Counter | None = None,
+) -> list[Operation]:
     by_path = {r.rel_path: r for r in rows}
     ops = set_aside_duplicates(findings, by_path)
     settled = {o.src for o in ops}
-    return ops + relocations(rows, genre_of, settled, folders=folders)
+    return ops + relocations(rows, genre_of, settled, folders=folders, standing=standing)

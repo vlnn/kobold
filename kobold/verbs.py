@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path, PurePosixPath
@@ -27,12 +28,12 @@ from kobold.places import (
     on_device,
     stampable,
 )
-from kobold.plan import DUPS, EXECUTABLE, plan
+from kobold.plan import DUPS, EXECUTABLE, plan, spelled_as_it_stands
 from kobold.roots import device_root
 from kobold.scan import PARTIAL_SUFFIX, book_format, iter_junk
 from kobold.shelf import normalize_title
 from kobold.stamp import SUBJECTS, stamp_one, unstamp, wanted_on_done
-from kobold.vault import vault_folders, vault_names
+from kobold.vault import books_by_folder, vault_folders, vault_names
 
 
 def reachable(found, place: str) -> str | None:
@@ -117,6 +118,11 @@ def home_of(found, nook: str, layout, names: list[str]) -> str:
     return destination(row, genre, layout, series_count(row, names))
 
 
+def home_as_it_stands(found, nook: str, layout, names: list[str], ctx) -> str:
+    home = home_of(found, nook, layout, names)
+    return spelled_as_it_stands(home, books_by_folder(ctx)) if home else ""
+
+
 def filed(found, home: str, ctx, root: Path) -> list[Change]:
     if not (wanted_on_done(ctx) and stampable(found)):
         return []
@@ -125,7 +131,7 @@ def filed(found, home: str, ctx, root: Path) -> list[Change]:
 
 def finish(found, ctx, root: Path, layout, names: list[str]) -> list[Change]:
     nook = reachable(found, NOOK)
-    home = home_of(found, nook, layout, names) if nook else ""
+    home = home_as_it_stands(found, nook, layout, names, ctx) if nook else ""
     if not home:
         return []
     changes = carried_out([Step("move", found.entity.id, nook, str(root / home), "finished")], ctx)
@@ -180,9 +186,13 @@ def genre_reader(founds, ctx) -> Callable[[Placed], str]:
     return lambda row: genre_of(ctx, tags.get(row.fingerprint, ""), row.folder)
 
 
+def books_left_out(rows: list[Placed], ctx) -> Counter:
+    return books_by_folder(ctx) - Counter(row.folder for row in rows if row.place == VAULT)
+
+
 def tidy_plan(founds, ctx, rows: list[Placed], root: Path) -> list[Operation]:
     findings = [*exact_duplicates(rows), *title_duplicates(rows)]
-    operations = plan(rows, findings, genre_reader(founds, ctx), frozenset(vault_folders(ctx)))
+    operations = plan(rows, findings, genre_reader(founds, ctx), frozenset(vault_folders(ctx)), books_left_out(rows, ctx))
     return [op for op in operations if op.kind in EXECUTABLE]
 
 
