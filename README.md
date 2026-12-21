@@ -10,7 +10,7 @@ Imagine you have a big library of ebooks, which in the real world means a folder
 
 You do not sort the library. You keep three places and let the tool move books between them:
 
-- the **library** — where books arrive: a Calibre folder, Downloads, a backup drive. Kobold only reads it.
+- the **library** — the one folder your books are kept in. Kobold reads it, and files into it what arrives in the folders you let feed it, Downloads say.
 - the **vault** — the folder tree on your e-reader (or the folder that syncs with it): `genre / Author, Name / Series / Author - Title (Year).epub`. Kobold keeps it tidy.
 - the **nook** — one folder on the e-reader with the handful of books you are reading right now. Nobody reads more than a few books at once; the nook is where they wait.
 
@@ -33,7 +33,7 @@ kb spellings ↩            →  Delany, Samuel R. ← S. R. Delany · one spell
 ## Install (three minutes)
 
 1. Grab `Kobold.alfredworkflow` from [Releases](https://github.com/vlnn/kobold/releases) (every push to `main` publishes a `latest` build, and a numbered one when the version in `pyproject.toml` is new) and double-click it. It needs Alfred 6 with the Powerpack: `kb` opens a window inside Alfred.
-2. In the workflow's configuration set **Device root** to the folder that is, or syncs with, your e-reader, e.g. `~/Books/kobo` (a Syncthing folder) or `/Volumes/Transcend/kobo` (the card itself). Set **Library folders** to where your books arrive, `~/Calibre Library:~/Downloads`, paths separated by `:`.
+2. In the workflow's configuration set **Device root** to the folder that is, or syncs with, your e-reader, e.g. `~/Books/kobo` (a Syncthing folder) or `/Volumes/Transcend/kobo` (the card itself). Set **Library folder** to the one folder your books are kept in, `~/Books` say. If books arrive somewhere else, name those folders in **Folders that feed the library**, `~/Downloads`, paths separated by `:`; [one library folder](#one-library-folder) says what happens to them.
 3. Type `kb update` and press ↩ on **Update the index**, the first row. The index is built in the background; `kb` shows *Updating the index… · N of M checked* until it is done. From then on the index refreshes itself: a `kb` typed more than ten minutes after the last update starts another in the background, so books that arrived since show up on their own.
 
 Nothing to install: the workflow bundles `kobold` and [hoard](https://github.com/vlnn/hoard), the library it is built on, and runs on macOS's own `/usr/bin/python3` (3.9+), no dependencies.
@@ -145,6 +145,28 @@ Type the name of one of these, even roughly (`upd`, `sts`, `spell`), and it is t
 | `help`, `?` | Help | the keys and filters, and all of the above as rows; type to narrow them, and ↩ on a line opens its article |
 
 **Help** is a list like the others. Every line that is not an action has an article: ↩ on the line puts a few paragraphs in the side pane and examples of what to type in the list, and ⎋ goes back to the same lines. Typing narrows the help to the lines that hold every word, and typing over an article searches the help again. In the search, `? genre` puts the help lines on that word above the books.
+
+## One library folder
+
+The library is one folder. Kobold reads it and copies from it, and a book there is never rewritten.
+
+Books seldom arrive there, though. **Folders that feed the library** names where they do, `~/Downloads` say, and every update, the one you ask for and the one `kb` starts by itself, moves their books into the library before it reads the places:
+
+```
+~/Downloads/babel-17.epub   →   ~/Books/Delany, Samuel R/Delany, Samuel R. - Babel-17 (1966).epub
+```
+
+- a book goes into its author's folder under its canonical name, the names the vault uses. One that would land on a different book of the same name gets a number;
+- a book the library already holds, the same text, goes to the Mac's Trash instead;
+- a book without an author waits where it arrived, listed as a library book, until **Names** or the model gives it one;
+- unfinished downloads (`.part`), hidden files and files that are not books are left alone. Books are pulled from subfolders too, and a subfolder the pull emptied is removed;
+- the library and the device are passed by when they lie inside a feeding folder, and a folder on the device feeds nothing.
+
+What one update pulled is one batch in the journal: **Undo** puts every file back where it arrived, the trashed copies too. Undoing means *no*: those files are then left where they are until they are renamed or moved.
+
+The pull writes into the library folder, so do not let folders feed a library another program keeps, Calibre's say: Calibre would not know the new files. With **Folders that feed the library** empty nothing is ever moved into the library.
+
+**Upgrading from 0.20:** **Library folders** used to take several folders. It is **Library folder** now and only the first one named is read; name the others under **Folders that feed the library** if their books should be moved in.
 
 ## Walkthrough 1: read a book
 

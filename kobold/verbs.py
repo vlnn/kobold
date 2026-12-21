@@ -44,19 +44,23 @@ def split_series(label: str) -> tuple[str, str]:
     return (series, index) if series else (label, "")
 
 
-def row_of(found, locator: str) -> Row:
-    authors, series_label, year, _ = found.entity.fields
+def book_row(entity, locator: str) -> Row:
+    authors, series_label, year, _ = entity.fields
     series, index = split_series(series_label)
     return Row(
-        title=found.entity.title,
+        title=entity.title,
         authors=authors,
         series=series,
         series_index=index,
         format=book_format(Path(locator)),
         partial=locator.endswith(PARTIAL_SUFFIX),
         year=year,
-        fingerprint=found.entity.id,
+        fingerprint=entity.id,
     )
+
+
+def row_of(found, locator: str) -> Row:
+    return book_row(found.entity, locator)
 
 
 def series_count(row: Row, names: list[str]) -> int:

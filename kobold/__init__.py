@@ -2,7 +2,7 @@ from hoard.contract import TAGS, Command, Kind, LocalVectors, Standardize, Stora
 
 from kobold import timing  # noqa: F401  registers the at-exit timing report
 from kobold.places import DEVICE, NOOK, coverable, default_verb, in_nook, removable, stampable
-from kobold.roots import ROOT_SETTING, SOURCES_SETTING, ground, library_of, nook_of, parent_is_dir, vault_of
+from kobold.roots import INBOXES_SETTING, ROOT_SETTING, SOURCES_SETTING, ground, library_of, nook_of, parent_is_dir, vault_of
 
 DEVICE_BOOK = lazy("kobold.reading", "read_device_book")
 UNDO = lazy("kobold.verbs", "undo")
@@ -18,7 +18,7 @@ KIND = Kind(
     storages=(
         Storage("nook", nook_of(ROOT_SETTING), DEVICE_BOOK, mounted=parent_is_dir, sleeps=True),
         Storage("vault", vault_of(ROOT_SETTING), DEVICE_BOOK, sleeps=True),
-        Storage("library", library_of(SOURCES_SETTING), lazy("kobold.reading", "read_library_book")),
+        Storage("library", library_of(SOURCES_SETTING, INBOXES_SETTING), lazy("kobold.reading", "read_library_book")),
     ),
     fields=("authors", "series", "year", "format"),
     evidence=lazy("kobold.reading", "evidence"),
@@ -33,7 +33,9 @@ KIND = Kind(
         "stamp": Verb("Stamp", lazy("kobold.stamp", "stamp"), lazy("kobold.stamp", "undo")),
         "explain": Verb("Dictionary", lazy("kobold.explain", "explain")),
         "cover": Verb("Cover", lazy("kobold.covers", "cover"), lazy("kobold.covers", "undo")),
+        "pull": Verb("Pull into the library", lazy("kobold.pulling", "pull"), lazy("kobold.pulling", "undo")),
     },
+    gather="pull",
     lint=lazy("kobold.verbs", "lint"),
     derive={"subjects": lazy("kobold.rules", "subjects")},
     suggest=lazy("kobold.rules", "suggest"),

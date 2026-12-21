@@ -168,6 +168,27 @@ TOPICS = (
         ),
     ),
     Topic(
+        "The library and the folders that feed it",
+        "one folder holds your books · other folders, Downloads say, can feed it: every update moves their books in, under the author",
+        (
+            "The library is one folder, set as Library folder in the workflow's configuration. "
+            "Kobold reads it and copies from it; a book there is never rewritten.",
+            "Folders that feed the library names the folders where books arrive, Downloads say. Every update moves their books "
+            "into the library, each into its author's folder under its canonical name, before it reads the places, "
+            "so the list shows them where they now are.",
+            "A book the library already holds goes to the Mac's Trash instead. A book without an author waits where it arrived, "
+            "listed as a library book, until it has one. Unfinished downloads and files that are not books are left alone, "
+            "and so are the library and the device when they lie inside such a folder.",
+            "What one update pulled is one batch. Undo puts every file back where it arrived, "
+            "and those files are then left there until they are renamed or moved.",
+        ),
+        (
+            ("upd ↩", "pulls what arrived, then reads every place again"),
+            ("undo ↩", "Undo Pull into the library: the files go back, and stay"),
+            ("+library", "the library, and what still waits in the folders that feed it"),
+        ),
+    ),
+    Topic(
         "Genres",
         "the vault is laid out by genre: pick one with ⌘↩, accept the suggested ones, or give one to everything a search found",
         (
@@ -179,7 +200,7 @@ TOPICS = (
             "it is, the folder it left and your earlier picks. A suggestion shows with a question mark, "
             "and ⇧↩ offers to accept them all.",
             "Stamp its genre into the file writes the genre into an epub or fb2 on the device, where KOReader's genre menu reads it. "
-            "The library is never written.",
+            "A book in the library is never rewritten.",
         ),
         (
             ("dhalgren ⌘↩ sci ↩", "picks the genre that has sci in it"),

@@ -29,8 +29,8 @@ wheels = [
 
 [[package]]
 name = "hoard"
-version = "1.12.0"
-source = { git = "https://github.com/vlnn/hoard?tag=v1.12.0#58ec1aa8c744c75e3bc884ed4708b5b986cad542" }
+version = "1.13.0"
+source = { git = "https://github.com/vlnn/hoard?rev=bf369423b528aa6b5c6c5d15579c028e52a690d5#bf369423b528aa6b5c6c5d15579c028e52a690d5" }
 
 [[package]]
 name = "iniconfig"
@@ -58,7 +58,7 @@ wheels = [
 
 [[package]]
 name = "kobold"
-version = "0.20.0"
+version = "0.21.0"
 source = { virtual = "." }
 dependencies = [
     { name = "hoard" },
@@ -75,7 +75,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "hoard", git = "https://github.com/vlnn/hoard?tag=v1.12.0" }]
+requires-dist = [{ name = "hoard", git = "https://github.com/vlnn/hoard?rev=bf369423b528aa6b5c6c5d15579c028e52a690d5" }]
 
 [package.metadata.requires-dev]
 dev = [
