@@ -21,6 +21,15 @@ Turn on **Ask and embed on update** and an update asks the name and genre questi
 
 Nothing in the UI mentions a model until its server is set; a server that does not answer shows as *Chat server not reachable* under **Models**.
 
+## Questions about kobold
+
+With a chat model chosen, the help offers **Ask the model: …** for whatever is typed there, and the search does for what follows `?`. ↩ asks twice, in the window, which waits for the replies:
+
+- first for the numbers of at most four help lines that bear on the question, shown every line's title and note and nothing else, since all the articles together are more than a small context holds;
+- then for an answer of at most four sentences, in the language of the question, shown those lines' articles and examples.
+
+Both replies are held to a JSON schema. Numbers that are not help lines are dropped, and when none is left the second question is not asked: the answer is *The help does not say.* The last answer is kept in `answer.json` in the cache folder, which is what the answer's view shows. Nothing is asked while you type, nothing about your books is sent, and a model that does not answer leaves the help as it was with the reason in the footer.
+
 ## Running llama-server
 
 The workflow only needs an OpenAI-compatible `/v1/chat/completions` that honours `response_format` with a JSON schema; any recent `llama-server` does. Two ways to run it:

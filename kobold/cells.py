@@ -38,6 +38,7 @@ HEAD_SYMBOLS = {
     "model": "cpu",
     "go": "arrow.right.circle",
     "help": "questionmark.circle",
+    "askhelp": "sparkles",
 }
 VERB_SYMBOLS = {
     "apply": "wand.and.stars",
@@ -64,6 +65,7 @@ LABELS = {
     "apply": "Apply",
     "use_model": "Use this model",
     "ask": "Ask the model",
+    "ask_help": "Ask the model",
     "accept": "Accept",
     "pick": "Pick a genre",
     "set_tag": "Use this genre",
