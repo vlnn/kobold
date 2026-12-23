@@ -100,7 +100,10 @@ DO_SYMBOLS = {
     "accept_tags": "checkmark.circle",
 }
 MOD_KEYS = {"cmd": "⌘↩", "ctrl": "⌃↩", "alt": "⌘⌥↩"}
-FOR_EVERY = "⇧↩ menu for every book found"
+FOR_EVERY = "⌘⇧↩ menu for every book found"
+INTO_THE_FIELD = "⇥ into the field"
+STEP_BACK = "← back"
+MENU_ENTRY = "do"
 QUICK_LOOK = "⌘Y Quick Look"
 READING = {"finished": 1.0}
 NOT_OPENED = "not opened yet"
@@ -147,8 +150,8 @@ def can_be_looked_at(mods) -> bool:
 
 
 def book_keys(item: Item) -> str:
-    look = [QUICK_LOOK] if can_be_looked_at(item.mods) else []
-    return "\n".join([menu_action(item.verb), FOR_EVERY, *key_lines(item.mods), *look])
+    look = QUICK_LOOK if can_be_looked_at(item.mods) else ""
+    return "\n".join([menu_action(item.verb), FOR_EVERY, *key_lines(item.mods), joined(look, INTO_THE_FIELD)])
 
 
 def plain_keys(item: Item) -> str:
@@ -239,13 +242,23 @@ def item_cell(row: Item) -> dict:
     return book_cell(row, lead, facts) if facts else plain_cell(row)
 
 
+def group_of(row: Head) -> str:
+    return row.name.split(":")[0]
+
+
+def entry_action(row: Head) -> str:
+    return "\n".join(line for line in (action(row.verb), STEP_BACK) if line)
+
+
 def head_action(row: Head) -> str:
+    if group_of(row) == MENU_ENTRY:
+        return entry_action(row)
     return "↩ Open" if row.complete else action(row.verb)
 
 
 def head_symbol(row: Head) -> str:
-    group = row.name.split(":")[0]
-    return DO_SYMBOLS.get(row.verb, "circle") if group == "do" else HEAD_SYMBOLS.get(group, "circle")
+    group = group_of(row)
+    return DO_SYMBOLS.get(row.verb, "circle") if group == MENU_ENTRY else HEAD_SYMBOLS.get(group, "circle")
 
 
 @row_of.register(Head)

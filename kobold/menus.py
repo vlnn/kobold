@@ -36,6 +36,8 @@ NO_GENRE_FOR_PLACES = "One genre for all"
 WHY_NOT = "not with a place or -untagged filter: a genre for all goes by the words alone"
 GONE = Head("none", "This book is not in the index any more")
 NOTHING = Head("none", "No books found")
+NO_SUCH = Head("none", "No such action", "← goes back")
+OPENING = (PICK, "like")
 
 
 def entry(verb: str, title: str, note: str, arg: str) -> Head:
@@ -48,7 +50,7 @@ def offered(item: Item, facts: dict) -> list:
     return [item.verb, *(verb for verb in ORDER if verb in can and verb != item.verb)]
 
 
-FOR_EVERY = entry(EVERY, "Every book found…", "these actions for all the books of the search · ⇧↩ or ⌘⇧↩", "")
+FOR_EVERY = entry(EVERY, "Every book found…", "these actions for all the books of the search · ⌘⇧↩", "")
 
 
 def own_entry(verb: str, item: Item) -> Head:
@@ -100,3 +102,7 @@ def for_all(query: Query, counted, heads: list) -> tuple:
 def narrowed(rows: tuple, typed: str) -> tuple:
     words = typed.lower().split()
     return tuple(row for row in rows if all(word in row.title.lower() for word in words))
+
+
+def entries(rows: tuple, typed: str) -> tuple:
+    return narrowed(rows, typed) or (NO_SUCH,)

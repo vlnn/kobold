@@ -51,7 +51,7 @@ def test_fraction_reads_how_far_koreader_got(reading, expected):
         ("bar.progress", 0.73),
         ("bar.colour", cells.PLACE_COLOURS["nook"]),
         ("locator", "/kobo/Nook/dhalgren.epub"),
-        ("action", "↩ menu · Open\n⇧↩ menu for every book found\n⌘↩ Pick a genre\n⌘Y Quick Look"),
+        ("action", "↩ menu · Open\n⌘⇧↩ menu for every book found\n⌘↩ Pick a genre\n⌘Y Quick Look · ⇥ into the field"),
         ("genre", "fiction/sci-fi"),
         ("lit_nook", cells.PLACE_COLOURS["nook"]),
         ("lit_vault", cells.UNLIT),
@@ -116,7 +116,7 @@ def test_every_row_fills_the_same_cell_properties():
 @pytest.mark.parametrize(
     ("mods", "lines"),
     [
-        ((), ["↩ menu · Open", "⇧↩ menu for every book found"]),
+        ((), ["↩ menu · Open", "⌘⇧↩ menu for every book found", "⇥ into the field"]),
         ((Mod("alt", "reveal", "Reveal in Finder"), Mod("ctrl", "like", "More like this")), ["⌘⌥↩ Reveal in Finder", "⌃↩ More like this"]),
         ((Mod("hyper", "dance", "Dance"),), []),
     ],
@@ -124,7 +124,18 @@ def test_every_row_fills_the_same_cell_properties():
 def test_the_pane_names_every_key_the_row_answers(mods, lines):
     shown = cells.row_of(BOOK._replace(mods=mods))["action"].split("\n")
     assert [line for line in lines if line in shown] == lines, f"a row with {mods} should name {lines}"
-    assert len(shown) == 2 + sum(mod.key in cells.MOD_KEYS for mod in mods), "and no key it does not answer"
+    assert len(shown) == 3 + sum(mod.key in cells.MOD_KEYS for mod in mods), "and no key it does not answer"
+
+
+@pytest.mark.parametrize(
+    ("entry", "expected"),
+    [
+        (Head("do:done:f00", "Finish", "Dhalgren", verb="done", arg="f00"), "↩ Finish\n← back"),
+        (Head("do:none", "One genre for all", "not with a place filter"), "← back"),
+    ],
+)
+def test_a_menu_entry_names_what_return_does_and_the_way_back(entry, expected):
+    assert cells.row_of(entry)["action"] == expected, f"the pane beside {entry.title!r} should read {expected!r}"
 
 
 def test_a_row_that_is_not_a_book_names_its_own_keys():

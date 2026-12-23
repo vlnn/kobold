@@ -51,7 +51,7 @@ TOLD = " ".join(told_by(topic) for topic in guide.TOPICS).lower()
 WORDS_TOLD = set(re.findall(r"[\w?]+", TOLD))
 TYPED = [typed for topic in guide.TOPICS for typed, _ in topic.examples]
 MENU_LABELS = [*(menus.LABELS[verb] for verb in menus.ORDER), menus.FOR_EVERY.title]
-KEYS = [*menus.KEYS.values(), *cells.MOD_KEYS.values(), "⇧↩", "⌘⇧↩", "→", "⎋", "↑", "↓", "⌘↑", "⌘↓"]
+KEYS = [*menus.KEYS.values(), *cells.MOD_KEYS.values(), "⌘⇧↩", "→", "←", "⌃[", "⌘.", "⇥", "⌃I", "⎋", "⌘W", "↑", "↓", "⌘↑", "⌘↓"]
 FILTER_WORDS = [sign + name for sign in query.SIGNS for name in query.FILTERS]
 ACTION_WORDS = [word for action in actions.ACTIONS for word in action.words]
 
@@ -82,7 +82,7 @@ def test_every_entry_of_a_book_menu_is_named_in_the_help(label):
 
 @pytest.mark.parametrize("label", sorted(set(menus.BATCHED.values())))
 def test_every_entry_for_all_the_books_found_is_named_in_the_help(label):
-    assert named(label) in TOLD, f"the help should name the ⇧↩ entry {label!r} as the menu does"
+    assert named(label) in TOLD, f"the help should name the ⌘⇧↩ entry {label!r} as the menu does"
 
 
 @pytest.mark.parametrize("key", sorted(set(KEYS)))
@@ -124,7 +124,7 @@ def test_an_example_is_told_once_in_its_topic(topic):
         ("who-is-who", ["Dictionary"]),
         ("WHO-IS-WHO", ["Dictionary"]),
         ("leave place", ["-nook  -vault  -library  -untagged"]),
-        ("⇧↩ menu", ["⇧↩ or ⌘⇧↩"]),
+        ("⌘⇧↩ menu", ["⌘⇧↩"]),
     ],
 )
 def test_typing_narrows_the_help_to_lines_that_hold_every_word(shelved, typed, expected):
@@ -169,7 +169,7 @@ def test_return_on_a_line_opens_its_article(shelved):
     assert where(opened) == (article_of("Dictionary"), "nook", "help"), "the article remembers the help it was opened from"
     assert ids(opened)["query"]["text"] == "", "the field is cleared for the article"
     assert article_texts(opened)[0] == "Dictionary", "the side pane holds the article"
-    assert titles(opened) == ["+nook ↩ dict ↩", "+nook ⇧↩ dict ↩"], "the rows are its examples"
+    assert titles(opened) == ["+nook ↩ dict ↩", "+nook ⌘⇧↩ dict ↩"], "the rows are its examples"
 
 
 def test_an_article_shows_in_the_help_pane_alone(shelved):
@@ -186,7 +186,7 @@ def test_an_article_gives_the_line_the_paragraphs_and_a_hint(shelved):
 
 def test_return_on_a_help_line_in_the_search_opens_the_article_too(shelved):
     opened = window.act("default", "? dictionary", uid_of_topic("Dictionary"), "", ctx=shelved)
-    assert where(opened) == (article_of("Dictionary"), "? dictionary", ""), "⎋ will lead back to the search that asked"
+    assert where(opened) == (article_of("Dictionary"), "? dictionary", ""), "← will lead back to the search that asked"
 
 
 def test_the_menu_key_on_a_help_line_reads_it(shelved):
@@ -198,7 +198,7 @@ def test_other_keys_do_nothing_on_a_help_line(shelved):
     assert window.act("cmd", "", "head:help:0", "help", ctx=shelved) == {}, "⌘↩ sets a genre, and a help line has none"
 
 
-def test_escape_from_an_article_returns_to_where_it_was_opened(shelved):
+def test_a_step_back_from_an_article_returns_to_where_it_was_opened(shelved):
     back = window.leave(article_of("Dictionary"), "nook", "help", ctx=shelved)
     assert (back["variables"]["view"], ids(back)["query"]["text"]) == ("help", "nook"), "the help as it was narrowed"
 
@@ -206,7 +206,7 @@ def test_escape_from_an_article_returns_to_where_it_was_opened(shelved):
 def test_typing_over_an_article_searches_the_help_again(shelved):
     typed = window.search("genre", article_of("Dictionary"), shelved)
     assert typed["variables"]["view"] == "help" and "Genres" in titles(typed), "an article is left for the help by typing"
-    assert "help" in ids(typed)["query"]["placeholder"], "and the field says so"
+    assert "help" in ids(typed)["hint"]["text"], "and the field says so"
 
 
 def test_an_example_row_does_nothing_on_return(shelved):

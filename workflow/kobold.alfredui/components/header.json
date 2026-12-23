@@ -42,62 +42,80 @@
             "position": "centre",
             "stretch": "horizontal"
           },
-          "id": "query",
-          "type": "textfield",
-          "text": "{var:typed}",
-          "placeholder": "Search books · +nook +vault +library +untagged · help",
-          "focus": true,
-          "bordered": false,
-          "focusring": false,
-          "background": null,
-          "font": {
-            "size": 22,
-            "weight": "light"
-          },
-          "textinsets": {
-            "horizontal": 0,
-            "vertical": 0
-          },
-          "accessibility": {
-            "label": "Search",
-            "help": "Type words to find books; +nook, +vault, +library and +untagged narrow the search."
-          },
-          "events": [
+          "type": "view",
+          "layout": "stack",
+          "components": [
             {
-              "triggers": "typingstopped",
-              "action": {
-                "type": "script",
-                "src": "scripts/window",
-                "async": true,
-                "args": [
-                  "search",
-                  "{value:self.text}",
-                  "{var:view}"
-                ]
-              }
+              "id": "hint",
+              "type": "label",
+              "text": "Search books · +nook +vault +library +untagged · help",
+              "colour": "tertiaryLabelColor",
+              "font": {
+                "size": 22,
+                "weight": "light"
+              },
+              "linebreak": "truncatetail"
             },
             {
-              "triggers": "actioned",
-              "action": "{file:actions/menu-one.json}"
-            },
-            {
-              "triggers": "changed",
-              "action": {
-                "type": "script",
-                "src": "scripts/shifted",
-                "async": true,
-                "args": [
-                  "{value:self.text}",
-                  "{value:books.selected.uid}",
-                  "{var:view}",
-                  "{var:back}",
-                  "{var:backview}"
-                ]
-              }
+              "constraints": {
+                "size": {
+                  "height": 30
+                }
+              },
+              "id": "query",
+              "type": "textarea",
+              "text": "",
+              "focus": true,
+              "background": "#00000000",
+              "font": {
+                "size": 22,
+                "weight": "light"
+              },
+              "textinsets": {
+                "horizontal": 0,
+                "vertical": 0
+              },
+              "disableallsubstitutions": true,
+              "behaviour": {
+                "mode": "replace",
+                "scroll": "end"
+              },
+              "accessibility": {
+                "label": "Search",
+                "help": "Type words to find books; +nook, +vault, +library and +untagged narrow the search."
+              },
+              "events": [
+                {
+                  "triggers": "typingstopped",
+                  "action": {
+                    "type": "script",
+                    "src": "scripts/window",
+                    "async": true,
+                    "args": [
+                      "search",
+                      "{value:self.text}",
+                      "{var:view}"
+                    ]
+                  }
+                },
+                {
+                  "triggers": "changed",
+                  "action": {
+                    "type": "script",
+                    "src": "scripts/typed",
+                    "async": true,
+                    "args": [
+                      "{value:self.text}",
+                      "{value:books.selected.uid}",
+                      "{var:view}",
+                      "{var:back}",
+                      "{var:backview}"
+                    ]
+                  }
+                }
+              ]
             }
-          ],
-          "multiline": true,
-          "linebreak": "scroll"
+          ]
         },
         {
           "constraints": {

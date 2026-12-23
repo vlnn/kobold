@@ -68,6 +68,18 @@
               ""
             ]
           }
+        },
+        {
+          "triggers": "launched",
+          "action": {
+            "type": "script",
+            "src": "scripts/window",
+            "async": true,
+            "args": [
+              "opened",
+              "{var:typed}"
+            ]
+          }
         }
       ],
       "shortcuts": [
@@ -114,36 +126,82 @@
           "action": "{file:actions/menu-all.json}"
         },
         {
-          "shortcut": "⌘⌥↩",
-          "action": [
-            {
-              "type": "json",
-              "src": {
-                "update": {
-                  "ids": {
-                    "status": {
-                      "text": "Working…",
-                      "colour": "secondaryLabelColor"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "type": "script",
-              "src": "scripts/window",
-              "async": true,
-              "args": [
-                "act",
-                "alt",
-                "{var:typed}",
-                "{value:books.selected.uid}",
-                "{var:view}",
-                "{var:back}",
-                "{var:backview}"
-              ]
+          "shortcut": "→",
+          "action": "{file:actions/menu-one.json}"
+        },
+        {
+          "shortcut": "←",
+          "action": {
+            "type": "script",
+            "src": "scripts/window",
+            "async": true,
+            "args": [
+              "arrow-back",
+              "{var:view}",
+              "{var:back}",
+              "{var:backview}"
+            ]
+          }
+        },
+        {
+          "shortcut": "⌃[",
+          "action": {
+            "type": "script",
+            "src": "scripts/window",
+            "async": true,
+            "args": [
+              "leave",
+              "{var:view}",
+              "{var:back}",
+              "{var:backview}"
+            ]
+          }
+        },
+        {
+          "shortcut": "⌘.",
+          "action": {
+            "type": "script",
+            "src": "scripts/window",
+            "async": true,
+            "args": [
+              "leave",
+              "{var:view}",
+              "{var:back}",
+              "{var:backview}"
+            ]
+          }
+        },
+        {
+          "shortcut": "⎋",
+          "action": {
+            "type": "json",
+            "src": {
+              "finish": {}
             }
-          ]
+          }
+        },
+        {
+          "shortcut": "⌘W",
+          "action": {
+            "type": "json",
+            "src": {
+              "finish": {}
+            }
+          }
+        },
+        {
+          "shortcut": "⌃I",
+          "action": {
+            "type": "script",
+            "src": "scripts/window",
+            "async": true,
+            "args": [
+              "expand",
+              "{value:query.text}",
+              "{value:books.selected.uid}",
+              "{var:view}"
+            ]
+          }
         },
         {
           "shortcut": "⌘↩",
@@ -153,7 +211,7 @@
               "src": {
                 "update": {
                   "ids": {
-                    "status": {
+                    "notice": {
                       "text": "Working…",
                       "colour": "secondaryLabelColor"
                     }
@@ -178,6 +236,38 @@
           ]
         },
         {
+          "shortcut": "⌘⌥↩",
+          "action": [
+            {
+              "type": "json",
+              "src": {
+                "update": {
+                  "ids": {
+                    "notice": {
+                      "text": "Working…",
+                      "colour": "secondaryLabelColor"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "script",
+              "src": "scripts/window",
+              "async": true,
+              "args": [
+                "act",
+                "alt",
+                "{var:typed}",
+                "{value:books.selected.uid}",
+                "{var:view}",
+                "{var:back}",
+                "{var:backview}"
+              ]
+            }
+          ]
+        },
+        {
           "shortcut": "⌃↩",
           "action": [
             {
@@ -185,7 +275,7 @@
               "src": {
                 "update": {
                   "ids": {
-                    "status": {
+                    "notice": {
                       "text": "Working…",
                       "colour": "secondaryLabelColor"
                     }
@@ -210,20 +300,6 @@
           ]
         },
         {
-          "shortcut": "→",
-          "action": {
-            "type": "script",
-            "src": "scripts/window",
-            "async": true,
-            "args": [
-              "expand",
-              "{value:query.text}",
-              "{value:books.selected.uid}",
-              "{var:view}"
-            ]
-          }
-        },
-        {
           "shortcut": "⌘Y",
           "action": {
             "type": "script",
@@ -240,29 +316,14 @@
         {
           "shortcut": "⌥⌘C",
           "action": {
-            "type": "json",
-            "variables": {
-              "path": "{value:books.selected.locator}"
-            },
-            "src": {
-              "copy": {
-                "type": "text",
-                "src": "{var:path}"
-              }
-            }
-          }
-        },
-        {
-          "shortcut": "⎋",
-          "action": {
             "type": "script",
             "src": "scripts/window",
             "async": true,
             "args": [
-              "leave",
-              "{var:view}",
-              "{var:back}",
-              "{var:backview}"
+              "copy",
+              "{var:typed}",
+              "{value:books.selected.uid}",
+              "{var:view}"
             ]
           }
         }

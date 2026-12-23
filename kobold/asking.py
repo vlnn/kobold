@@ -27,7 +27,7 @@ NOT_IN_THE_HELP = "The help does not say."
 ANSWER_NOTE = "the chat model's answer, made from the help lines listed · it may be wrong, and the lines are there to check it"
 ANSWER_HINT = "↩ on a line opens its article"
 OFFER_NOTE = "the chat model answers from this help and names the lines it used"
-NO_LINES = Head("none", "No help line bears on that", "⎋ goes back")
+NO_LINES = Head("none", "No help line bears on that", "← goes back")
 
 
 class Answer(NamedTuple):
