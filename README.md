@@ -21,11 +21,11 @@ Everything else is search. Type `kb` in Alfred, see the books you opened and add
 ```
 kb delany epub            →  Dhalgren   vault · Samuel R. Delany · 1975 · EPUB 1.2 MB   ↩ opens its menu
 kb heinlein +library -vault -nook
-                          →  every Heinlein the library has that the device lacks · ⇧↩ · To the nook · N copies them
+                          →  every Heinlein the library has that the device lacks · ⌘⇧↩ · To the nook · N copies them
 kb +nook                  →  the books you are reading · ↩ · Open
-kb +nook ⇧↩               →  Finish · 3 files every nook book with a genre and an author into the vault
-kb +untagged              →  books without a genre · ⌘↩ on one opens the genre picker · ⇧↩ gives them all one
-kb pohl ⇧↩                →  Genre for all N… picks one genre for every Pohl
+kb +nook ⌘⇧↩              →  Finish · 3 files every nook book with a genre and an author into the vault
+kb +untagged              →  books without a genre · ⌘↩ on one opens the genre picker · ⌘⇧↩ gives them all one
+kb pohl ⌘⇧↩               →  Genre for all N… picks one genre for every Pohl
 kb tidy ↩                 →  Apply N · every vault book to its genre/author home, weaker formats and junk to the trash
 kb spellings ↩            →  Delany, Samuel R. ← S. R. Delany · one spelling per writer and per genre
 ```
@@ -48,10 +48,10 @@ Typing never reads the device. A card that has gone to sleep takes seconds to an
 
 - **The field only searches.** No word is a command: `kb nook` looks for books called *nook*. What you do with the books you found is in a menu, on ↩.
 - **A row** has the cover in a frame coloured by place — green for the nook, orange for the vault, blue for the library — the place on the right, and under it a bar of how far KOReader got in a nook book.
-- **The side pane** shows the selected book: cover, title, author, genre, a `library → nook → vault` strip lit where the book is, a ring of reading progress, and every key that row answers with what it does: `↩ menu · To the nook`, `⇧↩ menu for every book found`, `⌘↩ Pick a genre`, `⌃↩ More like this`. In the menu for every book found the pane is a mosaic of their covers, nine at most, with their count.
+- **The side pane** shows the selected book: cover, title, author, genre, a `library → nook → vault` strip lit where the book is, a ring of reading progress, and every key that row answers with what it does: `↩ menu · To the nook`, `⌘⇧↩ menu for every book found`, `⌘↩ Pick a genre`, `⌃↩ More like this`, `⇥ into the field`. Beside a menu entry it says what ↩ does and that ← goes back. In the menu for every book found the pane is a mosaic of their covers, nine at most, with their count.
 - **The header** counts the books in each place, and the books without a genre. Click a counter to narrow the search to it; a counter in use reads `+nook 5`. While the index updates, a thin bar under the search field fills, with *N of M checked* beside it.
-- **The footer** names the keys and says what the last action did, where Alfred's notification used to; after a search that found more than the 40 rows shown it says how many.
-- **A follow-up stays in the window.** *To the nook* on a library book copies it and shows the genre picker in place; pick a genre, or press ⎋, and you are back in the search you came from.
+- **The footer** says on its left what the last action did, where Alfred's notification used to. On its right it says whose actions a menu lists, and after a search that found more than the 40 rows shown, how many there are.
+- **A follow-up stays in the window.** *To the nook* on a library book copies it and shows the genre picker in place; pick a genre, or press ←, and you are back in the search you came from.
 - **A book removed on the reader comes back.** The list still shows it in the nook until the next update; ↩ on it finds the file gone, and its menu starts with **To the nook**, which copies it again from the library or the vault. For a book with no other copy the menu starts with **Update the index**.
 
 **A bare `kb` is home**, 24 rows at most, each book once, each row saying why it is there.
@@ -59,7 +59,7 @@ Typing never reads the device. A card that has gone to sleep takes seconds to an
 - **What you are reading comes first**: the nook books KOReader has opened, the one you read last on top, then the furthest along. One it marked finished leads them all, and its menu starts with **Finish**. An abandoned one is shown and left to you.
 - **Then one timeline, newest first**: `opened 2 h ago`, `added 3 d ago`. Opened means what the last update found on the device — when KOReader last wrote each nook book's sidecar, and its history where kobold can reach it — and the books you open from the window, which count at once. Added means when the update that first saw the book ran; for the books of the very first index, and for updates made before 0.13, it is the file's date.
 
-The list searches when you pause typing. Double-click acts as ↩ does.
+The list searches when you pause typing. → and a double-click act as ↩ does.
 
 `kbc` is the old list in Alfred's own results, kept for the day the window misbehaves. It still takes a command as its first word: `kbc nook`, `done`, `lib`, `remove`, `fix`, `stamp`, `tag`, `retag`, `name`, `std`, `like`, `rnd`, `stats`, `undo`, `update`, `model`.
 
@@ -97,9 +97,9 @@ A book that exists in several places is one row, shown at its nearest place: noo
 
 ## The menu
 
-↩ on a book lists what can be done with it, in the window's own list as Alfred lists actions: the usual thing first and selected, so ↩ ↩ does it; ↑ ↓ and ↩ pick another, typing narrows the entries, ⎋ goes back to the search. ⇧↩ (or ⌘⇧↩) lists the same for **every book the search found**, not only the 40 shown; so does **Every book found…**, the last entry of a book's own menu. An entry is there only when it fits.
+↩ on a book lists what can be done with it, in the window's own list as Alfred lists actions: the usual thing first and selected, so ↩ ↩ does it; ↑ ↓ and ↩ pick another, typing narrows the entries, ← goes back. ⌘⇧↩ lists the same for **every book the search found**, not only the 40 shown; so does **Every book found…**, the last entry of a book's own menu. An entry is there only when it fits.
 
-| Entry | ↩ one book | ⇧↩ all found |
+| Entry | ↩ one book | ⌘⇧↩ all found |
 | --- | --- | --- |
 | **Open** | opens it | — |
 | **To the nook** | copies it from the library, or moves it out of the vault | every book that is not in the nook |
@@ -111,9 +111,11 @@ A book that exists in several places is one row, shown at its nearest place: noo
 | **More like it** | its neighbours | — |
 | **Reveal in Finder**, **Quick Look**, **Copy its path** | | — |
 
-Each entry of the ⇧↩ menu says what it would take: *To the nook · 12 of the 57 books found*. ⇧↩ needs a search or a filter, so that nothing takes the whole library by accident. One genre for all is set from the words alone, so with a place filter in the search, or `-untagged`, that entry only says why it is not offered.
+Each entry of the ⌘⇧↩ menu says what it would take: *To the nook · 12 of the 57 books found*. ⌘⇧↩ needs a search or a filter, so that nothing takes the whole library by accident. One genre for all is set from the words alone, so with a place filter in the search, or `-untagged`, that entry only says why it is not offered.
 
-These keys skip the menu:
+What an entry only opens (**Genre…**, **Cover…**, **Dictionary…**, **More like it**) steps back to the menu it was opened from; once something is done, the window is back in the search.
+
+These keys skip the menu, and inside a book's menu they act on that book:
 
 | Key | Does |
 | --- | --- |
@@ -122,9 +124,12 @@ These keys skip the menu:
 | ⌃↩ | books like it |
 | ⌘Y | Quick Look |
 | ⌥⌘C | copy its path |
-| → | put the row in the field: a book becomes a search for its title, with the `+filters` already typed kept; an action row opens as with ↩; in the stats, `nook`, `vault` or `library` becomes its filter. The caret no longer steps right with →; ⌥→ and ⌘→ still move it |
+| ⇥ or ⌃I | put the row in the field: a book becomes a search for its title, with the `+filters` already typed kept; an action row opens as with ↩; in the stats, `nook`, `vault` or `library` becomes its filter |
+| → | the same as ↩: the menu of the selected row, and in a menu the selected entry |
+| ← | one step back; in the search it does nothing. ← and → do not move the caret in the field; with ⌥ or ⌘ held they still do |
+| ⌃[ or ⌘. | one step back: from a menu, a picker, a list or the help to where it was opened, and from what a menu entry opened to that menu; in the search, closes the window |
 | ↑ ↓ | move through the list; ⌘↑ ⌘↓ jump to its ends |
-| ⎋ | back to the search from a picker or a list; in a search, closes the window |
+| ⎋ or ⌘W | close the window from anywhere |
 
 **Remove** only sets aside books the library still holds, and unfinished downloads; the only copy of a book stays on the device. Nothing is deleted until you say so: the trash is a hidden `.hoard-trash/` folder at the device root, which the Kobo and KOReader never list, and **Empty the trash** under **Tidy the device** is the one action that cannot be undone.
 
@@ -136,7 +141,7 @@ Type the name of one of these, even roughly (`upd`, `sts`, `spell`), and it is t
 | --- | --- | --- |
 | `update`, `refresh` | Update the index | reads every place again, in the background |
 | `undo` | Undo *the last batch* | undoes it |
-| `stats` | Stats | counts per place and when each was last read; the side pane draws bars for the shelves, what you are reading, books finished per month, genres and formats; move the cursor to `nook`, `vault` or `library` and the bars narrow to that place; type words or `+nook +vault +library +untagged` there and the list becomes the books found, the bars count every one of them, not only the 40 listed, and ↩ and ⇧↩ work on them as in a search |
+| `stats` | Stats | counts per place and when each was last read; the side pane draws bars for the shelves, what you are reading, books finished per month, genres and formats; move the cursor to `nook`, `vault` or `library` and the bars narrow to that place; type words or `+nook +vault +library +untagged` there and the list becomes the books found, the bars count every one of them, not only the 40 listed, and ↩ and ⌘⇧↩ work on them as in a search |
 | `fix`, `tidy`, `trash` | Tidy the device | what tidying would do, one step per row, **Apply N** on top, **Empty the trash** below |
 | `std`, `spellings` | Spellings | author and genre spellings that look like one; ↩ makes one the standard, **Accept N** takes them all |
 | `name` | Names | the model's unsure titles and authors; ↩ accepts one |
@@ -144,7 +149,7 @@ Type the name of one of these, even roughly (`upd`, `sts`, `spell`), and it is t
 | `rnd`, `random` | Random books | ten of them |
 | `help`, `?` | Help | the keys and filters, and all of the above as rows; type to narrow them, and ↩ on a line opens its article |
 
-**Help** is a list like the others. Every line that is not an action has an article: ↩ on the line puts a few paragraphs in the side pane and examples of what to type in the list, and ⎋ goes back to the same lines. Typing narrows the help to the lines that hold every word, and typing over an article searches the help again. In the search, `? genre` puts the help lines on that word above the books.
+**Help** is a list like the others. Every line that is not an action has an article: ↩ on the line puts a few paragraphs in the side pane and examples of what to type in the list, and ← goes back to the same lines. Typing narrows the help to the lines that hold every word, and typing over an article searches the help again. In the search, `? genre` puts the help lines on that word above the books.
 
 With a chat model set, the help also takes questions: type one in the help, or after `?` in the search, and ↩ on **Ask the model: …**, the row after the lines that match. The model picks the help lines that bear on the question and answers from their articles alone; the answer is in the side pane, the lines it used are the rows, and ↩ on one reads it in full. It is the model's reading of the help and may be wrong, so the lines are there to check it.
 
@@ -180,18 +185,18 @@ kb dhalgren              Dhalgren   library · Samuel R. Delany · 1975 · EPUB 
 kb +nook                 Dhalgren   nook +library · Samuel R. Delany · 1975 · EPUB 1.2 MB
 ```
 
-The copy arrives in the nook under its canonical name, `Delany, Samuel R. - Dhalgren (1975).epub`; the library keeps its file. If the book has no genre yet, the window shows the genre picker, the suggested genre first; ⎋ keeps the book untagged for now. Read it on the device. When you are through:
+The copy arrives in the nook under its canonical name, `Delany, Samuel R. - Dhalgren (1975).epub`; the library keeps its file. If the book has no genre yet, the window shows the genre picker, the suggested genre first; ← keeps the book untagged for now. Read it on the device. When you are through:
 
 ```
 kb +nook
    ↩ on Dhalgren · Finish    Finish: Dhalgren
 ```
 
-and it is in `01_Fiction/02_Sci-Fi/Delany, Samuel R./`. A nook book without a genre reads *needs a genre* (or `fiction/sci-fi?` when kobold has a guess) and **Finish** opens the picker instead of moving it; ⇧↩ · **Finish · N** on `+nook` files every book that has a genre and an author and hands the one without a genre to the picker, or lists several as `+nook +untagged`. A book without an author stays until **Names** or the model gives it one.
+and it is in `01_Fiction/02_Sci-Fi/Delany, Samuel R./`. A nook book without a genre reads *needs a genre* (or `fiction/sci-fi?` when kobold has a guess) and **Finish** opens the picker instead of moving it; ⌘⇧↩ · **Finish · N** on `+nook` files every book that has a genre and an author and hands the one without a genre to the picker, or lists several as `+nook +untagged`. A book without an author stays until **Names** or the model gives it one.
 
 ## Walkthrough 2: tidy the vault
 
-**Fix** in a book's menu moves that book to its home; ⇧↩ · **Fix places and names** does it for the books a search found. For the whole device type `tidy` and ↩ **Tidy the device**: it lists what tidying would do, one row per step with its reason — `Delany, Samuel R - Dhalgren (1975).epub · relocate + rename · from dhalgren.epub` — under **Apply N**. ↩ on that row runs them all; ↩ on one row runs that step alone; words typed there narrow the list to matching books. The steps:
+**Fix** in a book's menu moves that book to its home; ⌘⇧↩ · **Fix places and names** does it for the books a search found. For the whole device type `tidy` and ↩ **Tidy the device**: it lists what tidying would do, one row per step with its reason — `Delany, Samuel R - Dhalgren (1975).epub · relocate + rename · from dhalgren.epub` — under **Apply N**. ↩ on that row runs them all; ↩ on one row runs that step alone; words typed there narrow the list to matching books. The steps:
 
 - every vault book with a genre and an author moves to its home, `genre / Author / Series / canonical name`. The nook is never touched: books there are being read. A card does not tell `ANDERSON, POUL` from `Anderson, Poul`, so two such spellings are one folder: it takes the spelling most of its books ask for, and a single book fixed or finished alone joins the folder as it stands;
 - of several copies of a title the best stays (the nook copy, then complete, in a genre folder, epub > fb2 > mobi > azw3 > azw > pdf > djvu, newest, largest) and the rest go to `_dups/` inside the trash, mirroring their path;
@@ -209,15 +214,15 @@ Genres are how the vault is laid out: the first two folder levels with their ord
 
 The picker offers the genres found in the vault and the ones listed under **Genres** in the workflow configuration, one per line in the same `fiction/sci-fi` form. A new device has no genre folders yet, so list the genres you want there and the picker has them from the first book; folders appear as books are filed.
 
-- ⌘↩ on any book row, or **Genre…** in its menu, opens the picker: the vault's genres, the suggested one first if there is one. Type to narrow them, or to create a new genre; ⎋ leaves without picking.
-- `+untagged` lists books without a genre you set; ⇧↩ · **Tag all N without a genre…** picks one genre for them.
-- ⇧↩ on any words · **Genre for all N…** gives every book the words match one genre, tagged or not, in a single undoable batch. Tagged the wrong genre to every Pohl? `kb pohl`, ⇧↩, **Genre for all**, pick the right one.
+- ⌘↩ on any book row, or **Genre…** in its menu, opens the picker: the vault's genres, the suggested one first if there is one. Type to narrow them, or to create a new genre; ← leaves without picking.
+- `+untagged` lists books without a genre you set; ⌘⇧↩ · **Tag all N without a genre…** picks one genre for them.
+- ⌘⇧↩ on any words · **Genre for all N…** gives every book the words match one genre, tagged or not, in a single undoable batch. Tagged the wrong genre to every Pohl? `kb pohl`, ⌘⇧↩, **Genre for all**, pick the right one.
 
 Only genres you set are searchable; a folder genre is not, so `kb sci-fi` finds the books you tagged `fiction/sci-fi`.
 
 ### Suggested genres
 
-Most books say what they are, in `dc:subject` lines or fb2 `<genre>` codes, and every update proposes a genre for each book that has none: `fiction/sci-fi?` on its row, first in the picker, and ⇧↩ · **Accept N suggested genres** takes them all. Proposals come from the shelf a book left, from your own picks, and from a built-in table; **Finish** writes the genre into the file so KOReader's genre menu sees it. [docs/genres.md](docs/genres.md) has the rules and the percentages.
+Most books say what they are, in `dc:subject` lines or fb2 `<genre>` codes, and every update proposes a genre for each book that has none: `fiction/sci-fi?` on its row, first in the picker, and ⌘⇧↩ · **Accept N suggested genres** takes them all. Proposals come from the shelf a book left, from your own picks, and from a built-in table; **Finish** writes the genre into the file so KOReader's genre menu sees it. [docs/genres.md](docs/genres.md) has the rules and the percentages.
 
 ## One name per writer, one name per genre
 
@@ -229,7 +234,7 @@ Libraries spell the same writer several ways (`Samuel R. Delany`, `Delany, Samue
 
 ## A local model, if you run one
 
-Everything above works with no model. With llama.cpp's `llama-server` on the Mac, it can be asked for a genre (⇧↩ on a search, **Ask about N books for a genre**) and, under **Names**, for a real title and author for a file named `7_815203.epub`. It can also answer a question about kobold from the help: `? how do I …` and ↩ on **Ask the model**. The model never moves a file. Set **Chat model server** in the workflow configuration; [docs/model.md](docs/model.md) has the settings, what the model sees, and how to run the server.
+Everything above works with no model. With llama.cpp's `llama-server` on the Mac, it can be asked for a genre (⌘⇧↩ on a search, **Ask about N books for a genre**) and, under **Names**, for a real title and author for a file named `7_815203.epub`. It can also answer a question about kobold from the help: `? how do I …` and ↩ on **Ask the model**. The model never moves a file. Set **Chat model server** in the workflow configuration; [docs/model.md](docs/model.md) has the settings, what the model sees, and how to run the server.
 
 ## KOReader users
 

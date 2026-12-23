@@ -34,7 +34,7 @@ def pane_texts(document: dict) -> list:
 
 
 def status(document: dict) -> str:
-    return ids(document)["status"]["text"]
+    return ids(document)["notice"]["text"]
 
 
 @pytest.fixture
@@ -177,10 +177,10 @@ def test_an_answer_of_several_paragraphs_is_laid_out_as_such(with_model, model):
     assert pane_texts(shown)[2:4] == ["First do this.", "Then that."], "each paragraph is a label"
 
 
-def test_escape_from_an_answer_returns_to_the_help_as_it_was_asked(with_model, model):
+def test_a_step_back_from_an_answer_returns_to_the_help_as_it_was_asked(with_model, model):
     model(picks(NOOK_LINE), says(ANSWERED))
     shown = window.act("default", QUESTION, "head:askhelp", "help", ctx=with_model)
-    assert (shown["variables"]["back"], shown["variables"]["backview"]) == (QUESTION, "help"), "⎋ leads back to the question"
+    assert (shown["variables"]["back"], shown["variables"]["backview"]) == (QUESTION, "help"), "← leads back to the question"
 
 
 def test_asking_from_the_search_returns_to_the_search(with_model, model):
@@ -198,7 +198,7 @@ def test_return_on_a_line_of_the_answer_opens_its_article(with_model, model):
     window.act("default", QUESTION, "head:askhelp", "help", ctx=with_model)
     opened = window.act("default", "", f"head:help:{NOOK_LINE}", views.ANSWER, ctx=with_model)
     assert opened["variables"]["view"] == f"article {NOOK_LINE}", "a line the model used can be read in full"
-    assert opened["variables"]["backview"] == views.ANSWER, "and ⎋ leads back to the answer"
+    assert opened["variables"]["backview"] == views.ANSWER, "and ← leads back to the answer"
 
 
 def test_typing_over_an_answer_searches_the_help_again(with_model, model):

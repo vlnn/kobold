@@ -34,7 +34,7 @@ from kobold import (
     views,
 )
 from kobold.facts import WINDOW_KIND, unpacked
-from kobold.menus import ALL, COPY, COVER, EVERY, EXPLAIN, FIX, LOOK, ONE
+from kobold.menus import ALL, COPY, COVER, EVERY, EXPLAIN, FIX, LOOK, ONE, OPENING
 from kobold.pane import pane_of
 from kobold.query import FILTERS, UNTAGGED, Query, filters_of, is_bare, is_narrowed, parsed, signs, toggled, words_of
 from kobold.views import Spot
@@ -56,13 +56,19 @@ PANES = (BOOK_PANE, STATS_PANE, mosaic.PANE, guide.PANE)
 NONE = "none"
 BATCH = "batch"
 FOUND = re.compile(r"(\d+)$")
-NEEDS_A_SEARCH = "⇧↩ takes every book of a search: type one, or a +filter, first"
+NEEDS_A_SEARCH = "⌘⇧↩ takes every book of a search: type one, or a +filter, first"
 NO_BOOKS = "No books found"
 COPIED = "Copied the path"
 NOT_ASKED = "The chat model could not be asked: {}"
 NO_MODEL = "no chat model is set"
 GARBLED = (ModelError, ValueError, KeyError, IndexError, TypeError)
 COUNTED = re.compile(r"(\d+) of (\d+)")
+SAID = "labelColor"
+TYPED_KEYS = "\n\r\t"
+TAB = "\t"
+ASKED_BY_A_KEY = ("act", "menu")
+FOR_ONE = "Actions for: {}"
+FOR_EVERY = "Actions for every book found · {}"
 
 
 def is_total(row) -> bool:
@@ -131,7 +137,7 @@ def listed(typed: str, view: str = views.SEARCH, ctx=None, module: str | None = 
     if narrows_stats(Spot(typed, view)):
         return books_found(typed, ctx, module)
     if views.is_menu(view):
-        return Items(menus.narrowed(offered_by(view, ctx), typed))
+        return Items(menus.entries(offered_by(view, ctx), typed))
     if views.is_cover(view):
         return Items(menus.narrowed(covers_offered(views.book_of(view), ctx), typed))
     if views.is_sources(view):
@@ -368,27 +374,46 @@ def quiet(text: str = "") -> dict:
     return {"text": text, "colour": cells.QUIET}
 
 
+def said(text: str = "") -> dict:
+    return {"text": text, "colour": SAID}
+
+
 def hinted(view: str) -> dict:
-    return {"query": {"placeholder": views.hint(view)}}
+    return {"hint": {"text": views.hint(view)}}
 
 
-def is_shifted(text: str) -> bool:
-    return "\n" in text or "\r" in text
+def is_keyed(text: str) -> bool:
+    return any(key in text for key in TYPED_KEYS)
 
 
-def unbroken(text: str) -> str:
-    return text.replace("\r", "").replace("\n", "")
+def unkeyed(text: str) -> str:
+    return "".join(character for character in text if character not in TYPED_KEYS)
+
+
+def book_of_menu(view: str, ctx):
+    return None if views.takes_all(view) else selection.book(views.book_of(view), ctx)
+
+
+def menu_heading(view: str, ctx) -> str:
+    if views.takes_all(view):
+        return FOR_EVERY.format(views.searched(view))
+    book = book_of_menu(view, ctx)
+    return FOR_ONE.format(book.title) if book else ""
+
+
+def heading(view: str, ctx) -> str:
+    return menu_heading(view, ctx) if views.is_menu(view) else ""
 
 
 def search(typed: str = "", view: str = views.SEARCH, ctx=None, module: str | None = None) -> dict:
-    if is_shifted(typed):
+    if is_keyed(typed):
         return {}
     spot = Spot(typed, views.kept(view, typed))
     items = listed(spot.typed, spot.view, ctx, module)
     # only a tick stops the pulse: a search cannot tell that a job was started a moment ago
     document = {**redrawn(items, spot, "", ctx), **beating(items)}
     left = {} if spot.view == view else hinted(spot.view)
-    document["update"]["ids"].update(status=quiet(more_than_shown(items)), **left)
+    document["update"]["ids"].update(status=quiet(heading(spot.view, ctx) or more_than_shown(items)), **left)
     return document
 
 
@@ -468,24 +493,33 @@ def came_from(spot: Spot) -> tuple:
     return (spot.back, spot.backview) if views.is_picker(spot.view) else (spot.typed, spot.view)
 
 
-def led_to(spot: Spot, then: str) -> Spot:
+def opened_from(spot: Spot, opens: bool) -> tuple:
+    return views.behind(spot) if opens and views.is_menu(spot.view) else came_from(spot)
+
+
+def led_to(spot: Spot, then: str, verb: str | None) -> Spot:
     view, typed = views.of_follow_up(without_keyword(then))
-    return Spot(typed, view, *came_from(spot)) if view else Spot(typed)
+    return Spot(typed, view, *opened_from(spot, verb in OPENING)) if view else Spot(typed)
 
 
-def next_spot(spot: Spot, then: str | None) -> Spot:
+def search_behind(spot: Spot) -> Spot:
+    menu = views.menu_behind(spot)
+    return Spot(menu.back, menu.backview) if menu else Spot(spot.back, spot.backview)
+
+
+def next_spot(spot: Spot, then: str | None, verb: str | None = None) -> Spot:
     if then:
-        return led_to(spot, then)
-    return Spot(spot.back, spot.backview) if views.is_picker(spot.view) else spot
+        return led_to(spot, then, verb)
+    return search_behind(spot) if views.is_picker(spot.view) else spot
 
 
 def moved(spot: Spot, came: Spot, message: str, ctx, working: bool = False) -> dict:
     document = search(spot.typed, spot.view, ctx, MODULE if ctx is None else None)
     document["variables"].update(back=spot.back, backview=spot.backview)
     shown = document["update"]["ids"]
-    shown.update(status=quiet(message), **hinted(spot.view))
+    shown.update(notice=said(message), **hinted(spot.view))
     if spot[:2] != came[:2]:
-        shown["query"]["text"] = spot.typed
+        shown["query"] = {"text": spot.typed}
     if working:
         document["pulse"] = {"interval": BEAT}
         document["variables"]["watch"] = str(int(time.time()) + GRACE)
@@ -506,7 +540,7 @@ def finished(verb: str, outcome: tuple, row, spot: Spot, ctx) -> dict:
     remembered(verb, row, ctx)
     if handed_over(verb, message):
         return {"finish": {}}
-    return moved(next_spot(spot, then), spot, message, ctx, working=verb in cli.BACKGROUND)
+    return moved(next_spot(spot, then, verb), spot, message, ctx, working=verb in cli.BACKGROUND)
 
 
 def copied(locator: str, spot: Spot, ctx) -> dict:
@@ -599,9 +633,11 @@ def act(
     key: str = DEFAULT, typed: str = "", uid: str = "", view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None
 ) -> dict:
     spot = Spot(typed, view, back, backview)
+    if views.is_menu(view) and key != DEFAULT:
+        return keyed_in_menu(key, spot, ctx)
     row = chosen(spot, uid, ctx)
     if views.is_menu(view):
-        return picked(row, spot, ctx) if isinstance(row, Head) and key == DEFAULT else {}
+        return picked(row, spot, ctx) if isinstance(row, Head) else {}
     if views.is_cover(view):
         return cover_picked(row, spot, ctx) if isinstance(row, Item) and key == DEFAULT else {}
     if views.is_sources(view):
@@ -618,12 +654,23 @@ def act(
     return finished(verb, carried_out(verb, arg_for(row), ctx), row, spot, ctx)
 
 
+def offers(view: str, verb: str, ctx) -> bool:
+    return any(entry.verb == verb for entry in offered_by(view, ctx))
+
+
+# a key of a book acts on the book whose menu is open, when that menu has the entry
+def keyed_in_menu(key: str, spot: Spot, ctx) -> dict:
+    book = book_of_menu(spot.view, ctx)
+    verb = verb_for(book, key) if book else None
+    return done_to_book(verb, spot, ctx) if verb and offers(spot.view, verb, ctx) else {}
+
+
 def told(text: str) -> dict:
-    return {"update": {"ids": {"status": quiet(text)}}}
+    return {"update": {"ids": {"notice": said(text)}}}
 
 
 def opened_menu(view: str, spot: Spot, ctx) -> dict:
-    return moved(Spot("", view, *came_from(spot)), spot, "", ctx)
+    return moved(Spot("", view, *opened_from(spot, opens=True)), spot, "", ctx)
 
 
 def menu_for_all(spot: Spot, ctx) -> dict:
@@ -649,16 +696,41 @@ def menu(
     )
 
 
-def shifted(text: str = "", uid: str = "", view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None) -> dict:
-    typed = unbroken(text)
-    document = menu(ALL, typed, uid, view, back, backview, ctx)
-    document["update"]["ids"].setdefault("query", {}).setdefault("text", typed)
+def rewrites_the_field(document: dict) -> bool:
+    return "finish" in document or "text" in document.get("update", {}).get("ids", {}).get("query", {})
+
+
+def with_the_line(document: dict, line: str) -> dict:
+    if not rewrites_the_field(document):
+        document.setdefault("update", {}).setdefault("ids", {}).setdefault("query", {})["text"] = line
     return document
 
 
+# the field is a text area: ↩ and ⇥ reach it as characters, and neither stays there
+def keyed(text: str = "", uid: str = "", view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None) -> dict:
+    line = unkeyed(text)
+    document = expand(line, uid, view, ctx) if TAB in text else menu(ONE, line, uid, view, back, backview, ctx)
+    return with_the_line(document, line)
+
+
+# a text the field holds before it has the focus comes up selected, so the line is put in once the window has opened
+def launched(typed: str = "") -> dict:
+    return {"update": {"ids": {"query": {"text": typed}}}} if typed else {}
+
+
+def in_hand(spot: Spot, uid: str, ctx):
+    return book_of_menu(spot.view, ctx) if views.is_menu(spot.view) else chosen(spot, uid, ctx)
+
+
 def look(typed: str = "", uid: str = "", view: str = views.SEARCH, ctx=None) -> dict:
-    previewed(chosen(Spot(typed, view), uid, ctx))
+    previewed(in_hand(Spot(typed, view), uid, ctx))
     return {}
+
+
+def copy(typed: str = "", uid: str = "", view: str = views.SEARCH, ctx=None) -> dict:
+    row = in_hand(Spot(typed, view), uid, ctx)
+    locator = row.locator if isinstance(row, Item) else None
+    return {**told(COPIED), "copy": {"type": "text", "src": locator}} if locator else {}
 
 
 def searches_books(view: str) -> bool:
@@ -695,13 +767,21 @@ def toggle(name: str = "", typed: str = "", view: str = views.SEARCH, ctx=None) 
     return moved(Spot(f"{narrowed} " if narrowed else "", stays), Spot(typed, "?"), "", ctx)
 
 
+def left_for(view: str, back: str, backview: str) -> Spot:
+    return views.menu_behind(Spot("", view, back, backview)) or Spot(back, backview)
+
+
 def leave(view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None) -> dict:
-    return moved(Spot(back, backview), Spot(view=view), "", ctx) if view else {"finish": {}}
+    return moved(left_for(view, back, backview), Spot(view=view), "", ctx) if view else {"finish": {}}
+
+
+def arrow_back(view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None) -> dict:
+    return leave(view, back, backview, ctx) if view else {}
 
 
 def failed(error: Exception) -> dict:
     text = f"{type(error).__name__}: {error}"
-    return {"update": {"ids": {"status": {"text": text, "colour": ALARM}}}, "sound": {"src": "Basso"}}
+    return {"update": {"ids": {"notice": {"text": text, "colour": ALARM}}}, "sound": {"src": "Basso"}}
 
 
 def answered(work: Callable[[], dict]) -> dict:
@@ -717,16 +797,19 @@ MODES = {
     "tick": lambda *args: tick(*args[:5], module=MODULE),
     "act": lambda *args: act(*args[:6]),
     "menu": lambda *args: menu(*args[:6]),
-    "shifted": lambda *args: shifted(*args[:5]),
+    "typed": lambda *args: keyed(*args[:5]),
+    "opened": lambda *args: launched(*args[:1]),
     "look": lambda *args: look(*args[:3]),
+    "copy": lambda *args: copy(*args[:3]),
     "toggle": lambda *args: toggle(*args[:3]),
     "expand": lambda *args: expand(*args[:3]),
     "leave": lambda *args: leave(*args[:3]),
+    "arrow-back": lambda *args: arrow_back(*args[:3]),
 }
 
 
 def unknown(*args) -> dict:
-    raise ValueError("usage: window search|tick|act|menu|shifted|look|toggle|expand|leave …")
+    raise ValueError("usage: window search|tick|act|menu|typed|opened|look|copy|toggle|expand|leave|arrow-back …")
 
 
 def newest_only(work: Callable[[], dict]) -> dict:
@@ -736,9 +819,24 @@ def newest_only(work: Callable[[], dict]) -> dict:
     return answer if latest.holds(token, folder) else {}
 
 
+# a key writes "Working…" before the script answers: when there was nothing to do, that is taken off again
+def settled(name: str, document: dict) -> dict:
+    return told("") if name in ASKED_BY_A_KEY and not document else document
+
+
+# the field has no placeholder of its own: a label behind it stands in, and gives way to a line
+def with_hint(document: dict) -> dict:
+    shown = document.get("update", {}).get("ids", {})
+    line = shown.get("query", {}).get("text")
+    if line is not None:
+        shown.setdefault("hint", {})["hidden"] = bool(line)
+    return document
+
+
 def run(name: str, args: list) -> dict:
     mode = MODES.get(name, unknown)
-    return newest_only(lambda: mode(*args)) if name == SEARCH else mode(*args)
+    answer = newest_only(lambda: mode(*args)) if name == SEARCH else mode(*args)
+    return with_hint(settled(name, answer))
 
 
 def main(argv=None) -> None:

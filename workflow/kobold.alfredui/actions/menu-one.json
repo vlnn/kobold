@@ -4,7 +4,7 @@
     "src": {
       "update": {
         "ids": {
-          "status": {
+          "notice": {
             "text": "Working…",
             "colour": "secondaryLabelColor"
           }

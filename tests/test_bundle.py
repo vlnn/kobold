@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from kobold import cells, dashboard, pane, scope, window
+from kobold import cells, dashboard, pane, scope, views, window
 from tests.test_cells import BOOK
 
 BUNDLE = Path(__file__).parent.parent / "workflow" / "kobold.alfredui"
@@ -164,38 +164,86 @@ def field_events() -> dict:
     return {event["triggers"]: event["action"] for event in component("query")["events"]}
 
 
-def test_return_belongs_to_the_field():
-    assert field_events()["actioned"] == "{file:actions/menu-one.json}", (
-        "a focused field keeps Return to itself, so that is where ↩ is answered"
-    )
-    assert "↩" not in root_shortcuts(), "a shortcut for it would never be reached"
+WHERE = ["{var:view}", "{var:back}", "{var:backview}"]
+FINISH = {"type": "json", "src": {"finish": {}}}
 
 
-def test_shift_return_is_caught_as_the_line_break_it_types():
-    assert component("query")["multiline"] is True, "only a multiline field tells ⇧↩ from ↩: it breaks the line"
+def test_the_field_is_a_text_area_so_that_return_and_tab_reach_the_window():
+    assert component("query")["type"] == "textarea", "a text field keeps ↩ and hands ⇥ to the focus ring; a text area types them"
     edited = field_events()["changed"]
-    assert edited["src"] == "scripts/shifted" and edited["async"], "every edit is looked at for that break, off the UI thread"
-    assert edited["args"][0] == "{value:self.text}", "in the text as it is now"
+    assert edited["src"] == "scripts/typed" and edited["async"], "every edit is looked at for those two, off the UI thread"
+    assert edited["args"] == ["{value:self.text}", "{value:books.selected.uid}", *WHERE], (
+        "with the text as it is now, the row under the cursor and where the window is"
+    )
 
 
-@pytest.mark.parametrize("name", ["window", "shifted"])
+def test_a_pause_in_typing_still_searches():
+    assert field_events()["typingstopped"]["args"] == ["search", "{value:self.text}", "{var:view}"], (
+        "the list should follow the field once typing stops"
+    )
+
+
+def test_a_label_behind_the_field_stands_in_for_its_placeholder():
+    hint, field = component("hint"), component("query")
+    assert (hint["type"], hint["font"]) == ("label", field["font"]), "the hint should look like a line not typed yet"
+    assert hint["text"] == views.SEARCH_HINT, "and say what the search takes before any script has answered"
+    assert "placeholder" not in field, "a text area has no placeholder of its own"
+
+
+def test_the_line_the_window_opens_with_is_put_in_after_it_has_opened():
+    events = {event["triggers"]: event["action"]["args"] for event in loaded(BUNDLE / "ui.json")["window"]["root"]["events"]}
+    assert events == {"preload": ["search", "{var:typed}", ""], "launched": ["opened", "{var:typed}"]}, (
+        "the rows are read before the window shows, and the field gets its line once it has the focus"
+    )
+    assert component("query")["text"] == "", "a text the field holds before it has the focus comes up selected"
+
+
+@pytest.mark.parametrize("name", ["window", "typed"])
 def test_the_scripts_can_be_run(name):
     assert os.access(BUNDLE / "scripts" / name, os.X_OK), f"Alfred runs {name} directly, so it should be executable"
 
 
-def test_every_key_the_field_would_keep_has_command_in_it():
-    plain = [key for key in root_shortcuts() if "↩" in key and "⌘" not in key and key != "⌃↩"]
-    assert plain == [], "↩, ⇧↩ and ⌥↩ never leave a text field; only ⌘ and ⌃ combinations reach a shortcut"
+def test_no_shortcut_waits_for_a_key_the_field_types():
+    plain = [key for key in root_shortcuts() if key in ("↩", "⇧↩", "⌥↩", "⇥")]
+    assert plain == [], "↩ and ⇥ are typed into the text area and never reach a shortcut"
 
 
-def test_every_book_found_has_a_key_that_needs_no_trick():
-    assert root_shortcuts()["⌘⇧↩"] == "{file:actions/menu-all.json}", "⌘⇧↩ should open the menu for every book found"
+@pytest.mark.parametrize(("key", "action"), [("→", "{file:actions/menu-one.json}"), ("⌘⇧↩", "{file:actions/menu-all.json}")])
+def test_a_key_that_opens_a_menu_shares_its_action(key, action):
+    assert root_shortcuts()[key] == action, f"{key} should do what {action} does"
+
+
+@pytest.mark.parametrize(
+    ("key", "args"),
+    [
+        ("←", ["arrow-back", *WHERE]),
+        ("⌃[", ["leave", *WHERE]),
+        ("⌘.", ["leave", *WHERE]),
+        ("⌃I", ["expand", "{value:query.text}", "{value:books.selected.uid}", "{var:view}"]),
+        ("⌘Y", ["look", "{var:typed}", "{value:books.selected.uid}", "{var:view}"]),
+        ("⌥⌘C", ["copy", "{var:typed}", "{value:books.selected.uid}", "{var:view}"]),
+    ],
+)
+def test_a_key_asks_the_window_script(key, args):
+    action = root_shortcuts()[key]
+    assert (action["src"], action["async"]) == ("scripts/window", True), f"{key} should ask the window script, off the UI thread"
+    assert action["args"] == args, f"{key} should run {args[0]} with what it needs to know"
+
+
+@pytest.mark.parametrize("key", ["⎋", "⌘W"])
+def test_a_key_that_closes_the_window_asks_no_script(key):
+    assert root_shortcuts()[key] == FINISH, f"{key} should close the window from anywhere, at once"
+
+
+def test_what_the_footer_says_has_a_label_of_its_own():
+    told = set(window.told("")["update"]["ids"]) | set(window.failed(OSError())["update"]["ids"])
+    assert told <= set(declared_ids()), "what just happened is written left of the footer, apart from the count on its right"
 
 
 @pytest.mark.parametrize(("name", "scope"), [("menu-one", "one"), ("menu-all", "all")])
 def test_a_shared_action_shows_it_is_working_and_then_asks_for_the_menu(name, scope):
     feedback, script = loaded(BUNDLE / "actions" / f"{name}.json")
-    assert "status" in feedback["src"]["update"]["ids"], "feedback comes first"
+    assert "notice" in feedback["src"]["update"]["ids"], "feedback comes first"
     assert script["args"][:2] == ["menu", scope] and script["async"], "then the script, in the background"
 
 
@@ -206,25 +254,17 @@ def test_a_counter_is_a_button_that_toggles_its_filter(name):
     assert counter["events"][0]["action"]["args"][:2] == ["toggle", name], f"and should toggle +{name}"
 
 
-def test_tab_is_left_to_the_field():
-    assert "⇥" not in root_shortcuts(), "a focused field moves focus on ⇥ before a shortcut sees it"
-
-
-def test_the_right_arrow_expands_the_selected_row():
-    action = root_shortcuts()["→"]
-    assert (action["src"], action["async"]) == ("scripts/window", True), "→ should ask the window script, off the UI thread"
-    assert action["args"] == ["expand", "{value:query.text}", "{value:books.selected.uid}", "{var:view}"], (
-        "with the text as it is now, the row under the cursor and the view"
-    )
+HINT_SHOWN = '{"update":{"ids":{"hint":{"hidden":false}}}}'
+HINT_HIDDEN = '{"update":{"ids":{"hint":{"hidden":true}}}}'
 
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    [("no\nva", "shifted no\nva uid"), ("nova", ""), ("no\tva", "")],
+    [("no\nva", "typed no\nva uid"), ("no\tva", "typed no\tva uid"), ("\n", "typed \n uid"), ("nova", HINT_HIDDEN), ("", HINT_SHOWN)],
 )
-def test_the_shim_hands_over_only_a_key_the_field_typed(tmp_path, text, expected):
-    shutil.copy(BUNDLE / "scripts" / "shifted", tmp_path / "shifted")
+def test_the_shim_hands_over_a_typed_key_and_else_only_shows_or_hides_the_hint(tmp_path, text, expected):
+    shutil.copy(BUNDLE / "scripts" / "typed", tmp_path / "typed")
     (tmp_path / "window").write_text('#!/bin/sh\nprintf "%s" "$*"\n')
     (tmp_path / "window").chmod(0o755)
-    answered = subprocess.run([tmp_path / "shifted", text, "uid"], capture_output=True, text=True, check=True).stdout
+    answered = subprocess.run([tmp_path / "typed", text, "uid"], capture_output=True, text=True, check=True).stdout
     assert answered == expected, f"{text!r} should be answered with {expected!r}"

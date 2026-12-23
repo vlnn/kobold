@@ -6,9 +6,9 @@ Set **Chat model server** in the workflow configuration to the server's URL (`ht
 
 ```
 kb model ↩                     Chat models · http://127.0.0.1:8080, then a row per model · ↩ uses it
-kb +untagged ⇧↩                Ask about 12 books for a genre · asks in the background
+kb +untagged ⌘⇧↩               Ask about 12 books for a genre · asks in the background
 kb +untagged                   Dhalgren   fiction/sci-fi? · …      ← the ? is a suggestion
-   ⇧↩ · Accept 9 suggested genres   gives every such book its suggestion, one undoable batch
+   ⌘⇧↩ · Accept 9 suggested genres  gives every such book its suggestion, one undoable batch
 ```
 
 A confident answer to the name question (80% or more) corrects the book's title and author in the index, so search finds it, and when the book is filed or copied into the nook it gets its canonical name from the corrected row. The file is not touched before that. Less certain answers wait in `kb name` for **Accept N**. Corrections survive `kb update`.

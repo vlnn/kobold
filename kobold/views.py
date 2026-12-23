@@ -15,7 +15,7 @@ SOURCES = "sources"
 EVERY = "#*"
 NARROWED = ("tag", "retag", "std", "name", "fix", MENU, STATS, HELP, COVER, SOURCES)
 UNTAGGED_IN_NOOK = "+nook +untagged"
-BACK = "⎋ back to the search"
+BACK = "← back"
 SEARCH_HINT = "Search books · +nook +vault +library +untagged · help"
 HINTS = {
     "tag": f"Type to narrow the genres, or name a new one · {BACK}",
@@ -26,10 +26,10 @@ HINTS = {
     STATS: f"Type to narrow the stats · +nook +vault +library +untagged · {BACK}",
     SOURCES: f"↩ switches a source on or off · the first row makes the dictionary · {BACK}",
     COVER: f"↩ puts the picture into the book · type to narrow · {BACK}",
-    MENU: f"Pick what to do · type to narrow · {BACK}",
+    MENU: f"Pick what to do · type to narrow · → do it · {BACK}",
     HELP: f"Type to narrow the help · ↩ opens a line's article · {BACK}",
-    ARTICLE: "Type to search the help again · ⎋ back",
-    ANSWER: "Type to search the help again · ↩ opens a line's article · ⎋ back",
+    ARTICLE: f"Type to search the help again · {BACK}",
+    ANSWER: f"Type to search the help again · ↩ opens a line's article · {BACK}",
 }
 
 
@@ -134,3 +134,15 @@ def searched(view: str) -> str:
 
 def book_of(view: str) -> str:
     return view.split()[1][1:]
+
+
+# a view opened from a menu steps back to that menu, so its way back holds the menu's own: "<length of the view>:<view><typed>"
+def behind(menu: Spot) -> tuple:
+    return f"{len(menu.backview)}:{menu.backview}{menu.back}", menu.view
+
+
+def menu_behind(spot: Spot) -> Spot | None:
+    length, _, rest = spot.back.partition(":")
+    if not (is_menu(spot.backview) and length.isdigit()):
+        return None
+    return Spot("", spot.backview, rest[int(length) :], rest[: int(length)])

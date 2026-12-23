@@ -139,7 +139,7 @@ def test_the_header_marks_the_filters_in_use(shelved, typed, label, text):
 def test_a_search_says_when_it_found_more_than_it_shows(shelved, mocker):
     mocker.patch("kobold.window.total_of", return_value=57)
     assert ids(window.search("delany", ctx=shelved))["status"]["text"] == "57 found · the first 2 shown", (
-        "the footer should count what ⇧↩ would take"
+        "the footer should count what ⌘⇧↩ would take"
     )
 
 
@@ -171,31 +171,70 @@ def test_return_on_a_book_lists_what_can_be_done_with_it(shelved):
     assert ids(document)["query"]["text"] == "", "the field should be free to narrow the actions"
 
 
-@pytest.mark.parametrize("text", ["king\n", "ki\nng", "\nking"])
-def test_a_search_broken_by_shift_return_is_left_to_its_own_answer(shelved, text):
-    assert window.search(text, ctx=shelved) == {}, "the list should not be redrawn under the menu that is coming"
+@pytest.mark.parametrize("text", ["king\n", "ki\nng", "\nking", "ki\tng", "king\t"])
+def test_a_search_that_holds_a_typed_key_is_left_to_the_keys_own_answer(shelved, text):
+    assert window.search(text, ctx=shelved) == {}, "the list should not be redrawn under what ↩ or ⇥ is about to show"
 
 
-@pytest.mark.parametrize("text", ["delany\n", "del\nany", "\r\ndelany"])
-def test_shift_return_menus_every_book_found(shelved, text):
-    document = window.shifted(text, "", ctx=shelved)
-    assert where(document) == ("menu #* delany", "delany", ""), "⇧↩ should list what can be done with all the books found"
-    assert ids(document)["query"]["text"] == "", "and the line break should be gone from the field"
+@pytest.mark.parametrize("text", ["nova\n", "no\nva", "\r\nnova"])
+def test_a_line_break_in_the_field_is_return_on_the_selected_row(shelved, text):
+    nova = uid_of(shelved, "nova", "Nova")
+    document = window.keyed(text, nova, ctx=shelved)
+    assert where(document) == (f"menu #{nova} to_nook", "nova", ""), "↩ should open the book's menu, wherever the caret was"
+    assert ids(document)["query"]["text"] == "", "and the field should be free to narrow the actions"
+
+
+@pytest.mark.parametrize(("text", "uid", "line"), [("zzzz\n", "head:none", "zzzz"), ("zz\tzz", "head:none", "zzzz"), ("\n", "", "")])
+def test_a_typed_key_with_nothing_to_do_only_mends_the_field(shelved, text, uid, line):
+    assert window.keyed(text, uid, ctx=shelved) == {"update": {"ids": {"query": {"text": line}}}}, (
+        f"{text!r} should leave {line!r} in the field and the list as it is"
+    )
+
+
+def test_a_tab_in_the_field_puts_the_selected_book_there(shelved):
+    document = window.keyed("no\t", uid_of(shelved, "no", "Nova"), ctx=shelved)
+    assert went(document) == ("", "Nova "), "⇥ should turn the line into a search for the book's title"
+
+
+def test_a_typed_key_that_closes_the_window_leaves_the_field_alone(shelved, opened):
+    menu = window.menu("one", "ubik", uid_of(shelved, "ubik", "Ubik"), ctx=shelved)
+    assert window.keyed("\n", rows_of(menu)[0]["uid"], *where(menu), shelved) == {"finish": {}}, (
+        "↩ on Open should only close the window, with no field left to mend"
+    )
 
 
 @pytest.mark.parametrize(
-    ("text", "view", "message"),
-    [("\n", "", window.NEEDS_A_SEARCH), ("zzzz\n", "", window.NO_BOOKS), ("sci\n", "tag #abc", window.NEEDS_A_SEARCH)],
+    ("typed", "view", "message"),
+    [("", "", window.NEEDS_A_SEARCH), ("zzzz", "", window.NO_BOOKS), ("sci", "tag #abc", window.NEEDS_A_SEARCH)],
 )
-def test_shift_return_with_nothing_to_take_only_mends_the_field(shelved, text, view, message):
-    document = window.shifted(text, "", view, ctx=shelved)
-    assert ids(document)["status"]["text"] == message, "the footer should say why nothing opened"
-    assert ids(document)["query"]["text"] == text.strip(), "and the field should lose its line break, wherever the caret was"
+def test_the_menu_for_all_with_nothing_to_take_says_why(shelved, typed, view, message):
+    assert window.menu("all", typed, "", view, ctx=shelved) == window.told(message), "the footer should say why nothing opened"
+
+
+@pytest.mark.parametrize(
+    ("typed", "expected"),
+    [("", "Actions for: Nova"), ("fin", "Actions for: Nova")],
+)
+def test_a_book_menu_is_headed_with_its_book(shelved, typed, expected):
+    view = f"menu #{uid_of(shelved, '', 'Nova')} to_nook"
+    assert ids(window.search(typed, view, shelved))["status"]["text"] == expected, "the footer should say whose actions these are"
+
+
+def test_the_menu_for_all_is_headed_with_its_search(shelved):
+    document = window.menu("all", "delany", "", ctx=shelved)
+    assert ids(document)["status"]["text"] == "Actions for every book found · delany", "the footer should say which books these are"
+
+
+def test_a_menu_narrowed_to_nothing_says_so(shelved):
+    view = f"menu #{uid_of(shelved, '', 'Nova')} to_nook"
+    assert titles(window.search("zzzz", view, shelved)) == [menus.NO_SUCH.title], (
+        "a menu with no entry left should not look like a list still loading"
+    )
 
 
 def test_a_book_menu_leads_to_the_menu_for_every_book_found(shelved):
     document = chosen_from(window.menu("one", "delany", uid_of(shelved, "delany", "Nova"), ctx=shelved), "Every book", shelved)
-    assert where(document) == ("menu #* delany", "delany", ""), "the last row should do what ⇧↩ does, without needing the key"
+    assert where(document) == ("menu #* delany", "delany", ""), "the last row should do what ⌘⇧↩ does, without needing the key"
 
 
 def test_every_book_found_needs_a_search_too(shelved):
@@ -236,9 +275,9 @@ def test_to_the_nook_from_the_menu_brings_the_book_and_asks_its_genre(shelved, k
     nova = uid_of(shelved, "nova", "Nova")
     document = chosen_from(window.menu("one", "nova", nova, ctx=shelved), "To the nook", shelved)
     assert any(name.startswith("Delany") for name in os.listdir(kobo / "Nook")), "Nova should be copied into the nook"
-    assert ids(document)["status"]["text"] == "To the nook: Nova", "the footer should say what happened"
+    assert ids(document)["notice"]["text"] == "To the nook: Nova", "the footer should say what happened"
     assert where(document) == (f"tag #{nova}", "nova", ""), "a book without a genre should land in the picker, the search still remembered"
-    assert "genres" in ids(document)["query"]["placeholder"], "and the field should say what typing does now"
+    assert "genres" in ids(document)["hint"]["text"], "and the field should say what typing does now"
 
 
 def test_an_action_without_a_follow_up_returns_to_the_search(shelved, mocker):
@@ -247,7 +286,7 @@ def test_an_action_without_a_follow_up_returns_to_the_search(shelved, mocker):
     assert (document["variables"]["view"], ids(document)["query"]["text"]) == ("", "delany"), (
         "the search should come back with what was typed"
     )
-    assert ids(document)["status"]["text"] == "Remove: Dhalgren", "and the footer should say what happened"
+    assert ids(document)["notice"]["text"] == "Remove: Dhalgren", "and the footer should say what happened"
 
 
 def test_typing_in_the_picker_narrows_the_genres(shelved):
@@ -261,20 +300,20 @@ def test_picking_a_genre_returns_to_the_interrupted_search(shelved):
     picker = f"tag #{uid_of(shelved, '', 'Nova')}"
     choice = uid_of(shelved, "", "fiction/sci-fi", picker)
     document = window.menu("one", "", choice, picker, "nova", "", shelved)
-    assert ids(document)["status"]["text"] == "Tagged Nova: fiction/sci-fi", "↩ on a genre should set it"
+    assert ids(document)["notice"]["text"] == "Tagged Nova: fiction/sci-fi", "↩ on a genre should set it"
     assert (document["variables"]["typed"], document["variables"]["view"]) == ("nova", ""), (
         "the window should go back to the interrupted search"
     )
     assert ids(document)["query"]["text"] == "nova", "and type it again"
 
 
-def test_escape_leaves_a_view_for_the_search_it_interrupted(shelved):
+def test_a_step_back_leaves_a_view_for_the_search_it_interrupted(shelved):
     document = window.leave("menu #abc", "nova", "", shelved)
-    assert (document["variables"]["view"], ids(document)["query"]["text"]) == ("", "nova"), "⎋ should bring the search back"
+    assert (document["variables"]["view"], ids(document)["query"]["text"]) == ("", "nova"), "← should bring the search back"
 
 
-def test_escape_in_a_search_closes_the_window(shelved):
-    assert window.leave("", "", "", shelved) == {"finish": {}}, "⎋ should stay what it is in Alfred"
+def test_a_step_back_in_a_search_closes_the_window(shelved):
+    assert window.leave("", "", "", shelved) == {"finish": {}}, "one step back from the search has nowhere to go but out"
 
 
 def test_fix_from_the_menu_fixes_that_book_alone(shelved, mocker):
@@ -284,7 +323,7 @@ def test_fix_from_the_menu_fixes_that_book_alone(shelved, mocker):
     kind, verb, args = act.call_args.args[:3]
     assert (verb, args) == ("apply", ["plan:"]), "the fix should be hoard's own, so that undo knows it"
     assert kind.lint is not KIND.lint, "narrowed to the one book"
-    assert ids(document)["status"]["text"] == "Fixed dhalgren.epub", "and the footer should say so"
+    assert ids(document)["notice"]["text"] == "Fixed dhalgren.epub", "and the footer should say so"
 
 
 @pytest.mark.parametrize("entry", ["Open", "Reveal"])
@@ -304,7 +343,7 @@ def test_quick_look_from_the_menu_previews_and_returns(shelved, mocker):
 def test_copying_the_path_from_the_menu(shelved, kobo):
     document = chosen_from(window.menu("one", "", uid_of(shelved, "", "Ubik"), ctx=shelved), "Copy", shelved)
     assert document["copy"] == {"type": "text", "src": str(kobo / "Nook" / "ubik.epub")}, "Alfred should put the path on the clipboard"
-    assert ids(document)["status"]["text"] == window.COPIED, "and the footer should say so"
+    assert ids(document)["notice"]["text"] == window.COPIED, "and the footer should say so"
 
 
 def test_a_menu_of_a_book_that_left_the_index_says_so(shelved):
@@ -316,7 +355,7 @@ def test_a_menu_of_a_book_that_left_the_index_says_so(shelved):
     ("typed", "view", "message"), [("", "", window.NEEDS_A_SEARCH), ("", "stats", window.NEEDS_A_SEARCH), ("zzzz", "", window.NO_BOOKS)]
 )
 def test_the_menu_for_all_needs_books_a_search_found(shelved, typed, view, message):
-    assert window.menu("all", typed, "", view, ctx=shelved) == window.told(message), "⇧↩ should never take the whole library by accident"
+    assert window.menu("all", typed, "", view, ctx=shelved) == window.told(message), "⌘⇧↩ should never take the whole library by accident"
 
 
 def test_the_menu_for_all_pictures_the_books_beside_it(shelved):
@@ -359,14 +398,136 @@ def test_a_place_filter_withholds_the_genre_for_all(shelved):
 
 def test_to_the_nook_for_all_takes_only_what_the_filters_found(shelved, kobo):
     document = chosen_from(window.menu("all", "+library -vault", "", ctx=shelved), "To the nook", shelved)
-    assert ids(document)["status"]["text"] == "To the nook: Nova", "only the book the device lacks should be imported"
+    assert ids(document)["notice"]["text"] == "To the nook: Nova", "only the book the device lacks should be imported"
     assert os.path.exists(kobo / "01_Fiction" / "02_Sci-Fi" / "dhalgren.epub"), "the vault book should stay where it is"
 
 
 def test_genre_for_all_opens_the_picker_for_them(shelved):
     document = chosen_from(window.menu("all", "delany", "", ctx=shelved), "Genre for all", shelved)
-    assert where(document) == ("tag #**delany", "delany", ""), "one genre should be picked for every Delany, then back to them"
+    assert where(document) == ("tag #**delany", "0:delany", "menu #* delany"), (
+        "one genre should be picked for every Delany, with the menu behind"
+    )
     assert titles(document)[0] == "Retag all 2", "and the picker should say how many it will tag"
+
+
+def book_menu(ctx, typed: str, title: str, view: str = "") -> dict:
+    return window.menu("one", typed, uid_of(ctx, typed, title, view), view, ctx=ctx)
+
+
+@pytest.mark.parametrize(("entry", "opened_view"), [("Genre", "tag #{}"), ("More like it", "like #{}")])
+def test_a_step_back_from_what_a_menu_opened_returns_to_the_menu(shelved, entry, opened_view):
+    menu = book_menu(shelved, "ubik", "Ubik")
+    shown = chosen_from(menu, entry, shelved)
+    assert shown["variables"]["view"] == opened_view.format(uid_of(shelved, "ubik", "Ubik")), f"{entry} should open its list"
+    back = window.leave(*where(shown), ctx=shelved)
+    assert where(back) == where(menu), "← should lead to the menu that opened it, which still knows its search"
+    assert titles(back) == titles(menu), "with its entries as they were"
+
+
+def test_two_steps_back_from_a_picker_reach_the_view_behind_the_menu(shelved):
+    menu = book_menu(shelved, "delany", "Nova", "stats")
+    back = window.leave(*where(window.leave(*where(chosen_from(menu, "Genre", shelved)), ctx=shelved)), ctx=shelved)
+    assert (back["variables"]["view"], ids(back)["query"]["text"]) == ("stats", "delany"), (
+        "the stats the menu was opened in, narrowed as they were"
+    )
+
+
+def test_a_pick_in_a_picker_opened_from_a_menu_returns_to_the_search(shelved):
+    picker = chosen_from(book_menu(shelved, "nova", "Nova"), "Genre", shelved)
+    choice = next(row["uid"] for row in rows_of(picker) if row["title.text"] == "fiction/sci-fi")
+    document = window.menu("one", "", choice, *where(picker), shelved)
+    assert (document["variables"]["typed"], document["variables"]["view"]) == ("nova", ""), (
+        "once the genre is set the menu has nothing left to ask"
+    )
+
+
+@pytest.mark.parametrize(
+    ("menu", "expected"),
+    [
+        (views.Spot("", "menu #abc open", "delany +nook", ""), views.Spot("", "menu #abc open", "delany +nook", "")),
+        (views.Spot("", "menu #abc open", "delany", "stats"), views.Spot("", "menu #abc open", "delany", "stats")),
+        (views.Spot("", "menu #* 12:30", "12:30", ""), views.Spot("", "menu #* 12:30", "12:30", "")),
+        (views.Spot("", "menu #abc open", "", "like #f00"), views.Spot("", "menu #abc open", "", "like #f00")),
+    ],
+)
+def test_the_way_back_through_a_menu_keeps_the_menus_own(menu, expected):
+    assert views.menu_behind(views.Spot("", "tag #abc", *views.behind(menu))) == expected, (
+        f"{menu} should be found again behind what it opened"
+    )
+
+
+@pytest.mark.parametrize(("back", "backview"), [("nova", ""), ("delany", "stats"), ("3:abc", "like #f00")])
+def test_a_view_that_no_menu_opened_has_no_menu_behind_it(back, backview):
+    assert views.menu_behind(views.Spot("", "tag #abc", back, backview)) is None, f"{backview!r} is not a menu to step back to"
+
+
+def test_a_book_key_in_its_menu_acts_on_that_book(shelved):
+    menu = book_menu(shelved, "ubik", "Ubik")
+    document = window.act("cmd", "", rows_of(menu)[0]["uid"], *where(menu), shelved)
+    assert document["variables"]["view"] == f"tag #{uid_of(shelved, 'ubik', 'Ubik')}", "⌘↩ should open the genre picker for the menu's book"
+    assert where(window.leave(*where(document), ctx=shelved)) == where(menu), "and a step back should return to the menu"
+
+
+def test_revealing_with_its_key_in_a_menu_closes_the_window(shelved, opened):
+    menu = book_menu(shelved, "ubik", "Ubik")
+    assert window.act("alt", "", "", *where(menu), shelved) == {"finish": {}}, (
+        "⌘⌥↩ should reveal the menu's book whatever entry is selected"
+    )
+    assert opened.call_args.args[0][:-1] == ["open", "-R"], "by handing its file to Finder"
+
+
+@pytest.mark.parametrize(("key", "view"), [("cmd", "menu #* delany"), ("ctrl", "menu #gone open"), ("hyper", None)])
+def test_a_key_a_menu_has_no_entry_for_does_nothing(shelved, key, view):
+    view = view or book_menu(shelved, "ubik", "Ubik")["variables"]["view"]
+    assert window.act(key, "", "", view, "delany", ctx=shelved) == {}, f"{key} in {view} should be ignored"
+
+
+def test_quick_look_in_a_menu_previews_the_menus_book(shelved, kobo, mocker):
+    popen = mocker.patch("kobold.window.subprocess.Popen")
+    menu = book_menu(shelved, "ubik", "Ubik")
+    window.look("", rows_of(menu)[0]["uid"], menu["variables"]["view"], ctx=shelved)
+    assert popen.call_args.args[0] == ["qlmanage", "-p", str(kobo / "Nook" / "ubik.epub")], "⌘Y should show the book, not the entry"
+
+
+@pytest.mark.parametrize("in_its_menu", [False, True])
+def test_the_copy_key_copies_the_path_of_the_book_in_hand(shelved, kobo, in_its_menu):
+    view = book_menu(shelved, "ubik", "Ubik")["variables"]["view"] if in_its_menu else ""
+    uid = "" if in_its_menu else uid_of(shelved, "ubik", "Ubik")
+    document = window.copy("ubik", uid, view, ctx=shelved)
+    assert document["copy"] == {"type": "text", "src": str(kobo / "Nook" / "ubik.epub")}, "Alfred should put the path on the clipboard"
+    assert ids(document) == {"notice": window.said(window.COPIED)}, "and only the footer should change"
+
+
+def test_the_copy_key_does_nothing_on_a_row_without_a_file(shelved):
+    assert window.copy("zzzz", "head:none", ctx=shelved) == {}, "a row that is not a file has no path to copy"
+
+
+@pytest.mark.parametrize(("view", "leaves"), [("", False), ("stats", True), ("menu #abc open", True)])
+def test_the_left_arrow_steps_back_everywhere_but_in_the_search(shelved, view, leaves):
+    document = window.arrow_back(view, "nova", "", shelved)
+    assert (document == window.leave(view, "nova", "", shelved)) is leaves, (
+        f"← in {view!r} should {'step back' if leaves else 'do nothing'}"
+    )
+    assert bool(document) is leaves, "and in the search it should not close the window"
+
+
+@pytest.mark.parametrize(("mode", "args"), [("act", ["hyper", "", "head:none"]), ("menu", ["one", "zzzz", "head:none"])])
+def test_a_key_that_did_nothing_takes_its_working_note_off_again(workflow_environment, mode, args):
+    assert window.run(mode, args) == window.told(""), f"{mode} writes Working… before it asks, so an empty answer should clear it"
+
+
+@pytest.mark.parametrize(("typed", "hidden"), [("nova", True), ("", False)])
+def test_the_hint_behind_the_field_gives_way_to_a_line(workflow_environment, typed, hidden):
+    shown = ids(window.run("toggle", ["nook", typed, ""]))
+    assert shown["hint"]["hidden"] is True, "a filter was typed into the field, so the hint should be out of its way"
+    assert ids(window.run("leave", ["help", typed, ""]))["hint"]["hidden"] is hidden, f"back in a field that holds {typed!r}"
+
+
+def test_the_line_the_window_was_opened_with_is_put_in_once_it_shows(workflow_environment):
+    assert window.run("opened", ["nova"]) == {"update": {"ids": {"query": {"text": "nova"}, "hint": {"hidden": True}}}}, (
+        "kb nova should show nova in the field, with the hint out of its way"
+    )
+    assert window.run("opened", [""]) == {}, "and an empty line leaves the field and its hint as they are"
 
 
 def test_finishing_several_untagged_books_lists_them(shelved, mocker):
@@ -465,7 +626,7 @@ def test_emptying_the_field_brings_the_whole_stats_back(shelved):
 
 def test_the_stats_say_they_can_be_narrowed(shelved):
     document = window.menu("one", "stats", "head:go:stats", ctx=shelved)
-    assert ids(document)["query"]["placeholder"] == views.hint("stats"), "the field should say what typing does here"
+    assert ids(document)["hint"]["text"] == views.hint("stats"), "the field should say what typing does here"
     assert "narrow" in views.hint("stats"), "which is to narrow the stats"
 
 
@@ -490,12 +651,12 @@ def test_a_book_in_the_stats_has_its_menu_and_comes_back(shelved):
     document = window.menu("one", "delany", nova, "stats", ctx=shelved)
     assert where(document) == (f"menu #{nova} to_nook", "delany", "stats"), "the menu should remember the stats it came from"
     back = window.leave(*where(document), ctx=shelved)
-    assert (back["variables"]["view"], ids(back)["query"]["text"]) == ("stats", "delany"), "⎋ should return to the narrowed stats"
+    assert (back["variables"]["view"], ids(back)["query"]["text"]) == ("stats", "delany"), "← should return to the narrowed stats"
 
 
 def test_the_menu_for_all_takes_the_books_of_narrowed_stats(shelved):
     document = window.menu("all", "delany", "", "stats", ctx=shelved)
-    assert where(document) == ("menu #* delany", "delany", "stats"), "⇧↩ should take what the stats count and remember where it was"
+    assert where(document) == ("menu #* delany", "delany", "stats"), "⌘⇧↩ should take what the stats count and remember where it was"
 
 
 def test_return_on_an_action_row_opens_its_list(shelved):
@@ -568,7 +729,7 @@ def test_control_return_lists_books_like_it_and_typing_leaves(shelved):
     ubik = uid_of(shelved, "", "Ubik")
     document = window.act("ctrl", "ubik", ubik, ctx=shelved)
     assert document["variables"]["view"] == f"like #{ubik}", "⌃↩ should list the neighbours"
-    assert document["variables"]["back"] == "ubik", "and remember the search for ⎋"
+    assert document["variables"]["back"] == "ubik", "and remember the search for ←"
 
 
 def test_updating_starts_the_pulse(shelved, workflow_environment, mocker):
@@ -576,7 +737,7 @@ def test_updating_starts_the_pulse(shelved, workflow_environment, mocker):
     spawn = mocker.patch("hoard._worker.spawn", return_value=True)
     document = window.menu("one", "update", "head:update", ctx=shelved)
     assert spawn.call_args.args[:2] == ("kobold", "update"), "the update should run in the background worker"
-    assert ids(document)["status"]["text"] == "Updating the index", "the footer should say the update began"
+    assert ids(document)["notice"]["text"] == "Updating the index", "the footer should say the update began"
     assert document["pulse"] == {"interval": window.BEAT}, "a started job should be watched"
     assert int(document["variables"]["watch"]) > NOW, "the pulse should be told to hold on until the worker shows up"
 
@@ -584,8 +745,8 @@ def test_updating_starts_the_pulse(shelved, workflow_environment, mocker):
 def test_a_failing_verb_is_reported_in_the_footer(shelved, mocker):
     mocker.patch("hoard.api.act", side_effect=OSError("card gone"))
     shown = ids(window.answered(lambda: window.act("cmd", "", uid_of(shelved, "", "Nova"), ctx=shelved)))
-    assert "card gone" in shown["status"]["text"], "the reader should see why nothing happened"
-    assert shown["status"]["colour"] == window.ALARM, "and see that it is an error"
+    assert "card gone" in shown["notice"]["text"], "the reader should see why nothing happened"
+    assert shown["notice"]["colour"] == window.ALARM, "and see that it is an error"
 
 
 def test_quick_look_hands_the_file_to_qlmanage(shelved, mocker):
@@ -648,7 +809,7 @@ def test_a_fix_from_the_menu_moves_the_book_home_and_undo_brings_it_back(shelved
     chosen_from(picker, "fiction/sci-fi", shelved)
     before = vault_files(kobo)
     document = chosen_from(window.menu("one", "", dhalgren, ctx=shelved), "Fix", shelved)
-    assert ids(document)["status"]["text"].startswith("Fixed Delany, Samuel R. - Dhalgren"), "the book should get its canonical name"
+    assert ids(document)["notice"]["text"].startswith("Fixed Delany, Samuel R. - Dhalgren"), "the book should get its canonical name"
     assert vault_files(kobo) != before, "and move to its home"
     window.menu("one", "undo", "head:undo", ctx=shelved)
     assert vault_files(kobo) == before, "undo should bring it back"
@@ -736,7 +897,7 @@ def test_return_on_a_book_removed_on_the_reader_brings_it_back(shelved, kobo, op
     document = window.act("default", "", nova_removed_on_the_reader, ctx=shelved)
     opened.assert_not_called()
     assert (kobo / NOVA_IN_NOOK).is_file(), "↩ should do what it does for a book that is not in the nook"
-    assert ids(document)["status"]["text"] == "To the nook: Nova", "and the footer should say so"
+    assert ids(document)["notice"]["text"] == "To the nook: Nova", "and the footer should say so"
 
 
 def test_return_on_a_book_gone_for_good_updates_the_index(shelved, kobo, opened, mocker):
@@ -746,7 +907,7 @@ def test_return_on_a_book_gone_for_good_updates_the_index(shelved, kobo, opened,
     document = window.act("default", "", ubik, ctx=shelved)
     opened.assert_not_called()
     assert spawn.call_args.args[:2] == ("kobold", "update"), "a book with no other copy should leave the list"
-    assert ids(document)["status"]["text"] == "Updating the index", "and the footer should say what is going on"
+    assert ids(document)["notice"]["text"] == "Updating the index", "and the footer should say what is going on"
 
 
 def test_return_on_a_nook_book_is_left_to_the_index_when_the_reader_is_away(shelved, kobo, opened, tmp_path, mocker):

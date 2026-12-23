@@ -212,6 +212,9 @@ def test_cover_in_a_books_menu_opens_the_picker(ctx, online):
     online(NOVA)
     document = chosen_in_menu(ctx, "Nova", "Cover…")
     assert document["variables"]["view"] == views.cover_for(books(ctx)["Nova"].id), "the menu entry should lead to the candidates"
+    variables = document["variables"]
+    back = window.leave(variables["view"], variables["back"], variables["backview"], ctx)
+    assert back["variables"]["view"].startswith(f"menu #{books(ctx)['Nova'].id} "), "and a step back should return to the book's menu"
 
 
 def test_return_on_a_candidate_writes_it_even_over_a_good_cover(ctx, device, online):
@@ -220,7 +223,7 @@ def test_return_on_a_candidate_writes_it_even_over_a_good_cover(ctx, device, onl
     view = picking["variables"]["view"]
     document = window.act("default", "", uid_of(picking, "Open Library"), view, ctx=ctx)
     assert cover_in(device, "ubik.epub") == OTHER, "what you pick is written, whatever was there"
-    assert document["update"]["ids"]["status"]["text"] == "Cover: Ubik", "and the footer says so"
+    assert document["update"]["ids"]["notice"]["text"] == "Cover: Ubik", "and the footer says so"
     assert document["variables"]["view"] == "", "the window goes back to the search"
 
 

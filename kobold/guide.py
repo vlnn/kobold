@@ -11,7 +11,7 @@ EXAMPLE = "example"
 READ = "read"
 PANE = "helppane"
 ASKING = ("?", HELP)
-NO_HELP = Head("none", "No help on that", "⎋ goes back to the search")
+NO_HELP = Head("none", "No help on that", "← goes back")
 ACROSS = {"position": "centre", "stretch": "horizontal"}
 EXAMPLES_HINT = "The rows are things to type, and what each does"
 
@@ -52,7 +52,7 @@ TOPICS = (
             "and the books you open from the window, which count at once. Added is when an update first saw the book.",
         ),
         (
-            ("⎋", "from any list back to the search; with the field empty that is home"),
+            ("⌃[", "one step back from any list; in a search with the field empty that is home"),
             ("+nook", "every nook book, not only the eight on top"),
         ),
     ),
@@ -110,15 +110,17 @@ TOPICS = (
         "a menu of what can be done with it: open, to the nook, finish, genre, fix, stamp, cover, dictionary, remove, more like it",
         (
             "↩ lists what can be done with the book, the usual thing first and selected, so ↩ ↩ does it. "
-            "↑ ↓ pick another, typing narrows the entries, ⎋ goes back to the search. A double-click is ↩.",
+            "↑ ↓ pick another, typing narrows the entries, ← goes back. → is ↩, and so is a double-click.",
             "The entries, in their order: Open, To the nook, Finish, Genre…, Fix its place and name, Stamp its genre into the file, "
             "Cover…, Dictionary…, Remove, More like it, Reveal in Finder, Quick Look, Copy its path, and last Every book found…, "
-            "which is ⇧↩.",
+            "which is ⌘⇧↩.",
             "An entry is there only when it fits. To the nook is for a book that is not there; Finish and Dictionary… for a nook book; "
             "Fix for a vault book; Cover… for a book on the device; Stamp for an epub or fb2 on the device that has a genre; "
             "Remove for a device book the library still holds.",
             "What follows an action stays in the window. To the nook on a library book without a genre shows the genre picker; "
-            "pick one, or press ⎋, and you are back in the search you came from. The footer says what was done.",
+            "pick one, or press ←, and you are back in the search you came from. The footer says what was done.",
+            "The keys of a book work in its menu too, on the book the menu belongs to: ⌘↩, ⌘⌥↩, ⌃↩, ⌘Y and ⌥⌘C. "
+            "What an entry only opens, Genre…, Cover…, Dictionary… or More like it, steps back to the menu with ←.",
         ),
         (
             ("dhalgren ↩ ↩", "To the nook, when the book is in the library or the vault"),
@@ -128,23 +130,24 @@ TOPICS = (
         ),
     ),
     Topic(
-        "⇧↩ or ⌘⇧↩",
+        "⌘⇧↩",
         "the same menu for every book the search found; so does the last row of a book's menu",
         (
-            "⇧↩ lists the actions for every book the search found, not only the 40 shown. Each entry says what it would take: "
+            "⌘⇧↩ lists the actions for every book the search found, not only the 40 shown. Each entry says what it would take: "
             "To the nook · 12 of the 57 books found. The side pane pictures the books, nine covers at most.",
             "The entries: To the nook, Finish, Fix places and names, Stamp genres into the files, "
             "Find covers for those without a good one, Make their dictionaries, Remove, and then the genre entries: "
             "Accept N suggested genres, Tag all N without a genre…, Genre for all N… and, with a chat model, "
             "Ask about N books for a genre. An entry that would take no book is left out.",
-            "It needs a search or a filter, so that nothing takes the whole library by accident.",
+            "It needs a search or a filter, so that nothing takes the whole library by accident. "
+            "⇧↩ is a plain ↩: the field types both as a line break.",
             "One genre for all goes by the words alone. With a place filter or -untagged in the search, "
             "that entry only says why it is not offered.",
         ),
         (
-            ("+nook ⇧↩", "Finish · N, and the other actions for the nook books"),
-            ("pohl ⇧↩ for all ↩", "Genre for all N…: one genre for every Pohl"),
-            ("heinlein +library -vault -nook ⇧↩ ↩", "To the nook: copies them all"),
+            ("+nook ⌘⇧↩", "Finish · N, and the other actions for the nook books"),
+            ("pohl ⌘⇧↩ for all ↩", "Genre for all N…: one genre for every Pohl"),
+            ("heinlein +library -vault -nook ⌘⇧↩ ↩", "To the nook: copies them all"),
         ),
     ),
     Topic(
@@ -154,7 +157,7 @@ TOPICS = (
         (
             "To the nook copies a library book, or moves a vault book, into the nook under its canonical name. "
             "A book that is in both is moved out of the vault, and the library keeps its file.",
-            "If the copied book has no genre the genre picker follows; ⎋ there keeps it untagged for now.",
+            "If the copied book has no genre the genre picker follows; ← there keeps it untagged for now.",
             "Finish files a nook book into the vault under its genre and author, "
             "and writes the genre into an epub or fb2 when Stamp the genre on finish is on. "
             "A book without a genre gets the picker instead; one without an author stays until it has one.",
@@ -163,7 +166,7 @@ TOPICS = (
         ),
         (
             ("dhalgren ↩ ↩", "To the nook: Dhalgren"),
-            ("+nook ⇧↩ fin ↩", "files every nook book that has a genre and an author"),
+            ("+nook ⌘⇧↩ fin ↩", "files every nook book that has a genre and an author"),
             ("undo ↩", "takes the last of these back"),
         ),
     ),
@@ -200,18 +203,18 @@ TOPICS = (
             "A genre is the first two folder levels of the vault, without their order prefixes: fiction/sci-fi. "
             "A vault book has the genre of its folder until you give it one, and a genre you set wins over the folder.",
             "The picker offers the genres found in the vault and the ones listed under Genres in the workflow's configuration, "
-            "the suggested one first. Type to narrow them or to name a new one; ⎋ leaves without picking.",
+            "the suggested one first. Type to narrow them or to name a new one; ← leaves without picking.",
             "Only genres you set are searchable. Each update suggests a genre for a book that has none, from what the file says "
             "it is, the folder it left and your earlier picks. A suggestion shows with a question mark, "
-            "and ⇧↩ offers to accept them all.",
+            "and ⌘⇧↩ offers to accept them all.",
             "Stamp its genre into the file writes the genre into an epub or fb2 on the device, where KOReader's genre menu reads it. "
             "A book in the library is never rewritten.",
         ),
         (
             ("dhalgren ⌘↩ sci ↩", "picks the genre that has sci in it"),
-            ("+untagged ⇧↩", "Tag all N without a genre…, or Accept N suggested genres"),
-            ("pohl ⇧↩ for all ↩", "Genre for all N…: one genre for every Pohl, tagged or not"),
-            ("+vault ⇧↩ stamp ↩", "Stamp genres into the files, for the vault books that have one"),
+            ("+untagged ⌘⇧↩", "Tag all N without a genre…, or Accept N suggested genres"),
+            ("pohl ⌘⇧↩ for all ↩", "Genre for all N…: one genre for every Pohl, tagged or not"),
+            ("+vault ⌘⇧↩ stamp ↩", "Stamp genres into the files, for the vault books that have one"),
         ),
     ),
     Topic(
@@ -232,8 +235,8 @@ TOPICS = (
         ),
         (
             ("tidy ↩", "what tidying would do, nothing moved yet"),
-            ("delany +vault ⇧↩ fix ↩", "Fix places and names, for the Delany in the vault"),
-            ("+nook +library ⇧↩ rem ↩", "Remove: the nook copies of books the library holds"),
+            ("delany +vault ⌘⇧↩ fix ↩", "Fix places and names, for the Delany in the vault"),
+            ("+nook +library ⌘⇧↩ rem ↩", "Remove: the nook copies of books the library holds"),
         ),
     ),
     Topic(
@@ -256,7 +259,7 @@ TOPICS = (
         ),
         (
             ("dhalgren ↩ cov ↩", "the covers on offer, when Dhalgren is on the device"),
-            ("+nook ⇧↩ cov ↩", "Find covers for the nook books that lack a good one"),
+            ("+nook ⌘⇧↩ cov ↩", "Find covers for the nook books that lack a good one"),
         ),
     ),
     Topic(
@@ -280,7 +283,7 @@ TOPICS = (
         ),
         (
             ("+nook ↩ dict ↩", "the sources for the first nook book's dictionary"),
-            ("+nook ⇧↩ dict ↩", "Make their dictionaries, for every nook book"),
+            ("+nook ⌘⇧↩ dict ↩", "Make their dictionaries, for every nook book"),
         ),
     ),
     Topic(
@@ -338,9 +341,9 @@ TOPICS = (
         (
             "Type stats or statistics and ↩ Stats. The rows count the books in each place and say when each was last updated; "
             "the side pane draws the bars.",
-            "Move to nook, vault or library and the bars narrow to that place. → on one of them types its filter.",
+            "Move to nook, vault or library and the bars narrow to that place. ⇥ on one of them types its filter.",
             "Type words or filters there and the list becomes the books found, while the bars count every one of them, "
-            "not only the 40 listed. ↩ and ⇧↩ work on them as in a search.",
+            "not only the 40 listed. ↩ and ⌘⇧↩ work on them as in a search.",
         ),
         (
             ("sts ↩", "the stats, with bars in the side pane"),
@@ -370,8 +373,8 @@ TOPICS = (
         "⌘↩ genre · ⌘⌥↩ reveal · ⌃↩ more like it",
         "straight to it, past the menu · ⌘Y Quick Look · ⌥⌘C copy the path",
         (
-            "These keys act on the selected book without opening its menu. ⌘↩ opens the genre picker, ⌘⌥↩ shows the file in Finder, "
-            "⌃↩ lists the books that read most like it.",
+            "These keys act on the selected book without opening its menu, and inside a book's menu on that book. "
+            "⌘↩ opens the genre picker, ⌘⌥↩ shows the file in Finder, ⌃↩ lists the books that read most like it.",
             "⌘Y shows the file in Quick Look and ⌥⌘C copies its path. The side pane names the keys the selected row answers.",
         ),
         (
@@ -381,29 +384,35 @@ TOPICS = (
         ),
     ),
     Topic(
-        "→ on a row",
+        "⇥ on a row",
         "puts it in the field: a book becomes a search for its title, an action opens, a place in the stats becomes its filter",
         (
-            "→ takes the selected row into the field. A book becomes a search for its title, with the +filters already typed kept, "
-            "which is a quick way to see its other copies and editions.",
-            "On an action that opens a list → opens it, as ↩ does. In the stats, → on nook, vault or library types its filter.",
-            "The caret no longer steps right with →; ⌥→ and ⌘→ still move it.",
+            "⇥ takes the selected row into the field, and ⌃I does the same. A book becomes a search for its title, "
+            "with the +filters already typed kept, which is a quick way to see its other copies and editions.",
+            "On an action that opens a list ⇥ opens it, as ↩ does. In the stats, ⇥ on nook, vault or library types its filter. "
+            "On any other row, and in a menu, it does nothing.",
         ),
         (
-            ("delany →", "the field becomes the title of the first Delany"),
-            ("sta →", "opens the stats"),
+            ("delany ⇥", "the field becomes the title of the first Delany"),
+            ("sta ⇥", "opens the stats"),
         ),
     ),
     Topic(
-        "↑ ↓ · ⎋",
-        "move through the list, ⌘↑ ⌘↓ jump to its ends · ⎋ goes back to the search a list was opened from",
+        "↑ ↓ · → ← · ⎋",
+        "move through the list, ⌘↑ ⌘↓ jump to its ends · → is ↩ · ← ⌃[ ⌘. go one step back · ⎋ closes the window",
         (
             "↑ ↓ move through the list, and ⌘↑ ⌘↓ jump to its first and last row.",
-            "⎋ leaves a menu, a picker, the help or an article for the search it was opened from, with the field as it was. "
-            "In a search it closes the window.",
+            "→ enters like ↩: it opens the selected row's menu, and in a menu does the selected entry. "
+            "← goes one step back, and ⌃[ and ⌘. do the same. The two arrows do not move the caret in the field; "
+            "with ⌥ or ⌘ held they still do.",
+            "One step back leads from a menu, a picker, a list, the help or an article to where it was opened, "
+            "with the field as it was, and from what a menu entry opened to that menu. "
+            "In the search ← does nothing, and ⌃[ and ⌘. close the window.",
+            "⎋ closes the window from anywhere, and so does ⌘W.",
         ),
         (
-            ("help ↩ ⎋", "the help, and back to an empty search"),
+            ("help ↩ ←", "the help, and back to an empty search"),
+            ("dhalgren ↩ gen ↩ ←", "the genre picker, and back in the menu of Dhalgren"),
             ("⌘↓", "the last row of the list"),
         ),
     ),
@@ -414,7 +423,7 @@ TOPICS = (
             "These need no book. Type the name, even roughly (upd, sts, spell), and it is the first row, above the books the word finds. "
             "↩ runs it or opens its list. With a second word or a filter in the field it is an ordinary search again.",
             "Update the index and Undo run at once. Stats, Tidy the device, Spellings, Names, Models and More like the last book "
-            "open a list; typing there narrows it, and ⎋ goes back.",
+            "open a list; typing there narrows it, and ← goes back.",
             "Type random or rnd for Random books: ten to stumble upon.",
             "Each of them is also a row of this help, under the lines.",
         ),
@@ -430,13 +439,13 @@ TOPICS = (
         "? word in the search brings the lines on that word · with a chat model, ask it a question",
         (
             "Type help, keys or ? and ↩ Help. Every line here that is not an action has an article: "
-            "a few paragraphs in the side pane and examples as rows. ↩ on the line opens it, and ⎋ goes back to the same lines.",
+            "a few paragraphs in the side pane and examples as rows. ↩ on the line opens it, and ← goes back to the same lines.",
             "Typing narrows the help to the lines that hold every word. Typing over an article searches the help again.",
             "In the search, ? and a word puts the help lines on that word above the books.",
             "With a chat model set, whatever you type here, or after ? in the search, can be put to it as a question: "
             "the row Ask the model: … comes after the lines that match. ↩ on it has the model pick the help lines that bear "
             "on the question and answer from their articles alone. The answer is in the side pane and the lines it used are the rows, "
-            "so ↩ on one reads it in full and ⎋ goes back to the answer.",
+            "so ↩ on one reads it in full and ← goes back to the answer.",
             "The model is only asked on ↩, never while you type, and the window waits for it. "
             "The answer is the model's reading of the help and may be wrong; the lines are there to check it.",
         ),

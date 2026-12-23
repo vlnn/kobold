@@ -90,6 +90,9 @@ def dictionary(device: Path, ctx) -> dict:
 def test_dictionary_in_a_books_menu_lists_its_sources(ctx):
     document = picker(ctx)
     assert document["variables"]["view"] == views.sources_for(book_of(ctx)), "the menu entry opens the sources of that book"
+    variables = document["variables"]
+    back = window.leave(variables["view"], variables["back"], variables["backview"], ctx)
+    assert back["variables"]["view"].startswith(f"menu #{book_of(ctx)} "), "and a step back returns to the book's menu"
     assert listed(document) == [
         ("Make the dictionary", "from the 2 of 3 sources switched on"),
         ("○ Wikidata · John Mortimer", "the cast of Q9, and its narrator's family"),
@@ -102,7 +105,7 @@ def test_return_on_a_source_switches_it_and_stays(ctx):
     document = picked(ctx, picker(ctx), "Wikidata · Robert Graves")
     assert listed(document)[2][0] == "○ Wikidata · Robert Graves", "the row should show it off now"
     assert listed(document)[0][1] == "from the 1 of 3 sources switched on", "and the first row should count again"
-    assert document["update"]["ids"]["status"]["text"] == "Off: Wikidata · Robert Graves", "the footer says what happened"
+    assert document["update"]["ids"]["notice"]["text"] == "Off: Wikidata · Robert Graves", "the footer says what happened"
     assert document["variables"]["view"] == views.sources_for(book_of(ctx)), "the window stays with the sources"
 
 
