@@ -1,10 +1,15 @@
 #!/bin/sh
 # a text area takes ↩ and ⇥ as the characters they type: only then is there anything to ask the window.
-# Any other edit shows or hides the hint behind the field, which a text area has no placeholder for
+# "note" answers at once: Working… for such a key, else the hint behind the field shown or hidden,
+# which a text area has no placeholder for. "ask" then starts the window script, for such a key alone
+stage=$1
+shift
 tab=$(printf '\t')
-case "$1" in
-*"
-"* | *"$tab"*) exec "$(dirname "$0")/window" typed "$@" ;;
-"") printf '%s' '{"update":{"ids":{"hint":{"hidden":false}}}}' ;;
-*) printf '%s' '{"update":{"ids":{"hint":{"hidden":true}}}}' ;;
+case "$stage:$1" in
+note:*"
+"* | note:*"$tab"*) printf '%s' '{"update":{"ids":{"notice":{"text":"Working…","colour":"secondaryLabelColor"}}}}' ;;
+note:) printf '%s' '{"update":{"ids":{"hint":{"hidden":false}}}}' ;;
+note:*) printf '%s' '{"update":{"ids":{"hint":{"hidden":true}}}}' ;;
+ask:*"
+"* | ask:*"$tab"*) exec "$(dirname "$0")/window" typed "$@" ;;
 esac

@@ -191,6 +191,65 @@ def test_a_typed_key_with_nothing_to_do_only_mends_the_field(shelved, text, uid,
     )
 
 
+@pytest.mark.parametrize(("shown", "expected"), [("ubik", "Nova"), ("nov", "Nova"), ("nova", "Ubik"), ("nova ", "Ubik"), (None, "Ubik")])
+def test_return_ahead_of_the_search_is_meant_for_what_the_line_finds_first(shelved, shown, expected):
+    document = window.keyed("nova\n", uid_of(shelved, "ubik", "Ubik"), shown=shown, ctx=shelved)
+    opened_for = uid_of(shelved, expected.lower(), expected)
+    assert document["variables"]["view"].startswith(f"menu #{opened_for} "), (
+        f"with {shown!r} listed and nova typed, ↩ should open the menu of {expected}"
+    )
+
+
+def test_return_ahead_of_a_narrowed_menu_does_the_entry_the_line_leaves(shelved, opened):
+    menu = window.menu("one", "ubik", uid_of(shelved, "ubik", "Ubik"), ctx=shelved)
+    assert window.keyed("reveal\n", rows_of(menu)[0]["uid"], *where(menu), shelved, shown="") == {"finish": {}}, (
+        "the entry typed for should be done, not the one that was selected before the menu was narrowed"
+    )
+    assert opened.call_args.args[0][:-1] == ["open", "-R"], "which here reveals the book"
+
+
+@pytest.mark.parametrize(("text", "line"), [("zzzz\n", "zzzz"), ("zz\tzz", "zzzz")])
+def test_a_typed_key_that_did_nothing_takes_its_working_note_off_again(workflow_environment, text, line):
+    assert window.run("typed", [text, "head:none", "", "", "", line]) == {
+        "update": {"ids": {"query": {"text": line}, "hint": {"hidden": True}, "notice": window.said("")}}
+    }, "the shim wrote Working… when it saw the key, so the answer should clear it"
+
+
+def test_a_step_back_from_a_books_menu_stands_on_that_book(shelved):
+    listed = rows_of(window.search("delany", "", shelved))
+    book = next(row["uid"] for row in listed[1:] if not row["uid"].startswith("head:"))
+    menu = window.menu("one", "delany", book, ctx=shelved)
+    back = window.leave(*where(menu), ctx=shelved)
+    assert ids(back)["books"]["select"] == book, "the cursor should be where it was, not on the first row"
+    assert back["variables"]["picked"] == book, "and a tick should keep it there"
+
+
+@pytest.mark.parametrize("entry", ["Genre", "More like it"])
+def test_a_step_back_to_a_menu_stands_on_the_entry_that_was_opened(shelved, entry):
+    menu = book_menu(shelved, "ubik", "Ubik")
+    uid = next(row["uid"] for row in rows_of(menu) if row["title.text"].startswith(entry))
+    back = window.leave(*where(chosen_from(menu, entry, shelved)), ctx=shelved)
+    assert ids(back)["books"]["select"] == uid, f"the cursor should be back on {entry}"
+
+
+def test_every_book_found_is_offered_from_a_menu_that_has_a_menu_behind_it(shelved):
+    menu = book_menu(shelved, "ubik", "Ubik")
+    every = next(row["uid"] for row in rows_of(menu) if row["title.text"].startswith(menus.FOR_EVERY.title))
+    behind = views.behind(views.Spot("", "menu #abc open", "ubik", ""))
+    document = window.act("default", "", every, menu["variables"]["view"], *behind, shelved)
+    assert document["variables"]["view"] == "menu #* ubik", "the search two steps back is what every book found means"
+
+
+@pytest.mark.parametrize(
+    ("mode", "args", "claims"),
+    [("leave", ["help", "nova", ""], 1), ("toggle", ["nook", "", ""], 1), ("copy", ["zzzz", "head:none", ""], 0), ("opened", ["nova"], 0)],
+)
+def test_a_key_that_rewrites_the_field_outruns_a_search_still_on_its_way(workflow_environment, mocker, mode, args, claims):
+    claim = mocker.patch("kobold.window.latest.claim")
+    window.run(mode, args)
+    assert claim.call_count == claims, f"{mode} should {'drop' if claims else 'leave'} an older search's answer"
+
+
 def test_a_tab_in_the_field_puts_the_selected_book_there(shelved):
     document = window.keyed("no\t", uid_of(shelved, "no", "Nova"), ctx=shelved)
     assert went(document) == ("", "Nova "), "⇥ should turn the line into a search for the book's title"

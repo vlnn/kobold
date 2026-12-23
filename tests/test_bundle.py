@@ -170,10 +170,14 @@ FINISH = {"type": "json", "src": {"finish": {}}}
 
 def test_the_field_is_a_text_area_so_that_return_and_tab_reach_the_window():
     assert component("query")["type"] == "textarea", "a text field keeps ↩ and hands ⇥ to the focus ring; a text area types them"
-    edited = field_events()["changed"]
-    assert edited["src"] == "scripts/typed" and edited["async"], "every edit is looked at for those two, off the UI thread"
-    assert edited["args"] == ["{value:self.text}", "{value:books.selected.uid}", *WHERE], (
-        "with the text as it is now, the row under the cursor and where the window is"
+    note, ask = field_events()["changed"]
+    assert (note["src"], note["args"]) == ("scripts/typed", ["note", "{value:self.text}"]), (
+        "every edit first says, at once, that a key is being worked on, or shows or hides the hint"
+    )
+    assert "async" not in note, "so that Working… is written before the window script answers"
+    assert (ask["src"], ask["async"]) == ("scripts/typed", True), "and then asks the window script, off the UI thread"
+    assert ask["args"] == ["ask", "{value:self.text}", "{value:books.selected.uid}", *WHERE, "{var:typed}"], (
+        "with the text as it is now, the row under the cursor, where the window is and the line the list shows"
     )
 
 
@@ -256,15 +260,32 @@ def test_a_counter_is_a_button_that_toggles_its_filter(name):
 
 HINT_SHOWN = '{"update":{"ids":{"hint":{"hidden":false}}}}'
 HINT_HIDDEN = '{"update":{"ids":{"hint":{"hidden":true}}}}'
+WORKING = '{"update":{"ids":{"notice":{"text":"Working…","colour":"secondaryLabelColor"}}}}'
+
+
+def shim_answer(tmp_path, *args) -> str:
+    shutil.copy(BUNDLE / "scripts" / "typed", tmp_path / "typed")
+    (tmp_path / "window").write_text('#!/bin/sh\nprintf "%s" "$*"\n')
+    (tmp_path / "window").chmod(0o755)
+    return subprocess.run([tmp_path / "typed", *args], capture_output=True, text=True, check=True).stdout
 
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    [("no\nva", "typed no\nva uid"), ("no\tva", "typed no\tva uid"), ("\n", "typed \n uid"), ("nova", HINT_HIDDEN), ("", HINT_SHOWN)],
+    [("no\nva", WORKING), ("no\tva", WORKING), ("\n", WORKING), ("nova", HINT_HIDDEN), ("", HINT_SHOWN)],
 )
-def test_the_shim_hands_over_a_typed_key_and_else_only_shows_or_hides_the_hint(tmp_path, text, expected):
-    shutil.copy(BUNDLE / "scripts" / "typed", tmp_path / "typed")
-    (tmp_path / "window").write_text('#!/bin/sh\nprintf "%s" "$*"\n')
-    (tmp_path / "window").chmod(0o755)
-    answered = subprocess.run([tmp_path / "typed", text, "uid"], capture_output=True, text=True, check=True).stdout
-    assert answered == expected, f"{text!r} should be answered with {expected!r}"
+def test_the_shim_notes_a_typed_key_and_else_shows_or_hides_the_hint(tmp_path, text, expected):
+    assert shim_answer(tmp_path, "note", text) == expected, f"{text!r} should be noted with {expected!r}"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("no\nva", "typed no\nva uid"), ("no\tva", "typed no\tva uid"), ("\n", "typed \n uid"), ("nova", ""), ("", "")],
+)
+def test_the_shim_asks_the_window_only_about_a_typed_key(tmp_path, text, expected):
+    assert shim_answer(tmp_path, "ask", text, "uid") == expected, f"{text!r} should start the window script only for ↩ or ⇥"
+
+
+def test_the_shims_working_note_is_the_one_the_other_keys_write():
+    shared = loaded(BUNDLE / "actions" / "menu-one.json")[0]["src"]
+    assert json.loads(WORKING) == shared, "↩ should say Working… exactly as → does"
