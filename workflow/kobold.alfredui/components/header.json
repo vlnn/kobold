@@ -100,18 +100,30 @@
                 },
                 {
                   "triggers": "changed",
-                  "action": {
-                    "type": "script",
-                    "src": "scripts/typed",
-                    "async": true,
-                    "args": [
-                      "{value:self.text}",
-                      "{value:books.selected.uid}",
-                      "{var:view}",
-                      "{var:back}",
-                      "{var:backview}"
-                    ]
-                  }
+                  "action": [
+                    {
+                      "type": "script",
+                      "src": "scripts/typed",
+                      "args": [
+                        "note",
+                        "{value:self.text}"
+                      ]
+                    },
+                    {
+                      "type": "script",
+                      "src": "scripts/typed",
+                      "async": true,
+                      "args": [
+                        "ask",
+                        "{value:self.text}",
+                        "{value:books.selected.uid}",
+                        "{var:view}",
+                        "{var:back}",
+                        "{var:backview}",
+                        "{var:typed}"
+                      ]
+                    }
+                  ]
                 }
               ]
             }

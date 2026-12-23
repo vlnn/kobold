@@ -34,7 +34,7 @@ from kobold import (
     views,
 )
 from kobold.facts import WINDOW_KIND, unpacked
-from kobold.menus import ALL, COPY, COVER, EVERY, EXPLAIN, FIX, LOOK, ONE, OPENING
+from kobold.menus import ALL, COPY, COVER, EVERY, EXPLAIN, FIX, LOOK, ONE, OPENING, PICK
 from kobold.pane import pane_of
 from kobold.query import FILTERS, UNTAGGED, Query, filters_of, is_bare, is_narrowed, parsed, signs, toggled, words_of
 from kobold.views import Spot
@@ -66,7 +66,8 @@ COUNTED = re.compile(r"(\d+) of (\d+)")
 SAID = "labelColor"
 TYPED_KEYS = "\n\r\t"
 TAB = "\t"
-ASKED_BY_A_KEY = ("act", "menu")
+ASKED_BY_A_KEY = ("act", "menu", "typed")
+OPENERS = {"tag": PICK, "like": "like", views.COVER: COVER, views.SOURCES: EXPLAIN}
 FOR_ONE = "Actions for: {}"
 FOR_EVERY = "Actions for every book found · {}"
 
@@ -405,13 +406,13 @@ def heading(view: str, ctx) -> str:
     return menu_heading(view, ctx) if views.is_menu(view) else ""
 
 
-def search(typed: str = "", view: str = views.SEARCH, ctx=None, module: str | None = None) -> dict:
+def search(typed: str = "", view: str = views.SEARCH, ctx=None, module: str | None = None, picked: str = "") -> dict:
     if is_keyed(typed):
         return {}
     spot = Spot(typed, views.kept(view, typed))
     items = listed(spot.typed, spot.view, ctx, module)
     # only a tick stops the pulse: a search cannot tell that a job was started a moment ago
-    document = {**redrawn(items, spot, "", ctx), **beating(items)}
+    document = {**redrawn(items, spot, picked, ctx), **beating(items)}
     left = {} if spot.view == view else hinted(spot.view)
     document["update"]["ids"].update(status=quiet(heading(spot.view, ctx) or more_than_shown(items)), **left)
     return document
@@ -513,8 +514,8 @@ def next_spot(spot: Spot, then: str | None, verb: str | None = None) -> Spot:
     return search_behind(spot) if views.is_picker(spot.view) else spot
 
 
-def moved(spot: Spot, came: Spot, message: str, ctx, working: bool = False) -> dict:
-    document = search(spot.typed, spot.view, ctx, MODULE if ctx is None else None)
+def moved(spot: Spot, came: Spot, message: str, ctx, working: bool = False, picked: str = "") -> dict:
+    document = search(spot.typed, spot.view, ctx, MODULE if ctx is None else None, picked)
     document["variables"].update(back=spot.back, backview=spot.backview)
     shown = document["update"]["ids"]
     shown.update(notice=said(message), **hinted(spot.view))
@@ -588,7 +589,7 @@ def picked(entry: Head, spot: Spot, ctx) -> dict:
     if not entry.verb:
         return {}
     if entry.verb == EVERY:
-        return menu_for_all(Spot(spot.back, spot.backview), ctx)
+        return menu_for_all(search_behind(spot), ctx)
     if views.takes_all(spot.view):
         return finished(entry.verb, for_all(entry.verb, entry.arg, parsed(views.searched(spot.view)), ctx), None, spot, ctx)
     return done_to_book(entry.verb, spot, ctx)
@@ -706,10 +707,33 @@ def with_the_line(document: dict, line: str) -> dict:
     return document
 
 
+def first_uid(spot: Spot, ctx) -> str:
+    return uid_of(next((cell for cell, _ in paired(listed(spot.typed, spot.view, ctx))), None))
+
+
+def is_ahead(line: str, shown: str | None) -> bool:
+    return shown is not None and shown.strip() != line.strip()
+
+
+# a key pressed before the list caught up with the line is meant for what the line finds first, not for the row still selected
+def row_under(spot: Spot, uid: str, shown: str | None, ctx) -> str:
+    return first_uid(spot, ctx) if is_ahead(spot.typed, shown) else uid
+
+
 # the field is a text area: ↩ and ⇥ reach it as characters, and neither stays there
-def keyed(text: str = "", uid: str = "", view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None) -> dict:
+def keyed(
+    text: str = "",
+    uid: str = "",
+    view: str = views.SEARCH,
+    back: str = "",
+    backview: str = views.SEARCH,
+    ctx=None,
+    shown: str | None = None,
+) -> dict:
     line = unkeyed(text)
-    document = expand(line, uid, view, ctx) if TAB in text else menu(ONE, line, uid, view, back, backview, ctx)
+    spot = Spot(line, views.kept(view, line), back, backview)
+    row = row_under(spot, uid, shown, ctx)
+    document = expand(line, row, spot.view, ctx) if TAB in text else menu(ONE, line, row, spot.view, back, backview, ctx)
     return with_the_line(document, line)
 
 
@@ -771,8 +795,25 @@ def left_for(view: str, back: str, backview: str) -> Spot:
     return views.menu_behind(Spot("", view, back, backview)) or Spot(back, backview)
 
 
+def entry_that_opened(view: str, menu: str, ctx) -> str:
+    verb = OPENERS.get(views.name_of(view))
+    return uid_of(next((cell for cell, row in paired(listed("", menu, ctx)) if row.verb == verb), None))
+
+
+# a step back stands where it started: on the book whose menu is left, or on the menu entry that opened what is left
+def stood_on(view: str, there: Spot, ctx) -> str:
+    if views.is_menu(there.view):
+        return "" if views.takes_all(there.view) else entry_that_opened(view, there.view, ctx)
+    return views.book_of(view) if views.is_menu(view) and not views.takes_all(view) else ""
+
+
+def stepped_back(view: str, back: str, backview: str, ctx) -> dict:
+    there = left_for(view, back, backview)
+    return moved(there, Spot(view=view), "", ctx, picked=stood_on(view, there, ctx))
+
+
 def leave(view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None) -> dict:
-    return moved(left_for(view, back, backview), Spot(view=view), "", ctx) if view else {"finish": {}}
+    return stepped_back(view, back, backview, ctx) if view else {"finish": {}}
 
 
 def arrow_back(view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None) -> dict:
@@ -797,7 +838,7 @@ MODES = {
     "tick": lambda *args: tick(*args[:5], module=MODULE),
     "act": lambda *args: act(*args[:6]),
     "menu": lambda *args: menu(*args[:6]),
-    "typed": lambda *args: keyed(*args[:5]),
+    "typed": lambda *args: keyed(*args[:5], shown=args[5] if len(args) > 5 else None),
     "opened": lambda *args: launched(*args[:1]),
     "look": lambda *args: look(*args[:3]),
     "copy": lambda *args: copy(*args[:3]),
@@ -819,9 +860,22 @@ def newest_only(work: Callable[[], dict]) -> dict:
     return answer if latest.holds(token, folder) else {}
 
 
-# a key writes "Working…" before the script answers: when there was nothing to do, that is taken off again
+# a key writes "Working…" before the script answers: an answer with nothing to say takes that off again
 def settled(name: str, document: dict) -> dict:
-    return told("") if name in ASKED_BY_A_KEY and not document else document
+    if name in ASKED_BY_A_KEY and "finish" not in document:
+        document.setdefault("update", {}).setdefault("ids", {}).setdefault("notice", said())
+    return document
+
+
+def shows_another_list(document: dict) -> bool:
+    return "variables" in document and "text" in document["update"]["ids"].get("query", {})
+
+
+# a search that was on its way when a key showed another list would draw the old one over it
+def outrunning(name: str, document: dict) -> dict:
+    if name != SEARCH and shows_another_list(document):
+        latest.claim(api.settings(KIND, None).cache)
+    return document
 
 
 # the field has no placeholder of its own: a label behind it stands in, and gives way to a line
@@ -836,7 +890,7 @@ def with_hint(document: dict) -> dict:
 def run(name: str, args: list) -> dict:
     mode = MODES.get(name, unknown)
     answer = newest_only(lambda: mode(*args)) if name == SEARCH else mode(*args)
-    return with_hint(settled(name, answer))
+    return with_hint(outrunning(name, settled(name, answer)))
 
 
 def main(argv=None) -> None:
