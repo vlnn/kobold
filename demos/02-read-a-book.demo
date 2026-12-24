@@ -1,0 +1,20 @@
+# A library book to the nook with its genre, then a finished one into the vault
+open
+caption Copy library book to the reading nook: ↩ for its menu, ↩ again
+type moreau
+key ↩
+wait 2
+key ↩
+wait 6
+caption It had no genre: kobold was sure of one, and set it
+wait 4
+clear
+caption Read it on the reader
+wait 3
+caption Finish moves book into the vault under its genre and author
+key ↩
+wait 3
+key ↩
+wait 4
+type pride
+wait 5

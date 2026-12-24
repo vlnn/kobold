@@ -7,7 +7,7 @@ import pytest
 
 import kobold
 
-HOT_PATH = {"kobold", "kobold.folders", "kobold.places", "kobold.roots", "kobold.timing"}
+HOT_PATH = {"kobold", "kobold.demo", "kobold.folders", "kobold.places", "kobold.roots", "kobold.timing"}
 MODULES = sorted(name for _, name, _ in pkgutil.iter_modules(kobold.__path__, "kobold."))
 
 

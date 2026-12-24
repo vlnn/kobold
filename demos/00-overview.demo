@@ -1,0 +1,21 @@
+# The whole loop in under a minute: library → nook → vault, and a tidy device
+open
+caption kobold keeps the books you are reading on top
+wait 3
+caption Find what the reader lacks, and send it over
+type wells -vault -nook
+wait 2
+key ⌘⇧↩
+key ↩
+wait 4
+clear
+caption Finished a book? Finish files it under its genre and author
+key ↩
+key ↩
+wait 4
+caption And the whole device is put in order in one go
+type tidy
+key ↩
+wait 3
+key ↩
+wait 5

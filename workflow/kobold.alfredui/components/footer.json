@@ -4,39 +4,55 @@
   },
   "type": "view",
   "layout": "border",
-  "padding": 8,
-  "spacing": 12,
   "components": [
     {
+      "id": "caption",
+      "type": "view",
       "constraints": {
-        "region": "centre",
-        "position": "left",
-        "stretch": "horizontal"
-      },
-      "id": "notice",
-      "type": "label",
-      "text": "",
-      "colour": "labelColor",
-      "linebreak": "truncatemiddle",
-      "font": {
-        "size": 11
+        "region": "top"
       }
     },
     {
       "constraints": {
-        "region": "right",
-        "position": "right"
+        "region": "bottom"
       },
-      "id": "status",
-      "type": "label",
-      "text": "",
-      "textalign": "right",
-      "colour": "secondaryLabelColor",
-      "linebreak": "truncatetail",
-      "font": {
-        "size": 11,
-        "monospaced": "digits"
-      }
+      "type": "view",
+      "layout": "border",
+      "padding": 8,
+      "spacing": 12,
+      "components": [
+        {
+          "constraints": {
+            "region": "centre",
+            "position": "left",
+            "stretch": "horizontal"
+          },
+          "id": "notice",
+          "type": "label",
+          "text": "",
+          "colour": "labelColor",
+          "linebreak": "truncatemiddle",
+          "font": {
+            "size": 11
+          }
+        },
+        {
+          "constraints": {
+            "region": "right",
+            "position": "right"
+          },
+          "id": "status",
+          "type": "label",
+          "text": "",
+          "textalign": "right",
+          "colour": "secondaryLabelColor",
+          "linebreak": "truncatetail",
+          "font": {
+            "size": 11,
+            "monospaced": "digits"
+          }
+        }
+      ]
     }
   ]
 }

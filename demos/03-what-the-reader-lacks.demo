@@ -1,0 +1,12 @@
+# One action for every book a search found
+open
+caption Choose all Wells' books the library has that the reader lacks
+type wells +library -vault -nook
+wait 3
+caption ⌘⇧↩ is the menu for every book found
+key ⌘⇧↩
+wait 3
+key ↩
+wait 8
+caption They are in the nook now: sure genres are set, the rest wait for one
+wait 5

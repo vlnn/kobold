@@ -158,10 +158,12 @@ TOPICS = (
         (
             "To the nook copies a library book, or moves a vault book, into the nook under its canonical name. "
             "A book that is in both is moved out of the vault, and the library keeps its file.",
-            "If the copied book has no genre the genre picker follows; ← there keeps it untagged for now.",
+            "If the copied book has no genre, one kobold is at least 90% sure of is set by itself. Otherwise the genre picker follows, "
+            "on the suggested genre, so ↩ takes it; ← there keeps the book untagged for now.",
             "Finish files a nook book into the vault under its genre and author, "
             "and writes the genre into an epub or fb2 when Stamp the genre on finish is on. "
-            "A book without a genre gets the picker instead; one without an author stays until it has one.",
+            "A book without a genre gets one kobold is at least 90% sure of and is filed; otherwise it gets the picker instead. "
+            "One without an author stays until it has one.",
             "For every book found, To the nook takes the books that are not there, and Finish files the nook books "
             "that have a genre and an author. The rest are listed as +nook +untagged, or handed to the picker when it is only one.",
         ),
@@ -204,7 +206,7 @@ TOPICS = (
             "A genre is the first two folder levels of the vault, without their order prefixes: fiction/sci-fi. "
             "A vault book has the genre of its folder until you give it one, and a genre you set wins over the folder.",
             "The picker offers the genres found in the vault and the ones listed under Genres in the workflow's configuration, "
-            "the suggested one first. Type to narrow them or to name a new one; ← leaves without picking.",
+            "the suggested one first and selected. Type to narrow them or to name a new one; ← leaves without picking.",
             "Only genres you set are searchable. Each update suggests a genre for a book that has none, from what the file says "
             "it is, the folder it left and your earlier picks. A suggestion shows with a question mark, "
             "and ⌘⇧↩ offers to accept them all.",
@@ -451,6 +453,32 @@ TOPICS = (
             ("upd ↩", "reads every place again, in the background"),
             ("sts ↩", "the stats, with bars in the side pane"),
             ("rnd ↩", "ten random books"),
+        ),
+    ),
+    Topic(
+        "Demo library",
+        "type demo or showcase and ↩: classics on a made-up reader that show every feature, with yours untouched",
+        (
+            "Demo library swaps your books for 25 classics on a made-up reader, so that everything kobold does "
+            "can be tried or shown without a file of yours being read or moved. ↩ on the row again and your own books are back, "
+            "as you left them.",
+            "There is something for every feature: books being read, one of them finished and waiting for Finish, "
+            "one with a suggested genre and one that needs a genre; library books the reader lacks; a series; "
+            "a writer spelled four ways and one in two scripts for Spellings; a misfiled book, a weaker copy and junk for "
+            "Tidy the device; a download filed into the library and one that waits without a name; and a batch to Undo.",
+            "They are real books without their text: each has its title, author, year and subjects, a line about it and, for most, "
+            "the cover of its Standard Ebooks edition. One has no cover, for the cover search to find. They live in the workflow's "
+            "data folder with an index of their own, and are made anew each time, so whatever you do to them is gone when you go back.",
+            "While the demo is on, the footer says demo library on its right.",
+            "⌘L writes a caption, as Large Type does in Alfred: a sheet opens with a line to type, in large letters, what you are "
+            "about to show. ↩ puts it in a band under the list, where it stays while you work and when the window is opened again; "
+            "⌘L and an empty line takes it off, and so does leaving the demo. Outside the demo ⌘L only says where captions live.",
+        ),
+        (
+            ("demo ↩", "into the demo library, or back to your own"),
+            ("⌘L", "in the demo: write a caption for what you are showing, in large letters under the list"),
+            ("wells +library -vault -nook", "in the demo: the Wells the reader lacks"),
+            ("tidy ↩", "in the demo: five steps to try Apply and Undo on"),
         ),
     ),
     Topic(

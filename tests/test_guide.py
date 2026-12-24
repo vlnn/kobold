@@ -51,7 +51,7 @@ TOLD = " ".join(told_by(topic) for topic in guide.TOPICS).lower()
 WORDS_TOLD = set(re.findall(r"[\w?]+", TOLD))
 TYPED = [typed for topic in guide.TOPICS for typed, _ in topic.examples]
 MENU_LABELS = [*(menus.LABELS[verb] for verb in menus.ORDER), menus.FOR_EVERY.title]
-KEYS = [*menus.KEYS.values(), *cells.MOD_KEYS.values(), "⌘⇧↩", "→", "←", "⌃[", "⌘.", "⇥", "⌃I", "⎋", "⌘W", "↑", "↓", "⌘↑", "⌘↓"]
+KEYS = [*menus.KEYS.values(), *cells.MOD_KEYS.values(), "⌘⇧↩", "⌘L", "→", "←", "⌃[", "⌘.", "⇥", "⌃I", "⎋", "⌘W", "↑", "↓", "⌘↑", "⌘↓"]
 FILTER_WORDS = [sign + name for sign in query.SIGNS for name in query.FILTERS]
 ACTION_WORDS = [word for action in actions.ACTIONS for word in action.words]
 
@@ -137,6 +137,12 @@ def test_the_help_stays_open_while_it_is_narrowed(shelved):
 
 def test_the_actions_are_found_in_the_help_too(shelved):
     assert titles(window.search("shelves", "help", shelved)) == ["Stats"], "an action row is narrowed like a line"
+
+
+def test_the_demo_is_found_in_the_help_as_a_line_and_as_a_row(shelved):
+    assert titles(window.search("demo", "help", shelved)) == ["Demo library", "Demo library"], (
+        "the article first, then the row that switches"
+    )
 
 
 def test_help_on_nothing_says_so(shelved):

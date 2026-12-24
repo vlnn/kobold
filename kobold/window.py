@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -18,10 +19,12 @@ from kobold import (
     actions,
     asking,
     callings,
+    caption,
     cells,
     coverpick,
     covers,
     dashboard,
+    demo,
     guide,
     home,
     latest,
@@ -31,6 +34,8 @@ from kobold import (
     scope,
     selection,
     series,
+    settling,
+    showcase,
     sourcepick,
     views,
 )
@@ -72,9 +77,16 @@ OPENERS = {"tag": PICK, "like": "like", views.COVER: COVER, views.SOURCES: EXPLA
 FOR_ONE = "Actions for: {}"
 FOR_EVERY = "Actions for every book found · {}"
 BRING = "to_nook"
-FINISH = "done"
+DONE = "done"
 NOTHING_DONE = "nothing to do"
 NEXT = "{} · next in {}"
+TAG = "tag"
+ASKING_FOR_A_GENRE = (BRING, DONE)
+NOTHING = "Nothing"
+GENRES_SET = "{} genres set"
+CAPTIONS_ARE_FOR_THE_DEMO = "Captions belong to the demo library: type demo and ↩"
+CAPTION_SHOWN = "Caption shown · ⌘L changes it"
+CAPTION_OFF = "Caption taken off"
 
 
 def is_total(row) -> bool:
@@ -372,8 +384,15 @@ def uid_of(row: dict | None) -> str:
     return row["uid"] if row else ""
 
 
+def leading_uid(pairs: list, typed: str) -> str:
+    lead = settling.leading([row for _, row in pairs], typed)
+    return next((cell["uid"] for cell, row in pairs if row is lead), "") if lead else ""
+
+
 def redrawn(items: Items, spot: Spot, picked: str, ctx) -> dict:
-    shown = [row for row, _ in paired(items)]
+    pairs = paired(items)
+    shown = [row for row, _ in pairs]
+    picked = picked or leading_uid(pairs, spot.typed)
     return {
         "variables": {"typed": spot.typed, "view": spot.view, "seen": fingerprint(shown), "picked": uid_of(selected(shown, picked))},
         "update": {"ids": merged(list_update(shown, picked), job_of(items), surroundings(ctx, spot)), "relayout": lays_out(spot.view)},
@@ -423,7 +442,7 @@ def search(typed: str = "", view: str = views.SEARCH, ctx=None, module: str | No
     # only a tick stops the pulse: a search cannot tell that a job was started a moment ago
     document = {**redrawn(items, spot, picked, ctx), **beating(items)}
     left = {} if spot.view == view else hinted(spot.view)
-    document["update"]["ids"].update(status=quiet(heading(spot.view, ctx) or more_than_shown(items)), **left)
+    document["update"]["ids"].update(status=quiet(heading(spot.view, ctx) or more_than_shown(items) or demo.sign()), **left)
     return document
 
 
@@ -545,8 +564,54 @@ def handed_over(verb: str, message: str) -> bool:
     return verb in HANDED_OVER and not message.startswith("Nothing")
 
 
-def finished(verb: str, outcome: tuple, row, spot: Spot, ctx) -> dict:
+def books_asked_about(then: str, ctx) -> list:
+    view, typed = views.of_follow_up(without_keyword(then))
+    if views.name_of(view) == TAG and views.is_picker(view):
+        return [views.book_of(view)]
+    if (view, typed) == (views.SEARCH, views.UNTAGGED_IN_NOOK):
+        return [row.id for row in listed(typed, view, ctx, None).rows if isinstance(row, Item)]
+    return []
+
+
+# several books lead to the list of every untagged nook book: only the ones the action was for are settled
+def asked_among(then: str | None, among, ctx) -> list:
+    asked = books_asked_about(then, ctx) if then else []
+    return asked if among is None else [book for book in asked if book in among]
+
+
+def set_where_sure(books: list, ctx) -> dict:
+    sure = {book: choice for book in books if (choice := settling.sure_choice(book, ctx))}
+    return {book: acted(KIND, settling.SET_TAG, [choice.id], ctx)[0] for book, choice in sure.items()}
+
+
+def genres_told(made: dict) -> str:
+    return next(iter(made.values())) if len(made) == 1 else GENRES_SET.format(len(made))
+
+
+def says_nothing(part: str) -> bool:
+    return part.startswith(NOTHING) or part.endswith(NOTHING_DONE)
+
+
+def joined(*said: str) -> str:
+    return " · ".join(part for part in said if part and not says_nothing(part))
+
+
+# a genre kobold is sure of is set, not asked about: the picker only opens for what is left.
+# Finish was held back by the missing genre alone, so it is run again for the books that now have one
+def carried_through(verb: str, outcome: tuple, among, ctx) -> tuple:
     message, then = outcome
+    asked = asked_among(then, among, ctx)
+    made = set_where_sure(asked, ctx)
+    if not made:
+        return outcome
+    if verb == DONE:
+        filed, left = acted(KIND, DONE, list(made), ctx)
+        return joined(message, genres_told(made), filed), left
+    return joined(message, genres_told(made)), (then if len(made) < len(asked) else None)
+
+
+def finished(verb: str, outcome: tuple, row, spot: Spot, ctx, among=None) -> dict:
+    message, then = carried_through(verb, outcome, among, ctx)
     remembered(verb, row, ctx)
     if handed_over(verb, message):
         return {"finish": {}}
@@ -579,12 +644,12 @@ def previewed(row) -> None:
 
 def series_brought(book: Item, spot: Spot, ctx) -> dict:
     coming = [volume.id for volume in series_coming(book, ctx)]
-    return finished(BRING, acted(KIND, BRING, coming, ctx), book, spot, ctx) if coming else {}
+    return finished(BRING, acted(KIND, BRING, coming, ctx), book, spot, ctx, frozenset(coming)) if coming else {}
 
 
 def was_finished(verb: str, outcome: tuple) -> bool:
     message, then = outcome
-    return verb == FINISH and not then and not message.endswith(NOTHING_DONE)
+    return verb == DONE and not then and not message.endswith(NOTHING_DONE)
 
 
 def next_to_read(verb: str, outcome: tuple, book: Item, ctx):
@@ -615,9 +680,13 @@ def done_to_book(verb: str, spot: Spot, ctx) -> dict:
         previewed(book)
         return moved(next_spot(spot, None), spot, "", ctx)
     verb = as_it_stands(verb, book, ctx)
-    outcome = for_one(verb, book, ctx)
+    outcome = carried_through(verb, for_one(verb, book, ctx), None, ctx)
     following = next_to_read(verb, outcome, book, ctx)
     return (next_offered(following, outcome[0], spot, ctx) if following else {}) or finished(verb, outcome, book, spot, ctx)
+
+
+def ids_found(query: Query, ctx) -> frozenset:
+    return frozenset(found.entity.id for found in selection.gathered(query, ctx))
 
 
 def picked(entry: Head, spot: Spot, ctx) -> dict:
@@ -626,7 +695,9 @@ def picked(entry: Head, spot: Spot, ctx) -> dict:
     if entry.verb == EVERY:
         return menu_for_all(search_behind(spot), ctx)
     if views.takes_all(spot.view):
-        return finished(entry.verb, for_all(entry.verb, entry.arg, parsed(views.searched(spot.view)), ctx), None, spot, ctx)
+        query = parsed(views.searched(spot.view))
+        among = ids_found(query, ctx) if entry.verb in ASKING_FOR_A_GENRE else None
+        return finished(entry.verb, for_all(entry.verb, entry.arg, query, ctx), None, spot, ctx, among)
     return done_to_book(entry.verb, spot, ctx)
 
 
@@ -665,6 +736,26 @@ def ask_the_help(row: Head, spot: Spot, ctx) -> dict:
     return moved(Spot("", views.ANSWER, *came_from(spot)), spot, "", ctx)
 
 
+def switched(spot: Spot, ctx) -> dict:
+    return {**moved(Spot(), spot, showcase.switch(), ctx), **caption.shown("")}
+
+
+def caption_asked() -> dict:
+    return caption.asking(caption.kept()) if demo.is_redirected(os.environ) else told(CAPTIONS_ARE_FOR_THE_DEMO)
+
+
+# a recorder writes the caption itself and presses ⌥⌘L: the band changes with nothing typed and the footer left as it was
+def caption_kept() -> dict:
+    return caption.shown(caption.kept()) if demo.is_redirected(os.environ) else {}
+
+
+def captioned(text: str = "") -> dict:
+    if not demo.is_redirected(os.environ):
+        return {**told(CAPTIONS_ARE_FOR_THE_DEMO), **caption.closing()}
+    said = caption.keep(text)
+    return {**told(CAPTION_SHOWN if said else CAPTION_OFF), **caption.shown(said), **caption.closing()}
+
+
 def act(
     key: str = DEFAULT, typed: str = "", uid: str = "", view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None
 ) -> dict:
@@ -682,6 +773,8 @@ def act(
         return read(row, spot, ctx) if key == DEFAULT else {}
     if isinstance(row, Head) and row.verb == asking.ASK:
         return ask_the_help(row, spot, ctx) if key == DEFAULT else {}
+    if isinstance(row, Head) and row.verb == showcase.SWITCH:
+        return switched(spot, ctx) if key == DEFAULT else {}
     if isinstance(row, Head) and row.complete and key == DEFAULT:
         return moved(Spot(view=row.complete), spot, "", ctx)
     verb = as_it_stands(verb_for(row, key), row, ctx) if row else None
@@ -773,8 +866,14 @@ def keyed(
 
 
 # a text the field holds before it has the focus comes up selected, so the line is put in once the window has opened
+def captioned_still() -> dict:
+    said = caption.kept() if demo.is_redirected(os.environ) else ""
+    return caption.shown(said) if said else {}
+
+
 def launched(typed: str = "") -> dict:
-    return {"update": {"ids": {"query": {"text": typed}}}} if typed else {}
+    put_in = {"update": {"ids": {"query": {"text": typed}}}} if typed else {}
+    return {**put_in, **captioned_still()}
 
 
 def in_hand(spot: Spot, uid: str, ctx):
@@ -881,11 +980,16 @@ MODES = {
     "expand": lambda *args: expand(*args[:3]),
     "leave": lambda *args: leave(*args[:3]),
     "arrow-back": lambda *args: arrow_back(*args[:3]),
+    "caption": lambda *args: caption_asked(),
+    "captioned": lambda *args: captioned(*args[:1]),
+    "caption-kept": lambda *args: caption_kept(),
 }
 
 
 def unknown(*args) -> dict:
-    raise ValueError("usage: window search|tick|act|menu|typed|opened|look|copy|toggle|expand|leave|arrow-back …")
+    raise ValueError(
+        "usage: window search|tick|act|menu|typed|opened|look|copy|toggle|expand|leave|arrow-back|caption|captioned|caption-kept …"
+    )
 
 
 def newest_only(work: Callable[[], dict]) -> dict:

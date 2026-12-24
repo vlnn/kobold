@@ -287,10 +287,20 @@ def test_finishing_without_a_next_book_to_bring_returns_to_the_search(shelf, in_
 
 
 def test_a_book_that_could_not_be_finished_offers_nothing(shelf):
+    menu = menu_of(shelf, "Ubik", "ubik")
+    document = window.menu("one", "", entry(menu, "Finish")["uid"], *where(menu), shelf)
+    assert document["variables"]["view"] == f"tag #{uid(shelf, 'Ubik')}", "a book without a genre goes to the picker, as before"
+
+
+def test_a_book_finished_with_the_genre_of_the_shelf_it_left_offers_the_next_one(shelf, reader):
     act(shelf, "to_nook", DEAD_CITY)
     menu = menu_of(shelf, DEAD_CITY)
     document = window.menu("one", "", entry(menu, "Finish")["uid"], *where(menu), shelf)
-    assert document["variables"]["view"] == f"tag #{uid(shelf, DEAD_CITY)}", "a book without a genre goes to the picker, as before"
+    said = ids(document)["notice"]["text"]
+    assert nook_of(reader) == ["ubik.epub"], "kobold is sure of the genre a book left its shelf with, so Finish files it"
+    assert where(document) == (f"menu #{uid(shelf, TORON)} to_nook", "towers", ""), "and a finished book offers the next of its series"
+    assert f"Finish: {DEAD_CITY}" in said and said.endswith(f"next in {TOWERS}"), "the footer says what was filed and why the menu opened"
+    assert "nothing to do" not in said, "the refusal that the genre made moot is not repeated"
 
 
 @pytest.mark.parametrize(

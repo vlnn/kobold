@@ -226,6 +226,8 @@ def test_a_key_that_opens_a_menu_shares_its_action(key, action):
         ("⌃I", ["expand", "{value:query.text}", "{value:books.selected.uid}", "{var:view}"]),
         ("⌘Y", ["look", "{var:typed}", "{value:books.selected.uid}", "{var:view}"]),
         ("⌥⌘C", ["copy", "{var:typed}", "{value:books.selected.uid}", "{var:view}"]),
+        ("⌘L", ["caption"]),
+        ("⌥⌘L", ["caption-kept"]),
     ],
 )
 def test_a_key_asks_the_window_script(key, args):
@@ -289,3 +291,11 @@ def test_the_shim_asks_the_window_only_about_a_typed_key(tmp_path, text, expecte
 def test_the_shims_working_note_is_the_one_the_other_keys_write():
     shared = loaded(BUNDLE / "actions" / "menu-one.json")[0]["src"]
     assert json.loads(WORKING) == shared, "↩ should say Working… exactly as → does"
+
+
+def test_the_window_keeps_a_place_for_the_caption():
+    from kobold import caption
+
+    footer = loaded(BUNDLE / "components" / "footer.json")
+    assert caption.band("") in footer["components"], "the caption band is replaced by id, so the window declares it empty, above the footer"
+    assert footer["constraints"] == {"region": "bottom"}, "under the list, where subtitles go"

@@ -1,8 +1,13 @@
+import os
+
 from hoard.contract import TAGS, Command, Kind, LocalVectors, Standardize, Storage, Verb, lazy
 
-from kobold import timing  # noqa: F401  registers the at-exit timing report
+from kobold import demo, timing  # noqa: F401  timing registers the at-exit report
 from kobold.places import DEVICE, NOOK, coverable, default_verb, in_nook, removable, stampable
 from kobold.roots import INBOXES_SETTING, ROOT_SETTING, SOURCES_SETTING, ground, library_of, nook_of, parent_is_dir, vault_of
+
+# hoard reads its folders from the environment: a workflow switched to the demo is pointed there before anything looks
+demo.redirect(os.environ)
 
 DEVICE_BOOK = lazy("kobold.reading", "read_device_book")
 UNDO = lazy("kobold.verbs", "undo")

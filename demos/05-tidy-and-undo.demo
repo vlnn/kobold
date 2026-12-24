@@ -1,0 +1,22 @@
+# The tidy plan, applied and undone
+open
+caption Tidying the device
+type tidy
+key ↩
+wait 5
+key ↓ ↓ ↓
+wait 2
+key ↑ ↑ ↑
+caption Apply runs them all
+key ↩
+wait 6
+key ⌃[
+caption Every batch can be undone
+type undo
+wait 2
+key ↩
+wait 4
+clear
+type tidy
+key ↩
+wait 5
