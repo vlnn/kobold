@@ -456,6 +456,25 @@ TOPICS = (
         ),
     ),
     Topic(
+        "Cover gallery",
+        "type gallery or covers and ↩: every cover on one page in the browser",
+        (
+            "Cover gallery writes one page with the cover of every book kobold knows and opens it in the browser. "
+            "On top are the books read most recently, then the ones given five stars on the reader, in the order they were read, "
+            "then the whole library as a shelf has it: by the writer's surname, then by title.",
+            "A read book has a ✓: one filed with Finish, or one KOReader calls complete. A nook book has …. A red dot says that "
+            "there is a review: the stars and the note written on KOReader's book status page, shown when the pointer is over the cover, "
+            "with the author, year and genre and links to the book at Open Library and Goodreads. A book without a cover gets a drawn one.",
+            "The field on top filters the library by any word of a title, author, year or genre. The page is made anew each time "
+            "and lies with its covers in the gallery folder of the workflow's data folder; reviews are read from the reader, "
+            "so connect it first.",
+        ),
+        (
+            ("gallery ↩", "make the page and open it in the browser"),
+            ("covers ↩", "the same"),
+        ),
+    ),
+    Topic(
         "Demo library",
         "type demo or showcase and ↩: classics on a made-up reader that show every feature, with yours untouched",
         (

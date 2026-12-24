@@ -45,6 +45,8 @@ class Reading(NamedTuple):
     percent: float
     status: str = "reading"
     hours_ago: int = 2
+    rating: int = 0
+    note: str = ""
 
 
 class Demo(NamedTuple):
@@ -82,7 +84,7 @@ BOOKS = (
         "Elizabeth Bennet and Mr Darcy misjudge each other across a season of balls, visits and letters.",
         ("FICTION / Classics", "England--Fiction", "Young women--Fiction", "Love stories", "Sisters--Fiction", "Courtship--Fiction"),
         genre="fiction/classics",
-        reading=Reading(1, "complete", hours_ago=20),
+        reading=Reading(1, "complete", hours_ago=20, rating=5, note="Every turn of the plot arrives by letter. Read it for those."),
         cover="pride-and-prejudice",
     ),
     Demo(
@@ -93,7 +95,7 @@ BOOKS = (
         "Letters and diaries follow a Transylvanian count to England and the hunt that drives him back.",
         ("FICTION / Classics", "Dracula, Count (Fictitious character)--Fiction", "Transylvania (Romania)--Fiction", "Vampires--Fiction"),
         genre="fiction/classics",
-        reading=Reading(1, "complete", hours_ago=70),
+        reading=Reading(1, "complete", hours_ago=70, rating=4, note="The diaries carry it; the last chase is over too soon."),
         cover="dracula",
     ),
     Demo(
@@ -350,7 +352,7 @@ OPENED_HOURS_AGO = {"The War of the Worlds": 9, "A Study in Scarlet": 50}
 
 FILLER = "This is a demo copy made by kobold to show what it does. It holds none of the book's text."
 STUBS = {".pdf": b"%PDF-1.4\n", ".mobi": b"\x00" * 60 + b"BOOKMOBI"}
-SIDECAR = 'return {{ ["percent_finished"] = {percent}, ["summary"] = {{ ["status"] = "{status}" }} }}\n'
+SIDECAR = 'return {{ ["percent_finished"] = {percent}, ["summary"] = {{ {summary} }} }}\n'
 
 CONTAINER = """<?xml version="1.0"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
@@ -592,11 +594,21 @@ def sidecar_of(path: str) -> str:
     return os.path.join(sidecar_folder(path), f"metadata{os.path.splitext(path)[1]}.lua")
 
 
+def lua_quoted(text: str) -> str:
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def summary_of(reading: Reading) -> str:
+    rated = [f'["rating"] = {reading.rating}'] if reading.rating else []
+    noted = [f'["note"] = {lua_quoted(reading.note)}'] if reading.note else []
+    return ", ".join([*noted, *rated, f'["status"] = "{reading.status}"'])
+
+
 def write_reading(path: str, reading: Reading, now: float) -> None:
     sidecar = sidecar_of(path)
     os.makedirs(os.path.dirname(sidecar), exist_ok=True)
     with open(sidecar, "w", encoding="utf-8") as handle:
-        handle.write(SIDECAR.format(percent=reading.percent, status=reading.status))
+        handle.write(SIDECAR.format(percent=reading.percent, summary=summary_of(reading)))
     dated(sidecar, now - reading.hours_ago * HOUR)
 
 

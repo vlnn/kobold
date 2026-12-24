@@ -112,6 +112,16 @@ A caption is `kobold.caption`. ⌘L is a root shortcut that runs `window caption
 
 The old list, `kbc`, has no row for the switch, but it reads whichever library the window was switched to.
 
+## The cover gallery
+
+`kobold.gallery` writes `gallery/index.html` in the data folder and hands it to `open`. It is off every keystroke's path: the module is loaded by the window only, and its work is done once, on ↩.
+
+- **The books** are every entity of the index, gathered as a batch action gathers them, so the 40-row limit of a list does not apply.
+- **Read** is a `done` in the journal or `status = "complete"` in the summary KOReader keeps beside the book; the time is the journal's, or else the sidecar's. **Being read** is a book in the nook.
+- **Reviews** are `rating` and `note` of that same summary (`kobold.progress.read_review`), read from the first reachable device copy that has a sidecar. Nothing of this is indexed: a reader that is not connected gives no reviews.
+- **Covers** are the files hoard keeps in the cache's `icons/` folder, copied to `gallery/covers/` under the book's id; the folder is emptied first. A book without one gets a tile drawn in CSS, its hue taken from the title.
+- **The page** is one file: `gallery.css` and `gallery.js`, which lie beside the module, are put into it. Everything a book says of itself goes through `html.escape`.
+
 ## Where things are
 
 Alfred's workflow data folder, `~/Library/Application Support/Alfred/Workflow Data/com.anokhin.kobold`, holds `kobold.sqlite`: the index (what kobold reads back from it is in `kobold.index`), your genres, the standard spellings, the model's answers and the last 300 exchanges with it, the vectors and the undo journal, `opened.json`: the books opened from the window, `runs.json`: when each update ran, `held-back.json`: the files an undone pull left where they arrived, and `kobold-rules.sqlite`: each book's subjects and the genre rules learned from your picks. Both survive workflow updates and cache clears. The cache folder, `~/Library/Caches/com.runningwithcrayons.Alfred/Workflow Data/com.anokhin.kobold`, holds the covers, `seen.json` and `worker.log`, where background updates and model passes write what went wrong.
