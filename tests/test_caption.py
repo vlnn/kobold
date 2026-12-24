@@ -62,12 +62,27 @@ def test_a_caption_belongs_to_the_demo_folder(in_the_demo):
     )
 
 
-def test_the_band_shows_the_caption_large_and_whole():
+def plate_of(band: dict) -> dict:
+    return next(node for node in walk(band) if "background" in node)
+
+
+def test_the_band_shows_the_caption_on_a_plate_no_larger_than_the_words():
     band = caption.band(SAID)
-    label = next(node for node in walk(band) if node.get("type") == "label")
+    plate, label = plate_of(band), next(node for node in walk(band) if node.get("type") == "label")
     assert band["id"] == caption.BAND and band["constraints"] == {"region": "top"}, "the band takes the place the window keeps for it"
-    assert label["text"] == SAID and label["font"]["size"] >= 28, "the caption should be read from across a room"
-    assert label["linebreak"] == "wordwrap", "a long caption wraps, it is not cut"
+    assert "background" not in band and band["layout"] == "inline", "the band itself is clear and centres what it holds at its own size"
+    assert plate["components"] == [label] and plate["cornerradius"] > 0, "the dark plate is as wide as the caption and no wider"
+    assert label["text"] == SAID and 18 <= label["font"]["size"] <= 24, "read in a video, without taking the list's room"
+
+
+def test_a_caption_is_one_line_high():
+    label = next(node for node in walk(caption.band(SAID)) if node.get("type") == "label")
+    assert label["linebreak"] == "truncatemiddle", "a label that wraps asks for the height of several lines, which made the band tall"
+
+
+def test_the_plate_lets_the_window_show_through():
+    alpha = int(plate_of(caption.band(SAID))["background"][-2:], 16) / 255
+    assert 0.4 <= alpha <= 0.65, "dark enough for white letters, clear enough not to be a slab"
 
 
 def test_the_band_without_a_caption_is_an_empty_view():
@@ -79,7 +94,7 @@ def test_the_band_without_a_caption_is_an_empty_view():
 def test_asking_opens_a_sheet_with_the_caption_to_edit():
     field = field_of(caption.asking(SAID))
     assert (field["type"], field["text"], field["focus"]) == ("textfield", SAID, True), "the caption is typed where it is shown large"
-    assert field["font"]["size"] >= 28, "what is typed is seen at the size it will be shown"
+    assert field["font"]["size"] == caption.SIZE, "what is typed is seen at the size it will be shown"
 
 
 def test_an_empty_field_hints_at_what_to_write():

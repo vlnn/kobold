@@ -1,6 +1,7 @@
 """Film the scenarios in a folder against the real Alfred, one video beside each scenario.
 
-uv run python workflow/video.py demos            → demos/*.mov and a last-frame demos/*.png, one per demos/*.demo
+uv run python workflow/video.py demos            → demos/*.mp4 and a last-frame demos/*.png, one per demos/*.demo
+                                                   (a .mov where there is no ffmpeg to make it lighter)
 uv run python workflow/video.py demos 03         → only the scenarios whose name starts with 03
 uv run python workflow/video.py demos --dry-run  → print what would be sent, touch nothing
 
@@ -22,6 +23,7 @@ from __future__ import annotations
 
 import math
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -32,6 +34,7 @@ from typing import NamedTuple
 REPO = Path(__file__).resolve().parent.parent
 SCENARIO = ".demo"
 VIDEO = ".mov"
+LIGHT = ".mp4"
 STILL = ".png"
 KEYWORD = "kb"
 BUNDLE_ID = "com.anokhin.kobold"
@@ -47,7 +50,6 @@ AFTER_OPENING = 1.5
 AFTER_ASKING = 0.3
 LEAD_IN = 0.6
 TAIL = 1.5
-MARGIN = 20
 GRACE = 5
 
 SYSTEM_EVENTS = 'tell application "System Events" to '
@@ -201,7 +203,7 @@ def frame_in(answer: str) -> tuple | None:
 
 def region(frame: tuple) -> str:
     left, top, width, height = frame
-    return f"-R{max(left - MARGIN, 0)},{max(top - MARGIN, 0)},{width + 2 * MARGIN},{height + 2 * MARGIN}"
+    return f"-R{left},{top},{width},{height}"
 
 
 # the video is saved when screencapture's own time is up, which is the one way of ending it seen to work
@@ -286,6 +288,28 @@ def written(target: Path, said: str) -> Path:
     raise NotFilmed(f"{target.name} was not written. screencapture said: {said or 'nothing'}\n{CANNOT_FILM}")
 
 
+# a retina recording is twice the size it is watched at and barely compressed: ffmpeg makes it some thirty times lighter
+def lightening(source: Path, target: Path) -> list:
+    picture = ["-vf", "fps=30,scale=iw/2:-2", "-c:v", "libx264", "-crf", "26", "-preset", "slow", "-pix_fmt", "yuv420p"]
+    return ["ffmpeg", "-v", "error", "-y", "-i", str(source), *picture, "-an", "-movflags", "+faststart", str(target)]
+
+
+def converted(source: Path, target: Path) -> bool:
+    try:
+        subprocess.run(lightening(source, target), check=True)
+    except (subprocess.CalledProcessError, OSError):
+        return False
+    return target.is_file() and target.stat().st_size > 0
+
+
+def lightened(recording: Path) -> Path:
+    target = recording.with_suffix(LIGHT)
+    if not shutil.which("ffmpeg") or not converted(recording, target):
+        return recording
+    recording.unlink()
+    return target
+
+
 def shot(target: str, frame: tuple | None) -> list:
     return ["screencapture", "-x", *([region(frame)] if frame else []), target]
 
@@ -301,7 +325,7 @@ def filmed(steps: list, scenario: Path) -> Path:
         subprocess.run(shot(str(still_of(scenario)), frame), check=False)
     finally:
         said = stopped(recorder, TAIL + GRACE)
-    return written(target, said)
+    return lightened(written(target, said))
 
 
 def workflow_settings() -> dict:

@@ -142,7 +142,7 @@ def test_a_recording_lasts_as_long_as_its_scenario_and_ends_by_itself():
     command = video.recording("/tmp/a.mov", (100, 200, 900, 640), 29.2)
     assert command[:2] == ["screencapture", "-v"], "macOS records the screen itself"
     assert "-V30" in command, "screencapture saves the video when its own time is up: nothing has to stop it"
-    assert "-R80,180,940,680" in command, "only the window is filmed, with a margin around it"
+    assert "-R100,200,900,640" in command, "only the window is filmed, with nothing of the desktop around it"
     assert command[-1] == "/tmp/a.mov", "into the file asked for"
 
 
@@ -277,6 +277,38 @@ def test_a_still_of_the_last_frame_is_taken_beside_the_video(tmp_path):
     assert video.shot(str(video.still_of(scenario)), (100, 200, 900, 640)) == [
         "screencapture",
         "-x",
-        "-R80,180,940,680",
+        "-R100,200,900,640",
         str(tmp_path / "01-read.png"),
     ], "the same frame as the video films"
+
+
+def test_a_video_is_made_lighter_at_half_its_size(tmp_path):
+    command = video.lightening(tmp_path / "a.mov", tmp_path / "a.mp4")
+    assert command[0] == "ffmpeg" and command[-1] == str(tmp_path / "a.mp4"), "ffmpeg writes the mp4 beside the recording"
+    assert "scale=iw/2:-2" in " ".join(command), "a retina recording is twice the size anyone watches it at"
+    assert "-an" in command, "there is no sound to keep"
+
+
+def test_the_recording_is_replaced_by_the_lighter_video(tmp_path, mocker):
+    recording = tmp_path / "a.mov"
+    recording.write_bytes(b"moov")
+    mocker.patch.object(video.shutil, "which", return_value="/opt/homebrew/bin/ffmpeg")
+    run = mocker.patch.object(video.subprocess, "run", side_effect=lambda command, **_: Path(command[-1]).write_bytes(b"mp4"))
+    assert video.lightened(recording) == tmp_path / "a.mp4", "the mp4 is what is reported"
+    assert not recording.exists(), "and the heavy recording is not left beside it"
+    run.assert_called_once()
+
+
+def test_the_recording_is_kept_where_there_is_no_ffmpeg(tmp_path, mocker):
+    recording = tmp_path / "a.mov"
+    recording.write_bytes(b"moov")
+    mocker.patch.object(video.shutil, "which", return_value=None)
+    assert video.lightened(recording) == recording, "macOS has no converter of its own to count on"
+
+
+def test_the_recording_is_kept_when_ffmpeg_fails(tmp_path, mocker):
+    recording = tmp_path / "a.mov"
+    recording.write_bytes(b"moov")
+    mocker.patch.object(video.shutil, "which", return_value="/opt/homebrew/bin/ffmpeg")
+    mocker.patch.object(video.subprocess, "run", side_effect=video.subprocess.CalledProcessError(1, "ffmpeg"))
+    assert video.lightened(recording) == recording and recording.exists(), "a failed conversion should not cost the recording"

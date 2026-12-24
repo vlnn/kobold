@@ -9,12 +9,12 @@ BAND = "caption"
 SHEET = "captionsheet"
 FIELD = "captionfield"
 PLACE = {"region": "top"}
-SIZE = 30
+SIZE = 22
 INK = "#ffffff"
 PAPER = "#000000d9"
+PLATE = "#00000080"
 EXAMPLE = "just one more kobold feature..."
 KEYS = "↩ shows it under the list · an empty line takes it off · ⎋ leaves it as it is"
-ACROSS = {"region": "centre", "position": "centre", "stretch": "horizontal"}
 LARGE = {"size": SIZE, "weight": "semibold"}
 
 
@@ -51,21 +51,19 @@ def keep(text: str, environ=os.environ) -> str:
 
 
 def line(text: str) -> dict:
-    return {
-        "type": "label",
-        "text": text,
-        "colour": INK,
-        "font": LARGE,
-        "textalign": "centre",
-        "linebreak": "wordwrap",
-        "constraints": ACROSS,
-    }
+    return {"type": "label", "text": text, "colour": INK, "font": LARGE, "textalign": "centre", "linebreak": "truncatemiddle"}
 
 
-# the band is replaced whole, never updated: a hidden component keeps its room, an empty view takes none
+# a stack is the size of its child and the padding: the plate is as wide as the words
+def plate(text: str) -> dict:
+    return {"type": "view", "layout": "stack", "padding": 10, "cornerradius": 12, "background": PLATE, "components": [line(text)]}
+
+
+# the band is replaced whole, never updated: a hidden component keeps its room, an empty view takes none.
+# an inline view centres a child narrower than itself, at the child's own size
 def band(text: str) -> dict:
     empty = {"id": BAND, "type": "view", "constraints": PLACE}
-    return {**empty, "layout": "border", "padding": 16, "background": PAPER, "components": [line(text)]} if text else empty
+    return {**empty, "layout": "inline", "padding": 8, "components": [plate(text)]} if text else empty
 
 
 def shown(text: str) -> dict:

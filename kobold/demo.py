@@ -17,7 +17,7 @@ PLACES = {
     DATA: "data",
     "alfred_workflow_cache": "cache",
 }
-FIXED = {"KOBOLD_KEEP_VAULT": ""}
+FIXED = {"KOBOLD_KEEP_VAULT": "", "KOBOLD_DICTIONARIES": "0"}
 SIGN = "demo library"
 
 
