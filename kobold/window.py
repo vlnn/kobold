@@ -76,6 +76,9 @@ OPENERS = {"tag": PICK, "like": "like", views.COVER: COVER, views.SOURCES: EXPLA
 FOR_ONE = "Actions for: {}"
 FOR_EVERY = "Actions for every book found · {}"
 TAG = "tag"
+DONE = "done"
+ASKING_FOR_A_GENRE = ("to_nook", DONE)
+NOTHING = "Nothing"
 GENRES_SET = "{} genres set"
 CAPTIONS_ARE_FOR_THE_DEMO = "Captions belong to the demo library: type demo and ↩"
 CAPTION_SHOWN = "Caption shown · ⌘L changes it"
@@ -562,27 +565,41 @@ def books_asked_about(then: str, ctx) -> list:
     return []
 
 
-def set_where_sure(books: list, ctx) -> list:
-    sure = [choice for choice in (settling.sure_choice(book, ctx) for book in books) if choice]
-    return [acted(KIND, settling.SET_TAG, [choice.id], ctx)[0] for choice in sure]
-
-
-def with_genres(message: str, made: list) -> str:
-    return f"{message} · {made[0] if len(made) == 1 else GENRES_SET.format(len(made))}"
-
-
-# a genre kobold is sure of is set, not asked about: the picker only opens for what is left
-def with_sure_genres(outcome: tuple, ctx) -> tuple:
-    message, then = outcome
+# several books lead to the list of every untagged nook book: only the ones the action was for are settled
+def asked_among(then: str | None, among, ctx) -> list:
     asked = books_asked_about(then, ctx) if then else []
+    return asked if among is None else [book for book in asked if book in among]
+
+
+def set_where_sure(books: list, ctx) -> dict:
+    sure = {book: choice for book in books if (choice := settling.sure_choice(book, ctx))}
+    return {book: acted(KIND, settling.SET_TAG, [choice.id], ctx)[0] for book, choice in sure.items()}
+
+
+def genres_told(made: dict) -> str:
+    return next(iter(made.values())) if len(made) == 1 else GENRES_SET.format(len(made))
+
+
+def joined(*said: str) -> str:
+    return " · ".join(part for part in said if part and not part.startswith(NOTHING))
+
+
+# a genre kobold is sure of is set, not asked about: the picker only opens for what is left.
+# Finish was held back by the missing genre alone, so it is run again for the books that now have one
+def carried_through(verb: str, outcome: tuple, among, ctx) -> tuple:
+    message, then = outcome
+    asked = asked_among(then, among, ctx)
     made = set_where_sure(asked, ctx)
     if not made:
         return outcome
-    return with_genres(message, made), (then if len(made) < len(asked) else None)
+    if verb == DONE:
+        filed, left = acted(KIND, DONE, list(made), ctx)
+        return joined(message, genres_told(made), filed), left
+    return joined(message, genres_told(made)), (then if len(made) < len(asked) else None)
 
 
-def finished(verb: str, outcome: tuple, row, spot: Spot, ctx) -> dict:
-    message, then = with_sure_genres(outcome, ctx)
+def finished(verb: str, outcome: tuple, row, spot: Spot, ctx, among=None) -> dict:
+    message, then = carried_through(verb, outcome, among, ctx)
     remembered(verb, row, ctx)
     if handed_over(verb, message):
         return {"finish": {}}
@@ -630,13 +647,19 @@ def done_to_book(verb: str, spot: Spot, ctx) -> dict:
     return finished(verb, for_one(verb, book, ctx), book, spot, ctx)
 
 
+def ids_found(query: Query, ctx) -> frozenset:
+    return frozenset(found.entity.id for found in selection.gathered(query, ctx))
+
+
 def picked(entry: Head, spot: Spot, ctx) -> dict:
     if not entry.verb:
         return {}
     if entry.verb == EVERY:
         return menu_for_all(search_behind(spot), ctx)
     if views.takes_all(spot.view):
-        return finished(entry.verb, for_all(entry.verb, entry.arg, parsed(views.searched(spot.view)), ctx), None, spot, ctx)
+        query = parsed(views.searched(spot.view))
+        among = ids_found(query, ctx) if entry.verb in ASKING_FOR_A_GENRE else None
+        return finished(entry.verb, for_all(entry.verb, entry.arg, query, ctx), None, spot, ctx, among)
     return done_to_book(entry.verb, spot, ctx)
 
 

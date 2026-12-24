@@ -1,7 +1,8 @@
 import pytest
+from hoard import api
 from hoard.items import Head, Item
 
-from kobold import settling, showcase, window
+from kobold import KIND, settling, showcase, window
 
 HEAD = Head("picker", "Frankenstein", "pick a tag")
 HORROR = Item("choice:horror", "fiction/horror", "suggested · 80%", verb="set_tag")
@@ -108,3 +109,57 @@ def test_several_books_sent_to_the_nook_get_the_genres_kobold_is_sure_of(demo_li
     left = [row["title.text"] for row in rows_of(after)]
     assert subtitle_of("The Invisible Man", demo_library).startswith("fiction/sci-fi · "), "the sure ones are set"
     assert "The Invisible Man" not in left and "The First Men in the Moon" in left, "and only the others are left waiting for a genre"
+
+
+def book_id(title: str, ctx) -> str:
+    return next(row.id for row in api.filter(KIND, title, ctx).rows if isinstance(row, Item) and row.title == title)
+
+
+def in_the_nook_without_a_genre(title: str, ctx) -> None:
+    api.act(KIND, "to_nook", [book_id(title, ctx)], ctx, follow_up=lambda _: None)
+
+
+def place_of(title: str, ctx) -> str:
+    return next(row["place.text"] for row in rows_of(window.search(title, ctx=ctx)) if row["title.text"] == title)
+
+
+def finish_from_its_menu(title: str, ctx) -> dict:
+    menu = window.menu("one", title, uid_of(title, ctx), ctx=ctx)
+    entry = next(row["uid"] for row in rows_of(menu) if row["title.text"] == "Finish")
+    where = menu["variables"]
+    return window.act("default", "", entry, where["view"], where["back"], where["backview"], ctx=ctx)
+
+
+def test_finish_on_a_book_whose_genre_kobold_is_sure_of_sets_it_and_files_the_book(demo_library):
+    in_the_nook_without_a_genre("The Invisible Man", demo_library)
+    after = finish_from_its_menu("The Invisible Man", demo_library)
+    said = after["update"]["ids"]["notice"]["text"]
+    assert "vault" in place_of("The Invisible Man", demo_library), "one press of Finish should be enough"
+    assert "fiction/sci-fi" in said and "Finish: The Invisible Man" in said, "the footer says the genre set and the book filed"
+    assert not after["variables"]["view"].startswith("tag"), "and no picker is left open"
+
+
+def test_finish_on_a_book_with_a_less_sure_genre_still_asks(demo_library):
+    after = finish_from_its_menu("Frankenstein", demo_library)
+    assert after["variables"]["view"].startswith("tag #"), "80% is asked about before the book is filed"
+    assert "nook" in place_of("Frankenstein", demo_library), "and the book waits in the nook for the answer"
+
+
+def test_finish_for_every_book_found_files_the_ones_whose_genre_was_set(demo_library):
+    in_the_nook_without_a_genre("The Invisible Man", demo_library)
+    menu = window.menu("all", "+nook +untagged", "", ctx=demo_library)
+    entry = next(row["uid"] for row in rows_of(menu) if row["title.text"] == "Finish")
+    where = menu["variables"]
+    window.act("default", "", entry, where["view"], where["back"], where["backview"], ctx=demo_library)
+    assert "vault" in place_of("The Invisible Man", demo_library), "the book with a sure genre is filed"
+    assert "nook" in place_of("Frankenstein", demo_library), "the others are not"
+
+
+def test_an_action_for_some_books_leaves_the_genres_of_the_others_alone(demo_library):
+    in_the_nook_without_a_genre("The Invisible Man", demo_library)
+    menu = window.menu("all", "wells +library -vault -nook", "", ctx=demo_library)
+    entry = next(row["uid"] for row in rows_of(menu) if row["title.text"] == "To the nook")
+    where = menu["variables"]
+    window.act("default", "", entry, where["view"], where["back"], where["backview"], ctx=demo_library)
+    assert subtitle_of("The Island of Doctor Moreau", demo_library).startswith("fiction/sci-fi · "), "a book that was sent gets its genre"
+    assert subtitle_of("The Invisible Man", demo_library).startswith("fiction/sci-fi? "), "one that was in the nook already is not touched"

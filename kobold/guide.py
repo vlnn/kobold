@@ -161,7 +161,8 @@ TOPICS = (
             "on the suggested genre, so ↩ takes it; ← there keeps the book untagged for now.",
             "Finish files a nook book into the vault under its genre and author, "
             "and writes the genre into an epub or fb2 when Stamp the genre on finish is on. "
-            "A book without a genre gets the picker instead; one without an author stays until it has one.",
+            "A book without a genre gets one kobold is at least 90% sure of and is filed; otherwise it gets the picker instead. "
+            "One without an author stays until it has one.",
             "For every book found, To the nook takes the books that are not there, and Finish files the nook books "
             "that have a genre and an author. The rest are listed as +nook +untagged, or handed to the picker when it is only one.",
         ),

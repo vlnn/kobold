@@ -203,7 +203,7 @@ kb +nook
    ↩ on Dhalgren · Finish    Finish: Dhalgren
 ```
 
-and it is in `01_Fiction/02_Sci-Fi/Delany, Samuel R./`. A nook book without a genre reads *needs a genre* (or `fiction/sci-fi?` when kobold has a guess) and **Finish** opens the picker instead of moving it; ⌘⇧↩ · **Finish · N** on `+nook` files every book that has a genre and an author and hands the one without a genre to the picker, or lists several as `+nook +untagged`. A book without an author stays until **Names** or the model gives it one.
+and it is in `01_Fiction/02_Sci-Fi/Delany, Samuel R./`. A nook book without a genre reads *needs a genre* (or `fiction/sci-fi?` when kobold has a guess). **Finish** on one sets a genre kobold is at least 90% sure of and files the book; otherwise it opens the picker instead of moving it; ⌘⇧↩ · **Finish · N** on `+nook` files every book that has a genre and an author and hands the one without a genre to the picker, or lists several as `+nook +untagged`. A book without an author stays until **Names** or the model gives it one.
 
 ## Walkthrough 2: tidy the vault
 
