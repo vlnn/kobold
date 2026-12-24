@@ -1,0 +1,125 @@
+:root {
+  color-scheme: dark;
+  --night: #06070c;
+  --ink: #e9e6dc;
+  --faint: #8d8a80;
+  --line: #24252e;
+}
+* {
+  box-sizing: border-box;
+}
+html, body {
+  height: 100%;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--night);
+  color: var(--ink);
+  font: 14px/1.4 -apple-system, "Helvetica Neue", sans-serif;
+}
+header {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 10px 16px;
+  background: linear-gradient(var(--night), transparent);
+}
+nav a {
+  margin-right: 14px;
+  color: var(--faint);
+  font-size: 17px;
+  font-weight: 600;
+  text-decoration: none;
+}
+nav a.here {
+  color: var(--ink);
+}
+header small, footer, #when {
+  color: var(--faint);
+}
+#when {
+  min-width: 5em;
+  font-variant-numeric: tabular-nums;
+}
+#find, select, button {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0d0e15cc;
+  color: inherit;
+  font: inherit;
+}
+#find {
+  flex: 0 1 220px;
+}
+button {
+  cursor: pointer;
+}
+.choice button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+.choice button:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.choice button:last-child {
+  border-radius: 0 8px 8px 0;
+}
+button.on {
+  background: #2a2c3a;
+  border-color: #4a4d63;
+}
+#sky {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+#sky.held {
+  cursor: grabbing;
+}
+#card {
+  position: fixed;
+  z-index: 3;
+  display: flex;
+  gap: 10px;
+  max-width: 320px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0d0e15ee;
+  pointer-events: none;
+}
+#card[hidden] {
+  display: none;
+}
+#card img {
+  width: 72px;
+  height: 108px;
+  border-radius: 3px;
+  object-fit: cover;
+}
+#card strong {
+  display: block;
+  font-size: 15px;
+}
+#card span {
+  display: block;
+  color: var(--faint);
+  font-size: 12px;
+}
+footer {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 2;
+  padding: 8px 16px;
+  font-size: 12px;
+  background: linear-gradient(transparent, var(--night));
+  pointer-events: none;
+}

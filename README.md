@@ -28,6 +28,21 @@ A read book has a ✓ and a nook book a …. A red dot says there is a review, t
 
 The page is made anew each time, as `gallery/index.html` in the workflow's data folder with the covers beside it in `gallery/covers/`, so the folder can be copied or published as it is. Covers are the ones kobold already shows in its rows, at their own size. Reviews and KOReader's "complete" are read from the reader, so connect it first; without it the page still shows what **Finish** filed.
 
+## Atlas
+
+Type `atlas` and ↩ **Atlas**: the whole library as a night sky in the browser. Every book is a point of light, and books that are alike lie together, placed by the same likeness **More like it** goes by. A writer's books, a series or a subject gather into a clump without anything being marked by hand.
+
+- A clump of one writer carries the surname, a mixed one the genre most of it shares. A book many others lean on shines larger.
+- Drag to move, scroll to zoom; titles appear once few enough books are in sight.
+- The pointer over a light shows the cover, author, year and genre and draws lines to the book's kin. A click keeps that book until a click elsewhere.
+- **Find a book** dims everything that does not match.
+- **Genre**, **Age** and **Read** colour the lights by genre, by the year written, or by read and being read.
+- **▶** plays the library growing, in the order the books were written or the order they came to the library.
+
+The atlas is `gallery/atlas.html`, beside the gallery's `index.html`: each page leads to the other, and either action writes both. The map is laid out in the browser when the page opens, about a second for a thousand books and a few for five thousand, and the same library always draws the same map. A book the index has no vector for yet is counted on top and left out until the next update.
+
+A writer spelled several ways is several writers to the likeness, so *The Time Machine* by "Herbert George Wells" lies apart from the other Wells in the demo until **Spellings** makes them one.
+
 ## Demo
 
 <a href="demos/00-overview.mp4"><img src="demos/00-overview.png" width="450" alt="kobold's window after tidying the device"></a><br>
@@ -172,6 +187,7 @@ Type the name of one of these, even roughly (`upd`, `sts`, `spell`), and it is t
 | `model` | Models | what each model server serves; ↩ uses that model |
 | `rnd`, `random` | Random books | ten of them |
 | `gallery`, `covers` | Cover gallery | writes one page with every cover and opens it in the browser: recently read, five stars, the library |
+| `atlas`, `map` | Atlas | draws every book as a point of light on one map in the browser, alike books together |
 | `demo`, `showcase` | Demo library | swaps your books for 25 classics on a made-up reader that show every feature; ↩ on it again brings yours back |
 | `help`, `?` | Help | the keys and filters, and all of the above as rows; type to narrow them, and ↩ on a line opens its article |
 

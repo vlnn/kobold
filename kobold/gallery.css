@@ -38,9 +38,15 @@ header {
   background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
-header h1 {
-  margin: 0;
+nav a {
+  margin-right: 14px;
+  color: var(--faint);
   font-size: 17px;
+  font-weight: 600;
+  text-decoration: none;
+}
+nav a.here {
+  color: var(--ink);
 }
 header small, .legend {
   color: var(--faint);

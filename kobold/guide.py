@@ -475,6 +475,27 @@ TOPICS = (
         ),
     ),
     Topic(
+        "Atlas",
+        "type atlas or map and ↩: every book as a point of light on one map in the browser, alike books together",
+        (
+            "Atlas draws the whole library as a night sky and opens it in the browser. Every book is a point of light, and books that "
+            "are alike lie together: the page places them by the same likeness More like it goes by, so a writer's books, a series "
+            "or a subject gather into a clump with nothing marked by hand. A clump of one writer carries the surname, a mixed one "
+            "the genre most of it shares; a book many others lean on shines larger.",
+            "Drag to move and scroll to zoom; titles appear once few enough books are in sight. The pointer over a light shows the "
+            "cover, author, year and genre and draws lines to the book's kin; a click keeps that book until a click elsewhere. "
+            "Find a book dims everything that does not match. Genre, Age and Read colour the lights by genre, by the year "
+            "written, or by read and being read.",
+            "▶ plays the library growing: the books come out in the order they were written, or in the order they came to the "
+            "library. Gallery and Atlas are two pages of one folder and each leads to the other; both are made anew by either "
+            "action. A book the index has no vector for yet is counted on top and left out: update the index.",
+        ),
+        (
+            ("atlas ↩", "draw the map and open it in the browser"),
+            ("map ↩", "the same"),
+        ),
+    ),
+    Topic(
         "Demo library",
         "type demo or showcase and ↩: classics on a made-up reader that show every feature, with yours untouched",
         (

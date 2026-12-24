@@ -83,6 +83,7 @@ LABELS = {
     "every": "For every book found",
     "demo": "Switch the demo library on or off",
     "gallery": "Make the cover gallery and open it",
+    "atlas": "Draw the atlas of the library and open it",
 }
 DO_SYMBOLS = {
     "open": "book",
