@@ -82,6 +82,10 @@ def test_asking_opens_a_sheet_with_the_caption_to_edit():
     assert field["font"]["size"] >= 28, "what is typed is seen at the size it will be shown"
 
 
+def test_an_empty_field_hints_at_what_to_write():
+    assert field_of(caption.asking(""))["placeholder"] == "just one more kobold feature...", "the grey line shows what a caption is for"
+
+
 def test_return_in_the_sheet_hands_the_line_to_the_window_script():
     (event,) = field_of(caption.asking(""))["events"]
     action = event["action"]
