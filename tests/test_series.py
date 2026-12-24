@@ -132,6 +132,25 @@ def test_finishing_a_book_leaves_the_rest_of_its_series_in_their_folder(shelf, r
     assert nook_of(reader) == [*in_folder(TORON), "ubik.epub"], "the book still being read stays where it is"
 
 
+def read_in_the_nook(ctx, *titles: str) -> None:
+    act(ctx, "to_nook", *titles)
+    for title in titles:
+        tag(ctx, title, "fiction/sci-fi")
+
+
+@pytest.mark.parametrize(
+    ("finished", "why"),
+    [
+        ((DEAD_CITY,), "the first book back should wait in the series folder for the ones still read, as the tidy plan has it"),
+        ((DEAD_CITY, TORON, SUNS), "books finished together should all go to the series folder, the last one too"),
+    ],
+)
+def test_a_series_read_in_the_nook_goes_back_to_its_folder(shelf, reader, finished, why):
+    read_in_the_nook(shelf, DEAD_CITY, TORON, SUNS)
+    act(shelf, "done", *finished)
+    assert [title for title in finished if not (reader / SHELF / NAMES[title]).is_file()] == [], why
+
+
 def test_finishing_the_last_book_of_a_series_removes_its_folder(shelf, reader):
     act(shelf, "to_nook", DEAD_CITY, TORON)
     for title in (DEAD_CITY, TORON):
