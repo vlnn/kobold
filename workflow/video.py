@@ -1,6 +1,6 @@
 """Film the scenarios in a folder against the real Alfred, one video beside each scenario.
 
-uv run python workflow/video.py demos            → demos/*.mov, one per demos/*.demo
+uv run python workflow/video.py demos            → demos/*.mov and a last-frame demos/*.png, one per demos/*.demo
 uv run python workflow/video.py demos 03         → only the scenarios whose name starts with 03
 uv run python workflow/video.py demos --dry-run  → print what would be sent, touch nothing
 
@@ -31,6 +31,7 @@ from typing import NamedTuple
 REPO = Path(__file__).resolve().parent.parent
 SCENARIO = ".demo"
 VIDEO = ".mov"
+STILL = ".png"
 KEYWORD = "kb"
 BUNDLE_ID = "com.anokhin.kobold"
 DATA = f"~/Library/Application Support/Alfred/Workflow Data/{BUNDLE_ID}"
@@ -46,6 +47,8 @@ LEAD_IN = 0.6
 TAIL = 1.5
 MARGIN = 20
 SPARE = 1.5
+GRACE = 5
+ANY_KEY = b"q"
 
 SYSTEM_EVENTS = 'tell application "System Events" to '
 ALFRED = 'tell application "Alfred" to '
@@ -57,6 +60,17 @@ PERMISSIONS = (
     "Alfred could not be driven. Give this terminal Accessibility and Screen Recording in "
     "System Settings → Privacy & Security, and check that the kobold workflow is installed."
 )
+
+
+CANNOT_FILM = (
+    "Give this terminal Screen Recording in System Settings → Privacy & Security, restart it, and try\n"
+    "    screencapture -v -V3 /tmp/try.mov && ls -l /tmp/try.mov\n"
+    "If that writes no file either, the terminal cannot record the screen yet."
+)
+
+
+class NotFilmed(RuntimeError):
+    pass
 
 
 class Step(NamedTuple):
@@ -194,6 +208,10 @@ def video_of(scenario: Path) -> Path:
     return scenario.with_suffix(VIDEO)
 
 
+def still_of(scenario: Path) -> Path:
+    return scenario.with_suffix(STILL)
+
+
 def scenarios_in(folder: Path, starts: tuple = ()) -> list:
     found = sorted(path for path in folder.iterdir() if path.suffix == SCENARIO)
     return [path for path in found if not starts or path.name.startswith(starts)]
@@ -231,21 +249,49 @@ def window_frame() -> tuple | None:
         return None
 
 
-def stopped(recorder: subprocess.Popen, limit: float) -> None:
+def ended(recorder, seconds: float, key: bytes | None = None) -> bytes | None:
+    try:
+        return recorder.communicate(input=key, timeout=seconds)[1]
+    except subprocess.TimeoutExpired:
+        return None
+
+
+def interrupted(recorder, seconds: float) -> bytes | None:
     recorder.send_signal(signal.SIGINT)
-    recorder.wait(timeout=limit)
+    return ended(recorder, seconds)
 
 
-def filmed(steps: list, target: Path) -> None:
+# screencapture -v films until a key is typed at it: that is asked first, then an interrupt, then its own -V limit is waited out
+def stopped(recorder, limit: float) -> str:
+    said = ended(recorder, GRACE, ANY_KEY)
+    said = interrupted(recorder, GRACE) if said is None else said
+    said = ended(recorder, limit) if said is None else said
+    return (said or b"").decode(errors="replace").strip()
+
+
+def written(target: Path, said: str) -> Path:
+    if target.is_file() and target.stat().st_size:
+        return target
+    raise NotFilmed(f"{target.name} was not written. screencapture said: {said or 'nothing'}\n{CANNOT_FILM}")
+
+
+def shot(target: str, frame: tuple | None) -> list:
+    return ["screencapture", "-x", *([region(frame)] if frame else []), target]
+
+
+def filmed(steps: list, scenario: Path) -> Path:
+    target, frame = video_of(scenario), window_frame()
     seconds = LEAD_IN + length_of(steps) + TAIL
     target.unlink(missing_ok=True)
-    recorder = subprocess.Popen(recording(str(target), window_frame(), seconds))
+    recorder = subprocess.Popen(recording(str(target), frame, seconds), stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         time.sleep(LEAD_IN)
         play_all(steps)
         time.sleep(TAIL)
+        subprocess.run(shot(str(still_of(scenario)), frame), check=False)
     finally:
-        stopped(recorder, seconds * SPARE)
+        said = stopped(recorder, seconds * SPARE)
+    return written(target, said)
 
 
 def workflow_settings() -> dict:
@@ -279,11 +325,10 @@ def film(scenario: Path) -> Path:
     fresh_demo(settings)
     try:
         play_all(opening)
-        filmed(rest, video_of(scenario))
+        return filmed(rest, scenario)
     finally:
         play(pressed("⎋"))
         demo_left(settings)
-    return video_of(scenario)
 
 
 def described(step: Step) -> str:
@@ -307,6 +352,8 @@ def film_all(scenarios: list) -> None:
             print(f"  {film(scenario)}", flush=True)
     except subprocess.CalledProcessError as error:
         raise SystemExit(f"{PERMISSIONS}\n{error.stderr.strip()}") from error
+    except NotFilmed as error:
+        raise SystemExit(str(error)) from error
     finally:
         copy(kept)
 

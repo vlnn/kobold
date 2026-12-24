@@ -183,3 +183,65 @@ def test_every_shipped_scenario_says_what_it_shows(scenario):
     assert any(line.startswith("caption ") for line in scenario.read_text(encoding="utf-8").splitlines()), (
         "a video without a caption leaves the viewer guessing"
     )
+
+
+class Recorder:
+    def __init__(self, ends_after: int, said: bytes = b""):
+        self.asked = []
+        self.ends_after = ends_after
+        self.said = said
+
+    def communicate(self, input=None, timeout=None):  # noqa: A002  subprocess.Popen names it so
+        self.asked.append("key" if input else "wait")
+        if sum(ask in ("key", "wait") for ask in self.asked) < self.ends_after:
+            raise video.subprocess.TimeoutExpired("screencapture", timeout)
+        return b"", self.said
+
+    def send_signal(self, sent):
+        self.asked.append(sent)
+
+
+@pytest.mark.parametrize(
+    ("ends_after", "asked"),
+    [
+        (1, ["key"]),
+        (2, ["key", video.signal.SIGINT, "wait"]),
+        (3, ["key", video.signal.SIGINT, "wait", "wait"]),
+    ],
+)
+def test_a_recording_is_stopped_gently_before_it_is_interrupted(ends_after, asked):
+    recorder = Recorder(ends_after)
+    video.stopped(recorder, limit=30)
+    assert recorder.asked == asked, "screencapture stops on a key; an interrupt and then its own time limit are what is left"
+
+
+def test_what_the_recorder_said_is_kept_for_the_report():
+    assert video.stopped(Recorder(1, b"screencapture: cannot record\n"), limit=30) == "screencapture: cannot record", (
+        "when no video was written its words are all there is to go on"
+    )
+
+
+def test_a_video_that_was_written_is_reported(tmp_path):
+    target = tmp_path / "a.mov"
+    target.write_bytes(b"moov")
+    assert video.written(target, "") == target, "the path is only printed for a file that is there"
+
+
+@pytest.mark.parametrize("left", [None, b""], ids=["no file", "an empty file"])
+def test_a_video_that_was_not_written_is_an_error_that_says_why(tmp_path, left):
+    target = tmp_path / "a.mov"
+    if left is not None:
+        target.write_bytes(left)
+    with pytest.raises(video.NotFilmed, match="(?s)a.mov was not written.*cannot record.*Screen Recording"):
+        video.written(target, "screencapture: cannot record")
+
+
+def test_a_still_of_the_last_frame_is_taken_beside_the_video(tmp_path):
+    scenario = tmp_path / "01-read.demo"
+    assert video.still_of(scenario) == tmp_path / "01-read.png", "a picture for a README, lighter than any video"
+    assert video.shot(str(video.still_of(scenario)), (100, 200, 900, 640)) == [
+        "screencapture",
+        "-x",
+        "-R80,180,940,680",
+        str(tmp_path / "01-read.png"),
+    ], "the same frame as the video films"
