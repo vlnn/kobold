@@ -14,7 +14,7 @@ A scenario is one step a line:
                       KOBOLD_KEYWORD=kob in the environment types kob instead, for an Alfred where the keyword was changed.
     type words        typed a letter at a time, four letters a second
     key ⌘⇧↩ ↓ ↩      keys as the help writes them, pressed one after another
-    caption words     ⌘L, the words pasted, ↩. Without words: the caption is taken off.
+    caption words     shown under the list at once. Without words: the caption is taken off.
     clear             ⌘A ⌫: an empty field, which is home
     wait 1.5          seconds for the viewer to read
     # anything        a note
@@ -53,7 +53,8 @@ AFTER_TYPING = 1.8
 AFTER_A_KEY = 1.4
 AFTER_OPENING = 1.5
 AFTER_ASKING = 0.3
-SHEET_UP = 0.4
+SHOW_CAPTION = "⌥⌘L"
+AFTER_A_CAPTION = 1.0
 LEAD_IN = 0.6
 TAIL = 1.5
 GRACE = 5
@@ -96,6 +97,7 @@ class Step(NamedTuple):
     script: str = ""
     pause: float = 0.0
     paste: str = ""
+    caption: str | None = None
 
 
 def quoted(text: str) -> str:
@@ -159,10 +161,9 @@ def opened(words: str) -> list:
     return [Step(f'{ALFRED}search "{quoted(f"{keyword()} {words}")}"', AFTER_ASKING), pressed("↩", AFTER_OPENING)]
 
 
-# a caption is pasted whole: watching a sentence being typed is time the viewer does not get back
+# nobody types a caption in a video: the recorder writes it where the window keeps it, and ⌥⌘L has the window show it
 def captioned(words: str) -> list:
-    written = pasted(words, QUICK) if words else pressed("⌫", QUICK)
-    return [pressed("⌘L", SHEET_UP), pressed("⌘A", QUICK), written, pressed("↩")]
+    return [pressed(SHOW_CAPTION, AFTER_A_CAPTION)._replace(caption=words)]
 
 
 def cleared(_nothing: str = "") -> list:
@@ -263,7 +264,16 @@ def guarded(script: str) -> str:
     return f"{GUARD}\n{script}" if script.startswith(KEYS_FROM) else script
 
 
+def keep_caption(words: str) -> None:
+    sys.path.insert(0, str(REPO))
+    from kobold import caption
+
+    caption.keep(words, workflow_settings())
+
+
 def send(step: Step) -> None:
+    if step.caption is not None:
+        keep_caption(step.caption)
     if step.paste:
         copy(step.paste)
     if step.script:
@@ -420,7 +430,8 @@ def film(scenario: Path) -> Path:
 
 def described(step: Step) -> str:
     sent = step.script or "(wait)"
-    return f"  {step.pause:5.2f}s  {sent}" + (f"   ← pasted: {step.paste}" if step.paste else "")
+    noted = f"   ← pasted: {step.paste}" if step.paste else f"   ← caption: {step.caption}" if step.caption is not None else ""
+    return f"  {step.pause:5.2f}s  {sent}{noted}"
 
 
 def preview(scenario: Path) -> None:

@@ -169,3 +169,20 @@ def test_switching_the_demo_takes_the_caption_off(shelved, mocker):
     mocker.patch("kobold.showcase.switch", return_value="Demo library: left · your own books are back")
     document = window.act("default", "demo", "head:go:demo", ctx=shelved)
     assert band_of(document) == caption.band(""), "a caption written in the demo should not stay over your own books"
+
+
+def test_the_kept_caption_is_shown_at_once_when_asked_for(in_the_demo):
+    caption.keep(SAID)
+    document = window.caption_kept()
+    assert SAID in texts_in(band_of(document)), "a recorder writes the caption and asks for it: no sheet, nothing typed"
+    assert "sheet" not in document and "update" not in document, "and the footer keeps what the last action said"
+
+
+def test_asking_for_a_caption_when_none_is_kept_empties_the_band(in_the_demo):
+    caption.keep(SAID)
+    caption.keep("")
+    assert band_of(window.caption_kept()) == caption.band(""), "taking a caption off is asked for the same way"
+
+
+def test_nothing_is_shown_for_that_key_outside_the_demo(in_the_real_library):
+    assert window.caption_kept() == {}, "your own library is never captioned"

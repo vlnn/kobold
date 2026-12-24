@@ -108,22 +108,31 @@ def test_opening_can_bring_a_line_along():
     assert asked.script == 'tell application "Alfred" to search "kb +nook"', "as kb +nook does when typed in Alfred"
 
 
-def test_a_caption_is_written_through_its_sheet():
-    asked, selected, written, shown = video.steps_of("caption just one more kobold feature...")
-    assert asked.script.endswith('keystroke "l" using {command down}'), "⌘L opens the sheet"
-    assert selected.script.endswith('keystroke "a" using {command down}'), "the caption showing is selected, to be written over"
-    assert written.paste == "just one more kobold feature...", "the line is pasted whole, so the viewer is not kept waiting"
-    assert shown.script.endswith("key code 36"), "and ↩ shows it"
+def test_a_caption_is_kept_and_the_window_asked_to_show_it():
+    (step,) = video.steps_of("caption just one more kobold feature...")
+    assert step.caption == "just one more kobold feature...", "the recorder writes the caption where the window keeps it"
+    assert step.script.endswith('keystroke "l" using {command down, option down}'), (
+        "and ⌥⌘L has the window show what is kept, with no sheet"
+    )
 
 
 def test_a_caption_without_words_takes_the_caption_off():
-    steps = video.steps_of("caption")
-    assert [step.script.rsplit(" to ")[-1] for step in steps] == [
-        'keystroke "l" using {command down}',
-        'keystroke "a" using {command down}',
-        "key code 51",
-        "key code 36",
-    ], "⌘L, everything selected and deleted, ↩"
+    (step,) = video.steps_of("caption")
+    assert step.caption == "", "an empty caption is kept as none"
+    assert step.script.endswith('keystroke "l" using {command down, option down}'), "and the window is asked to show that"
+
+
+def test_a_step_that_is_no_caption_keeps_none():
+    assert all(step.caption is None for step in video.steps_of("type we\nkey ↩\nwait 1")), "only a caption touches the kept caption"
+
+
+def test_a_caption_is_kept_before_its_key_is_pressed(mocker):
+    done = []
+    mocker.patch.object(video, "keep_caption", side_effect=lambda words: done.append(("kept", words)))
+    mocker.patch.object(video, "told", side_effect=lambda script: done.append(("pressed", script.splitlines()[-1][-12:])))
+    video.send(video.steps_of("caption now this")[0])
+    assert [what for what, _ in done] == ["kept", "pressed"], "the window can only show a caption that is already kept"
+    assert done[0] == ("kept", "now this"), "with the words of the scenario"
 
 
 def test_clearing_selects_the_line_and_deletes_it():

@@ -706,6 +706,11 @@ def caption_asked() -> dict:
     return caption.asking(caption.kept()) if demo.is_redirected(os.environ) else told(CAPTIONS_ARE_FOR_THE_DEMO)
 
 
+# a recorder writes the caption itself and presses ⌥⌘L: the band changes with nothing typed and the footer left as it was
+def caption_kept() -> dict:
+    return caption.shown(caption.kept()) if demo.is_redirected(os.environ) else {}
+
+
 def captioned(text: str = "") -> dict:
     if not demo.is_redirected(os.environ):
         return {**told(CAPTIONS_ARE_FOR_THE_DEMO), **caption.closing()}
@@ -939,11 +944,14 @@ MODES = {
     "arrow-back": lambda *args: arrow_back(*args[:3]),
     "caption": lambda *args: caption_asked(),
     "captioned": lambda *args: captioned(*args[:1]),
+    "caption-kept": lambda *args: caption_kept(),
 }
 
 
 def unknown(*args) -> dict:
-    raise ValueError("usage: window search|tick|act|menu|typed|opened|look|copy|toggle|expand|leave|arrow-back|caption|captioned …")
+    raise ValueError(
+        "usage: window search|tick|act|menu|typed|opened|look|copy|toggle|expand|leave|arrow-back|caption|captioned|caption-kept …"
+    )
 
 
 def newest_only(work: Callable[[], dict]) -> dict:
