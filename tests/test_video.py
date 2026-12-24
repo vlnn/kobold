@@ -364,10 +364,30 @@ def test_kobolds_window_is_told_from_alfreds_results_by_its_size(frame, is_it):
 
 def test_filming_does_not_start_in_a_window_that_is_not_kobolds(mocker):
     mocker.patch.object(video, "window_frame", return_value=(300, 180, 680, 420))
-    with pytest.raises(video.NotFilmed, match="(?s)680×420.*two Kobold workflows"):
+    with pytest.raises(video.NotFilmed, match="(?s)680×420.*not kobold's window"):
         video.kobolds_frame()
 
 
 def test_kobolds_frame_is_what_gets_filmed(mocker):
     mocker.patch.object(video, "window_frame", return_value=(100, 200, 900, 640))
     assert video.kobolds_frame() == (100, 200, 900, 640), "the frame asked for once is the frame filmed"
+
+
+def test_the_window_is_opened_by_the_keyword_it_has_in_this_alfred(monkeypatch):
+    monkeypatch.setenv("KOBOLD_KEYWORD", "kob")
+    asked, _ = video.steps_of("open +nook")
+    assert asked.script == 'tell application "Alfred" to search "kob +nook"', "a keyword changed in Alfred is the one to type"
+
+
+@pytest.mark.parametrize("unset", ["", "  "])
+def test_the_keyword_is_kb_unless_another_is_named(monkeypatch, unset):
+    monkeypatch.setenv("KOBOLD_KEYWORD", unset)
+    asked, _ = video.steps_of("open")
+    assert asked.script == 'tell application "Alfred" to search "kb "', "kb is what a release opens the window with"
+
+
+def test_a_wrong_window_names_the_keyword_tried_and_how_to_give_another(mocker, monkeypatch):
+    monkeypatch.setenv("KOBOLD_KEYWORD", "kb")
+    mocker.patch.object(video, "window_frame", return_value=(300, 180, 680, 420))
+    with pytest.raises(video.NotFilmed, match="(?s)kb and ↩ opened.*make video KEYWORD="):
+        video.kobolds_frame()

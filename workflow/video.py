@@ -11,6 +11,7 @@ Every scenario is played in a fresh demo library; your own books are never shown
 
 A scenario is one step a line:
     open [words]      kb, or kb words, and ↩: the window. The first line; filming starts once it is up.
+                      KOBOLD_KEYWORD=kob in the environment types kob instead, for an Alfred where the keyword was changed.
     type words        typed a letter at a time
     key ⌘⇧↩ ↓ ↩      keys as the help writes them, pressed one after another
     caption words     ⌘L, the words pasted, ↩. Without words: the caption is taken off.
@@ -39,6 +40,7 @@ VIDEO = ".mov"
 LIGHT = ".mp4"
 STILL = ".png"
 KEYWORD = "kb"
+KEYWORD_SETTING = "KOBOLD_KEYWORD"
 BUNDLE_ID = "com.anokhin.kobold"
 DATA = f"~/Library/Application Support/Alfred/Workflow Data/{BUNDLE_ID}"
 CACHE = f"~/Library/Caches/com.runningwithcrayons.Alfred/Workflow Data/{BUNDLE_ID}"
@@ -59,9 +61,9 @@ GONE = "Alfred's window is gone"
 GUARD = f'{KEYS_FROM}\nif not (exists window 1 of process "Alfred") then error "{GONE}"\nend tell'
 WINDOW_CLOSED = "Alfred's window closed in the middle of a scenario, so nothing more was typed. The video of it is not complete."
 NOT_KOBOLDS = (
-    "kb and ↩ opened {}, not kobold's window, so nothing was filmed or pressed there.\n"
-    "Type kb in Alfred: it should show one row, Kobold. A list of books means the list-only build is installed as well:\n"
-    "look for two Kobold workflows in Alfred's settings and delete the one without the window."
+    "{} and ↩ opened {}, not kobold's window, so nothing was filmed or pressed there.\n"
+    "If the window has another keyword in your Alfred, name it: make video KEYWORD=kob\n"
+    "(kb is the released one; a keyword changed in Alfred stays changed when the workflow is updated)."
 )
 UI = REPO / "workflow" / "kobold.alfredui" / "ui.json"
 SLACK = 2
@@ -146,8 +148,13 @@ def waited(seconds: str) -> list:
     return [Step(pause=float(seconds))]
 
 
+# a keyword can be changed in Alfred, and a changed one outlives the workflow's updates
+def keyword() -> str:
+    return os.environ.get(KEYWORD_SETTING, "").strip() or KEYWORD
+
+
 def opened(words: str) -> list:
-    return [Step(f'{ALFRED}search "{quoted(f"{KEYWORD} {words}")}"', AFTER_ASKING), pressed("↩", AFTER_OPENING)]
+    return [Step(f'{ALFRED}search "{quoted(f"{keyword()} {words}")}"', AFTER_ASKING), pressed("↩", AFTER_OPENING)]
 
 
 # a caption is pasted whole: watching a sentence being typed is time the viewer does not get back
@@ -292,7 +299,7 @@ def found_instead(frame: tuple | None) -> str:
 def kobolds_frame() -> tuple:
     frame = window_frame()
     if not is_kobolds(frame):
-        raise NotFilmed(NOT_KOBOLDS.format(found_instead(frame)))
+        raise NotFilmed(NOT_KOBOLDS.format(keyword(), found_instead(frame)))
     return frame
 
 
