@@ -58,19 +58,37 @@ def test_several_keys_on_a_line_are_pressed_one_after_another():
     assert scripts(video.steps_of("key ↓ ↓ ↩")) == scripts(video.steps_of("key ↓\nkey ↓\nkey ↩")), "a line may hold a run of keys"
 
 
-def test_text_is_typed_a_letter_at_a_time():
-    typed = video.steps_of("type we")
-    assert scripts(typed) == [
-        'tell application "System Events" to keystroke "w"',
-        'tell application "System Events" to keystroke "e"',
-    ], "a viewer should see the line being typed"
-    assert typed[-1].pause > typed[0].pause, "and the list is given time to search once the typing stops"
+def test_text_is_typed_a_letter_at_a_time_by_one_script():
+    (step,) = video.steps_of("type we")
+    assert step.script.splitlines() == [
+        'tell application "System Events"',
+        'repeat with letter in characters of "we"',
+        "keystroke (letter as text)",
+        "delay 0.2",
+        "end repeat",
+        "end tell",
+    ], "a viewer should see the line being typed, evenly, which one call a letter would not give"
+
+
+def test_typing_is_slow_enough_to_follow():
+    assert 3 <= 1 / video.A_LETTER <= 5, "three to five letters a second is what a viewer reads along with"
+    assert video.BETWEEN_LETTERS < video.A_LETTER, "the delay asked of the script leaves room for the keystroke itself"
+
+
+def test_a_key_leaves_time_to_see_what_it_did():
+    assert video.AFTER_A_KEY >= 1.4 and video.AFTER_TYPING >= 1.8, "a list that changes is looked at before the next key"
+
+
+def test_typing_is_given_the_time_it_takes_and_the_list_time_to_search():
+    (short,), (long,) = video.steps_of("type we"), video.steps_of("type wells +library")
+    assert long.pause - short.pause == pytest.approx(12 * video.A_LETTER), "every letter has its share of the timeline"
+    assert short.pause == pytest.approx(2 * video.A_LETTER + video.AFTER_TYPING), "and the search runs once the typing stops"
 
 
 @pytest.mark.parametrize(("typed", "sent"), [('"', '\\"'), ("\\", "\\\\")])
 def test_a_typed_quote_or_backslash_cannot_end_the_applescript(typed, sent):
     (step,) = video.steps_of(f"type {typed}")
-    assert step.script == f'tell application "System Events" to keystroke "{sent}"', f"{typed} should be escaped"
+    assert f'characters of "{sent}"' in step.script, f"{typed} should be escaped"
 
 
 def test_letters_the_keyboard_layout_may_lack_are_pasted():
@@ -90,22 +108,31 @@ def test_opening_can_bring_a_line_along():
     assert asked.script == 'tell application "Alfred" to search "kb +nook"', "as kb +nook does when typed in Alfred"
 
 
-def test_a_caption_is_written_through_its_sheet():
-    asked, selected, written, shown = video.steps_of("caption just one more kobold feature...")
-    assert asked.script.endswith('keystroke "l" using {command down}'), "⌘L opens the sheet"
-    assert selected.script.endswith('keystroke "a" using {command down}'), "the caption showing is selected, to be written over"
-    assert written.paste == "just one more kobold feature...", "the line is pasted whole, so the viewer is not kept waiting"
-    assert shown.script.endswith("key code 36"), "and ↩ shows it"
+def test_a_caption_is_kept_and_the_window_asked_to_show_it():
+    (step,) = video.steps_of("caption just one more kobold feature...")
+    assert step.caption == "just one more kobold feature...", "the recorder writes the caption where the window keeps it"
+    assert step.script.endswith('keystroke "l" using {command down, option down}'), (
+        "and ⌥⌘L has the window show what is kept, with no sheet"
+    )
 
 
 def test_a_caption_without_words_takes_the_caption_off():
-    steps = video.steps_of("caption")
-    assert [step.script.rsplit(" to ")[-1] for step in steps] == [
-        'keystroke "l" using {command down}',
-        'keystroke "a" using {command down}',
-        "key code 51",
-        "key code 36",
-    ], "⌘L, everything selected and deleted, ↩"
+    (step,) = video.steps_of("caption")
+    assert step.caption == "", "an empty caption is kept as none"
+    assert step.script.endswith('keystroke "l" using {command down, option down}'), "and the window is asked to show that"
+
+
+def test_a_step_that_is_no_caption_keeps_none():
+    assert all(step.caption is None for step in video.steps_of("type we\nkey ↩\nwait 1")), "only a caption touches the kept caption"
+
+
+def test_a_caption_is_kept_before_its_key_is_pressed(mocker):
+    done = []
+    mocker.patch.object(video, "keep_caption", side_effect=lambda words: done.append(("kept", words)))
+    mocker.patch.object(video, "told", side_effect=lambda script: done.append(("pressed", script.splitlines()[-1][-12:])))
+    video.send(video.steps_of("caption now this")[0])
+    assert [what for what, _ in done] == ["kept", "pressed"], "the window can only show a caption that is already kept"
+    assert done[0] == ("kept", "now this"), "with the words of the scenario"
 
 
 def test_clearing_selects_the_line_and_deletes_it():
@@ -129,12 +156,42 @@ def test_the_length_of_a_scenario_is_what_its_steps_take():
     assert video.length_of(steps) == pytest.approx(2 + video.AFTER_A_KEY + video.CALL), "a pause and a key, and the call that presses it"
 
 
-def test_recording_is_bounded_in_case_it_is_not_stopped():
-    command = video.recording("/tmp/a.mov", (100, 200, 900, 640), 30)
+def test_a_recording_lasts_as_long_as_its_scenario_and_ends_by_itself():
+    command = video.recording("/tmp/a.mov", (100, 200, 900, 640), 29.2)
     assert command[:2] == ["screencapture", "-v"], "macOS records the screen itself"
-    assert "-V45" in command, "the recording ends by itself, well after the scenario should have"
-    assert "-R80,180,940,680" in command, "only the window is filmed, with a margin around it"
+    assert "-V30" in command, "screencapture saves the video when its own time is up: nothing has to stop it"
+    assert "-R100,200,900,640" in command, "only the window is filmed, with nothing of the desktop around it"
     assert command[-1] == "/tmp/a.mov", "into the file asked for"
+
+
+class Clock:
+    def __init__(self, a_call_takes: float):
+        self.now = 0.0
+        self.a_call_takes = a_call_takes
+        self.slept = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    def call(self, _step) -> None:
+        self.now += self.a_call_takes
+
+    def sleep(self, seconds: float) -> None:
+        self.slept.append(round(seconds, 3))
+        self.now += seconds
+
+
+@pytest.mark.parametrize("a_call_takes", [0.05, 0.15, 0.3])
+def test_steps_keep_to_the_timeline_however_long_a_call_takes(a_call_takes):
+    clock, steps = Clock(a_call_takes), video.steps_of("key ↩ ↓\nwait 2\nkey ↩")
+    video.play_all(steps, send=clock.call, clock=clock, sleep=clock.sleep)
+    assert clock.now == pytest.approx(max(video.length_of(steps), 0)), "the video is cut at the planned length, so playing ends there"
+
+
+def test_a_call_that_overruns_its_slot_is_not_waited_for_twice():
+    clock, steps = Clock(5), video.steps_of("key ↩")
+    video.play_all(steps, send=clock.call, clock=clock, sleep=clock.sleep)
+    assert clock.slept == [0], "a late step is followed at once"
 
 
 def test_the_whole_screen_is_filmed_when_the_window_cannot_be_found():
@@ -175,7 +232,7 @@ def test_every_shipped_scenario_can_be_read(scenario):
     assert steps[0].script == 'tell application "Alfred" to search "kb "' or "search" in steps[0].script, (
         "a scenario starts by opening the window"
     )
-    assert video.length_of(steps) < 90, "a demo should be short enough to watch"
+    assert video.length_of(steps) < 120, "a demo should be short enough to watch"
 
 
 @pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda path: path.name)
@@ -191,9 +248,9 @@ class Recorder:
         self.ends_after = ends_after
         self.said = said
 
-    def communicate(self, input=None, timeout=None):  # noqa: A002  subprocess.Popen names it so
-        self.asked.append("key" if input else "wait")
-        if sum(ask in ("key", "wait") for ask in self.asked) < self.ends_after:
+    def communicate(self, timeout=None):
+        self.asked.append("wait")
+        if self.asked.count("wait") < self.ends_after:
             raise video.subprocess.TimeoutExpired("screencapture", timeout)
         return b"", self.said
 
@@ -203,16 +260,12 @@ class Recorder:
 
 @pytest.mark.parametrize(
     ("ends_after", "asked"),
-    [
-        (1, ["key"]),
-        (2, ["key", video.signal.SIGINT, "wait"]),
-        (3, ["key", video.signal.SIGINT, "wait", "wait"]),
-    ],
+    [(1, ["wait"]), (2, ["wait", video.signal.SIGINT, "wait"])],
 )
-def test_a_recording_is_stopped_gently_before_it_is_interrupted(ends_after, asked):
+def test_a_recording_is_left_to_end_and_only_interrupted_when_it_does_not(ends_after, asked):
     recorder = Recorder(ends_after)
     video.stopped(recorder, limit=30)
-    assert recorder.asked == asked, "screencapture stops on a key; an interrupt and then its own time limit are what is left"
+    assert recorder.asked == asked, "its own time limit saves the video; an interrupt is for a recorder that outstays it"
 
 
 def test_what_the_recorder_said_is_kept_for_the_report():
@@ -242,6 +295,117 @@ def test_a_still_of_the_last_frame_is_taken_beside_the_video(tmp_path):
     assert video.shot(str(video.still_of(scenario)), (100, 200, 900, 640)) == [
         "screencapture",
         "-x",
-        "-R80,180,940,680",
+        "-R100,200,900,640",
         str(tmp_path / "01-read.png"),
     ], "the same frame as the video films"
+
+
+def test_a_video_is_made_lighter_at_half_its_size(tmp_path):
+    command = video.lightening(tmp_path / "a.mov", tmp_path / "a.mp4")
+    assert command[0] == "ffmpeg" and command[-1] == str(tmp_path / "a.mp4"), "ffmpeg writes the mp4 beside the recording"
+    assert "scale=iw/2:-2" in " ".join(command), "a retina recording is twice the size anyone watches it at"
+    assert "-an" in command, "there is no sound to keep"
+
+
+def test_the_recording_is_replaced_by_the_lighter_video(tmp_path, mocker):
+    recording = tmp_path / "a.mov"
+    recording.write_bytes(b"moov")
+    mocker.patch.object(video.shutil, "which", return_value="/opt/homebrew/bin/ffmpeg")
+    run = mocker.patch.object(video.subprocess, "run", side_effect=lambda command, **_: Path(command[-1]).write_bytes(b"mp4"))
+    assert video.lightened(recording) == tmp_path / "a.mp4", "the mp4 is what is reported"
+    assert not recording.exists(), "and the heavy recording is not left beside it"
+    run.assert_called_once()
+
+
+def test_the_recording_is_kept_where_there_is_no_ffmpeg(tmp_path, mocker):
+    recording = tmp_path / "a.mov"
+    recording.write_bytes(b"moov")
+    mocker.patch.object(video.shutil, "which", return_value=None)
+    assert video.lightened(recording) == recording, "macOS has no converter of its own to count on"
+
+
+def test_the_recording_is_kept_when_ffmpeg_fails(tmp_path, mocker):
+    recording = tmp_path / "a.mov"
+    recording.write_bytes(b"moov")
+    mocker.patch.object(video.shutil, "which", return_value="/opt/homebrew/bin/ffmpeg")
+    mocker.patch.object(video.subprocess, "run", side_effect=video.subprocess.CalledProcessError(1, "ffmpeg"))
+    assert video.lightened(recording) == recording and recording.exists(), "a failed conversion should not cost the recording"
+
+
+GONE = "Alfred's window is gone"
+
+
+def test_keys_are_only_pressed_while_alfred_has_a_window():
+    guarded = video.guarded('tell application "System Events" to key code 36').splitlines()
+    assert guarded[:3] == [
+        'tell application "System Events"',
+        f'if not (exists window 1 of process "Alfred") then error "{GONE}"',
+        "end tell",
+    ], "a key sent after Alfred closed would be typed into whatever is in front, a terminal say"
+    assert guarded[3] == 'tell application "System Events" to key code 36', "the key follows the check in the same call"
+
+
+def test_asking_alfred_itself_needs_no_window_yet():
+    asked = 'tell application "Alfred" to search "kb "'
+    assert video.guarded(asked) == asked, "the search is what brings the window up"
+
+
+def test_every_key_is_sent_guarded(mocker):
+    told = mocker.patch.object(video, "told")
+    video.send(video.steps_of("key ↩")[0])
+    assert GONE in told.call_args.args[0], "no step presses a key unchecked"
+
+
+def test_a_closed_window_ends_the_run_with_its_reason(mocker, tmp_path):
+    (tmp_path / "01-a.demo").write_text("open\nkey ↩\n")
+    gone = video.subprocess.CalledProcessError(1, "osascript", stderr=f"execution error: {GONE} (-2700)")
+    mocker.patch.object(video.sys, "platform", "darwin")
+    mocker.patch.object(video, "clipboard", return_value="")
+    mocker.patch.object(video, "copy")
+    mocker.patch.object(video, "film", side_effect=gone)
+    with pytest.raises(SystemExit, match="Alfred's window closed.*nothing more was typed"):
+        video.main([str(tmp_path)])
+
+
+def test_the_size_of_kobolds_window_is_read_from_the_bundle():
+    assert video.window_size() == (900, 640), "ui.json says how large the window opens"
+
+
+@pytest.mark.parametrize(
+    ("frame", "is_it"),
+    [((100, 200, 900, 640), True), ((100, 200, 901, 639), True), ((300, 180, 680, 420), False), (None, False)],
+    ids=["kobold's window", "a point off", "Alfred's own results", "no window"],
+)
+def test_kobolds_window_is_told_from_alfreds_results_by_its_size(frame, is_it):
+    assert video.is_kobolds(frame) == is_it, "kb answered by another workflow shows Alfred's list, where ↩ acts on a book"
+
+
+def test_filming_does_not_start_in_a_window_that_is_not_kobolds(mocker):
+    mocker.patch.object(video, "window_frame", return_value=(300, 180, 680, 420))
+    with pytest.raises(video.NotFilmed, match="(?s)680×420.*not kobold's window"):
+        video.kobolds_frame()
+
+
+def test_kobolds_frame_is_what_gets_filmed(mocker):
+    mocker.patch.object(video, "window_frame", return_value=(100, 200, 900, 640))
+    assert video.kobolds_frame() == (100, 200, 900, 640), "the frame asked for once is the frame filmed"
+
+
+def test_the_window_is_opened_by_the_keyword_it_has_in_this_alfred(monkeypatch):
+    monkeypatch.setenv("KOBOLD_KEYWORD", "kob")
+    asked, _ = video.steps_of("open +nook")
+    assert asked.script == 'tell application "Alfred" to search "kob +nook"', "a keyword changed in Alfred is the one to type"
+
+
+@pytest.mark.parametrize("unset", ["", "  "])
+def test_the_keyword_is_kb_unless_another_is_named(monkeypatch, unset):
+    monkeypatch.setenv("KOBOLD_KEYWORD", unset)
+    asked, _ = video.steps_of("open")
+    assert asked.script == 'tell application "Alfred" to search "kb "', "kb is what a release opens the window with"
+
+
+def test_a_wrong_window_names_the_keyword_tried_and_how_to_give_another(mocker, monkeypatch):
+    monkeypatch.setenv("KOBOLD_KEYWORD", "kb")
+    mocker.patch.object(video, "window_frame", return_value=(300, 180, 680, 420))
+    with pytest.raises(video.NotFilmed, match="(?s)kb and ↩ opened.*make video KEYWORD="):
+        video.kobolds_frame()

@@ -227,6 +227,7 @@ def test_a_key_that_opens_a_menu_shares_its_action(key, action):
         ("⌘Y", ["look", "{var:typed}", "{value:books.selected.uid}", "{var:view}"]),
         ("⌥⌘C", ["copy", "{var:typed}", "{value:books.selected.uid}", "{var:view}"]),
         ("⌘L", ["caption"]),
+        ("⌥⌘L", ["caption-kept"]),
     ],
 )
 def test_a_key_asks_the_window_script(key, args):

@@ -17,7 +17,20 @@ PLACES = {
     DATA: "data",
     "alfred_workflow_cache": "cache",
 }
-FIXED = {"KOBOLD_KEEP_VAULT": ""}
+GENRES = (
+    "drama",
+    "fiction/adventure",
+    "fiction/classics",
+    "fiction/fantasy",
+    "fiction/historical",
+    "fiction/horror",
+    "fiction/mystery",
+    "fiction/sci-fi",
+    "nonfiction/philosophy",
+    "nonfiction/science",
+    "poetry",
+)
+FIXED = {"KOBOLD_KEEP_VAULT": "", "KOBOLD_DICTIONARIES": "0", "KOBOLD_GENRES": "\n".join(GENRES)}
 SIGN = "demo library"
 
 

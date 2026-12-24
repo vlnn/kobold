@@ -36,6 +36,7 @@ ci:
 	cd .ci-clone && uv sync --quiet && uv run pytest -q && $(BUILD) --check && $(MAKE) check-window
 	rm -rf .ci-clone
 
-# films demos/*.demo against the real Alfred, one .mov beside each scenario; ONLY=03 films those starting with 03
+# films demos/*.demo against the real Alfred, one video beside each scenario; ONLY=03 films those starting with 03,
+# KEYWORD=kob opens the window with kob where the keyword was changed in Alfred
 video:
-	uv run python workflow/video.py demos $(ONLY)
+	KOBOLD_KEYWORD=$(KEYWORD) uv run python workflow/video.py demos $(ONLY)

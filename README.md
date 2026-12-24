@@ -18,6 +18,11 @@ Everything else is search. Type `kb` in Alfred, see the books you opened and add
 
 ## Demo
 
+<a href="demos/00-overview.mp4"><img src="demos/00-overview.png" width="450" alt="kobold's window after tidying the device"></a><br>
+<sub>▶ the whole loop: what the reader lacks goes to the nook, a finished book into the vault, the device tidied</sub>
+
+Seven more short videos sit beside the sections they belong to: a still of the window, and a click plays it. They were filmed in the [demo library](#demo-library) by `make video`, which plays the scenarios in `demos/` against the real Alfred.
+
 ```
 kb delany epub            →  Dhalgren   vault · Samuel R. Delany · 1975 · EPUB 1.2 MB   ↩ opens its menu
 kb heinlein +library -vault -nook
@@ -65,6 +70,9 @@ The list searches when you pause typing. → and a double-click act as ↩ does.
 
 ## Search
 
+<a href="demos/01-home-and-search.mp4"><img src="demos/01-home-and-search.png" width="450" alt="kobold's window listing the copies of Dracula as one row"></a><br>
+<sub>▶ home, a search by words, filters by place</sub>
+
 Every word you type must match, by prefix, the title, the authors, the series, the year, the format or a genre you set. Case and diacritics are ignored.
 
 ```
@@ -96,6 +104,9 @@ A filter may be cut short while it names only one (`+lib`, `+u`), and a click on
 A book that exists in several places is one row, shown at its nearest place: nook, then vault, then library. The subtitle starts with the book's genre, the one you set or else the one its vault folder gives it, then says where it is and where else it is: `fiction/sci-fi · vault +library · Samuel R. Delany · 1975 · EPUB 1.2 MB`. A nook book also says how far KOReader got, `nook · 73%` with a bar under it, or `finished` or `abandoned` once you closed it that way; the progress is the one the last update saw. The icon is the cover embedded in an epub or fb2. Lists show the first 40 matches, so add a word if what you want isn't there.
 
 ## The menu
+
+<a href="demos/03-what-the-reader-lacks.mp4"><img src="demos/03-what-the-reader-lacks.png" width="450" alt="kobold's window listing the nook books that still wait for a genre"></a><br>
+<sub>▶ one action for every book a search found</sub>
 
 ↩ on a book lists what can be done with it, in the window's own list as Alfred lists actions: the usual thing first and selected, so ↩ ↩ does it; ↑ ↓ and ↩ pick another, typing narrows the entries, ← goes back. ⌘⇧↩ lists the same for **every book the search found**, not only the 40 shown; so does **Every book found…**, the last entry of a book's own menu. An entry is there only when it fits.
 
@@ -160,7 +171,7 @@ Type `demo` and ↩ **Demo library** to try kobold, or show it, without one of y
 
 There is something for every feature: nook books part read, one finished and waiting for **Finish**, one with a suggested genre and one that needs a genre; library books the reader lacks (`wells +library -vault -nook`); a series; a writer spelled four ways and one in two scripts for **Spellings**; a misfiled book, a weaker copy and junk for **Tidy the device**; a download filed into the library and one that waits without a name; a finished book in the journal, so **Undo** and the stats have something to show.
 
-**⌘L writes a caption**, as Large Type does in Alfred, for a recording or a talk: a sheet opens with one line to type in large letters, and ↩ puts it in a band under the list. It stays there while you work and when the window is opened again. ⌘L and an empty line takes it off, and so does leaving the demo; outside the demo ⌘L only says that captions belong to it.
+**⌘L writes a caption**, as Large Type does in Alfred, for a recording or a talk: a sheet opens with one line to type in large letters, and ↩ puts it on a small dark plate under the list. It stays there while you work and when the window is opened again. ⌘L and an empty line takes it off, and so does leaving the demo; outside the demo ⌘L only says that captions belong to it.
 
 They are real books without their text: Verne, Wells, Austen, Doyle, Франко, Шевченко and others, each with its title, author, year and subjects, a line about it and a cover. The English ones carry the subjects and the cover of their [Standard Ebooks](https://standardebooks.org) edition, which are in the public domain; one book has no cover, for **Find covers for those without a good one**. They are made anew each time in the workflow's data folder, with an index of their own, so nothing you do to them outlasts the demo.
 
@@ -190,22 +201,28 @@ The pull writes into the library folder, so do not let folders feed a library an
 
 ## Walkthrough 1: read a book
 
+<a href="demos/02-read-a-book.mp4"><img src="demos/02-read-a-book.png" width="450" alt="kobold's window showing Pride and Prejudice in the vault"></a><br>
+<sub>▶ a library book to the nook, then a finished one into the vault</sub>
+
 ```
 kb dhalgren              Dhalgren   library · Samuel R. Delany · 1975 · EPUB 1.2 MB
    ↩ ↩                   To the nook: Dhalgren
 kb +nook                 Dhalgren   nook +library · Samuel R. Delany · 1975 · EPUB 1.2 MB
 ```
 
-The copy arrives in the nook under its canonical name, `Delany, Samuel R. - Dhalgren (1975).epub`; the library keeps its file. If the book has no genre yet, the window shows the genre picker, the suggested genre first; ← keeps the book untagged for now. Read it on the device. When you are through:
+The copy arrives in the nook under its canonical name, `Delany, Samuel R. - Dhalgren (1975).epub`; the library keeps its file. If the book has no genre yet and kobold is at least 90% sure of one, that genre is set and the footer says which. Otherwise the window shows the genre picker with the suggested genre selected, so ↩ takes it; ← keeps the book untagged for now. Read it on the device. When you are through:
 
 ```
 kb +nook
    ↩ on Dhalgren · Finish    Finish: Dhalgren
 ```
 
-and it is in `01_Fiction/02_Sci-Fi/Delany, Samuel R./`. A nook book without a genre reads *needs a genre* (or `fiction/sci-fi?` when kobold has a guess) and **Finish** opens the picker instead of moving it; ⌘⇧↩ · **Finish · N** on `+nook` files every book that has a genre and an author and hands the one without a genre to the picker, or lists several as `+nook +untagged`. A book without an author stays until **Names** or the model gives it one.
+and it is in `01_Fiction/02_Sci-Fi/Delany, Samuel R./`. A nook book without a genre reads *needs a genre* (or `fiction/sci-fi?` when kobold has a guess). **Finish** on one sets a genre kobold is at least 90% sure of and files the book; otherwise it opens the picker instead of moving it; ⌘⇧↩ · **Finish · N** on `+nook` files every book that has a genre and an author and hands the one without a genre to the picker, or lists several as `+nook +untagged`. A book without an author stays until **Names** or the model gives it one.
 
 ## Walkthrough 2: tidy the vault
+
+<a href="demos/05-tidy-and-undo.mp4"><img src="demos/05-tidy-and-undo.png" width="450" alt="kobold's window listing the steps of the tidy plan"></a><br>
+<sub>▶ the tidy plan, applied and undone</sub>
 
 **Fix** in a book's menu moves that book to its home; ⌘⇧↩ · **Fix places and names** does it for the books a search found. For the whole device type `tidy` and ↩ **Tidy the device**: it lists what tidying would do, one row per step with its reason — `Delany, Samuel R - Dhalgren (1975).epub · relocate + rename · from dhalgren.epub` — under **Apply N**. ↩ on that row runs them all; ↩ on one row runs that step alone; words typed there narrow the list to matching books. The steps:
 
@@ -221,11 +238,14 @@ Every batch, from a fix, a finish, an import, a removal or a genre, is one entry
 
 ## Walkthrough 3: genres
 
+<a href="demos/04-genres.mp4"><img src="demos/04-genres.png" width="450" alt="kobold's window showing a book tagged by hand"></a><br>
+<sub>▶ suggested genres accepted at once, a search by genre, a genre picked by hand</sub>
+
 Genres are how the vault is laid out: the first two folder levels with their order prefixes stripped (`01_Fiction/02_Sci-Fi_Fantasy/…` → `fiction/sci-fi_fantasy`). A vault book has the genre of its folder until you give it one.
 
 The picker offers the genres found in the vault and the ones listed under **Genres** in the workflow configuration, one per line in the same `fiction/sci-fi` form. A new device has no genre folders yet, so list the genres you want there and the picker has them from the first book; folders appear as books are filed.
 
-- ⌘↩ on any book row, or **Genre…** in its menu, opens the picker: the vault's genres, the suggested one first if there is one. Type to narrow them, or to create a new genre; ← leaves without picking.
+- ⌘↩ on any book row, or **Genre…** in its menu, opens the picker: the vault's genres, the suggested one first and selected if there is one. Type to narrow them, or to create a new genre, and the first match is selected; ← leaves without picking.
 - `+untagged` lists books without a genre you set; ⌘⇧↩ · **Tag all N without a genre…** picks one genre for them.
 - ⌘⇧↩ on any words · **Genre for all N…** gives every book the words match one genre, tagged or not, in a single undoable batch. Tagged the wrong genre to every Pohl? `kb pohl`, ⌘⇧↩, **Genre for all**, pick the right one.
 
@@ -237,9 +257,15 @@ Most books say what they are, in `dc:subject` lines or fb2 `<genre>` codes, and 
 
 ## One name per writer, one name per genre
 
+<a href="demos/06-spellings.mp4"><img src="demos/06-spellings.png" width="450" alt="kobold's window finding one writer under two scripts"></a><br>
+<sub>▶ one spelling per writer, and a writer in two scripts</sub>
+
 Libraries spell the same writer several ways (`Samuel R. Delany`, `Delany, Samuel R.`, `S. R. Delany`) and genres drift the same way. Every update finds such spellings, applies the safe merges on its own (case, order, accents, `ё`/`е`) and leaves the rest under **Spellings** for **Accept N**; a writer spelled in two scripts (`Zelazny, Roger ↔ Желязни, Роджер`) is offered as a link, so either name finds every edition while each book keeps its own. No model is needed. [docs/spellings.md](docs/spellings.md) says what merges, what waits, what links and what never does.
 
 ## Books like this
+
+<a href="demos/07-more-like-it-and-stats.mp4"><img src="demos/07-more-like-it-and-stats.png" width="450" alt="kobold's window showing the stats of the library"></a><br>
+<sub>▶ the neighbours of a book, and the stats</sub>
 
 ⌃↩ on a book, or **More like it** in its menu, lists the books that read most like it, by authors, series, genre, decade and shared vocabulary. No model is needed. [docs/likeness.md](docs/likeness.md).
 
@@ -291,10 +317,10 @@ make window                                           → dist/kobold-window.alf
 make check-window                                     → the same, checked against the Alfred UI schema by workflow/checker
 make link                                             → a workflow in Alfred symlinked to this checkout
 make test-system                                      → the suite on /usr/bin/python3, as the workflow runs
-make video                                            → demos/*.mov, each scenario in demos/ filmed in the real Alfred
+make video                                            → demos/*.mp4, each scenario in demos/ filmed in the real Alfred
 ```
 
-`make video` plays every `demos/*.demo` against the installed workflow, in a fresh [demo library](#demo-library), and films the window with macOS's own `screencapture` into a `.mov` beside the scenario, with a `.png` of the last frame; `make video ONLY=03` films the scenarios whose name starts with `03`. A scenario is one step a line: `open`, `type words`, `key ⌘⇧↩ ↓ ↩`, `caption words`, `clear`, `wait 1.5`. The terminal needs Accessibility and Screen Recording in System Settings → Privacy & Security. Keep your hands off the keyboard while it runs: the keys go to whatever is in front. `uv run python workflow/video.py demos --dry-run` prints what would be sent.
+`make video` plays every `demos/*.demo` against the installed workflow, in a fresh [demo library](#demo-library), and films the window with macOS's own `screencapture` and leaves a video beside the scenario, with a `.png` of the last frame: an `.mp4` at half the recorded size when `ffmpeg` is installed, some thirty times lighter, and the `.mov` as recorded when it is not; `make video ONLY=03` films the scenarios whose name starts with `03`. Where the window's keyword was changed in Alfred, name it: `make video KEYWORD=kob`. A scenario is one step a line: `open`, `type words`, `key ⌘⇧↩ ↓ ↩`, `caption words`, `clear`, `wait 1.5`. The terminal needs Accessibility and Screen Recording in System Settings → Privacy & Security. Keep your hands off the keyboard while it runs: the keys go to whatever is in front. It does not start filming unless `kb` opened kobold's own window, and it stops pressing keys the moment Alfred's window is gone. `uv run python workflow/video.py demos --dry-run` prints what would be sent.
 
 Two Pythons: the workflow *runs* on macOS's `/usr/bin/python3` (3.9), so the code and `uv run pytest` stay 3.9-clean and CI tests both ends. The *build* reads `workflow/plist.toml` with `tomllib` in hoard, which is 3.11+, so `make build` and `make check` need `uv run --python 3.13` and cannot run on the system Python. Lifting that is a `tomli` fallback in hoard, not here.
 

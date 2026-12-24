@@ -60,6 +60,20 @@ def test_the_demo_vault_is_not_copied_into_the_demo_library(switched_on):
     assert switched_on["KOBOLD_KEEP_VAULT"] == "", "books that only the vault holds should stay that way in the demo"
 
 
+def test_demo_books_get_no_dictionaries_on_their_way_to_the_nook(switched_on):
+    demo.redirect(switched_on)
+    assert switched_on["KOBOLD_DICTIONARIES"] == "0", "a book without a text has nobody to look up, and the lookups take seconds each"
+
+
+def test_the_demo_has_its_own_genres(switched_on):
+    switched_on["KOBOLD_GENRES"] = "erotic\nchess"
+    demo.redirect(switched_on)
+    assert switched_on["KOBOLD_GENRES"].splitlines() == list(demo.GENRES), (
+        "a demo is the same for everyone, and nobody's own list is filmed"
+    )
+    assert {"drama", "poetry", "fiction/sci-fi"} <= set(demo.GENRES), "with a genre for every demo book"
+
+
 def test_settings_the_demo_does_not_own_are_left_alone(switched_on):
     demo.redirect(switched_on)
     assert switched_on["HOME"] == "/home/me", "only the places should be redirected"

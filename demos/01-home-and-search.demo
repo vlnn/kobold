@@ -1,20 +1,20 @@
 # Home, a search by words, filters by place
 open
-wait 1.5
-caption Home: what you are reading, then what was opened and added
+wait 3
+caption Home: listing what you are reading, then what was opened and added
 key ↓ ↓ ↓
-wait 1
-caption Every word must match: title, author, series, year, format or genre
+wait 2
+caption Filtering by anything in fuzzy way: title, author, series, year, format or genre
 type wells
-wait 1.5
+wait 3
 key ␣
 type epub
-wait 1.5
+wait 3
 clear
-caption +filters narrow by place: the Wells the reader lacks
+caption +filters narrow by place: the Wells book that is not at the reader yet
 type wells +library -vault -nook
-wait 2
+wait 4
 clear
 caption A book in several places is one row
 type dracula
-wait 2.5
+wait 5
