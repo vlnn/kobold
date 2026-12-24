@@ -1,6 +1,6 @@
 # One name per writer, and a writer in two scripts
 open
-caption One writer, four spellings
+caption Sometimes one writer is spelt differently
 type wells
 wait 2
 clear
@@ -10,11 +10,11 @@ wait 2
 caption Safe merges are made on update; these wait for a yes
 key ↓ ↓
 wait 1.5
-key ⌘↑
+key ↑ ↑
 key ↩
 wait 2.5
 key ⌃[
-caption Now every Wells is one Wells
+caption Now every Wells is exactly Herbert George Wells
 type wells
 wait 2
 clear

@@ -52,6 +52,7 @@ AFTER_TYPING = 0.9
 AFTER_A_KEY = 0.7
 AFTER_OPENING = 1.5
 AFTER_ASKING = 0.3
+SHEET_UP = 0.4
 LEAD_IN = 0.6
 TAIL = 1.5
 GRACE = 5
@@ -160,7 +161,7 @@ def opened(words: str) -> list:
 # a caption is pasted whole: watching a sentence being typed is time the viewer does not get back
 def captioned(words: str) -> list:
     written = pasted(words, BETWEEN_LETTERS) if words else pressed("⌫", BETWEEN_LETTERS)
-    return [pressed("⌘L"), pressed("⌘A", BETWEEN_LETTERS), written, pressed("↩")]
+    return [pressed("⌘L", SHEET_UP), pressed("⌘A", BETWEEN_LETTERS), written, pressed("↩")]
 
 
 def cleared(_nothing: str = "") -> list:

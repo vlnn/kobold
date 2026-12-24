@@ -1,6 +1,6 @@
 # One action for every book a search found
 open
-caption Every Wells the library has that the reader lacks
+caption Choose all Wells' books the library has that the reader lacks
 type wells +library -vault -nook
 wait 1.5
 caption ⌘⇧↩ is the menu for every book found
@@ -8,5 +8,5 @@ key ⌘⇧↩
 wait 1.5
 key ↩
 wait 4
-caption They are in the nook now, waiting for a genre
+caption They are in the nook now, waiting for a genre setup
 wait 2.5

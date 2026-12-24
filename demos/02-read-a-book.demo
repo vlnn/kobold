@@ -1,6 +1,6 @@
 # A library book to the nook with its genre, then a finished one into the vault
 open
-caption A library book goes to the nook: ↩ for its menu, ↩ again
+caption Copy library book to the reading nook: ↩ for its menu, ↩ again
 type moreau
 key ↩
 wait 1
@@ -12,11 +12,11 @@ wait 1
 key ↩
 wait 2
 clear
-caption Read it on the reader. KOReader says when it is finished
+caption Read it on the reader
 wait 1.5
+caption Finish moves book into the vault under its genre and author
 key ↩
-wait 1
-caption Finish files it into the vault under its genre and author
+wait 1.5
 key ↩
 wait 2
 type pride

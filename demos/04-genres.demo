@@ -1,6 +1,6 @@
 # Suggested genres taken at once, a search by genre, a genre picked by hand
 open
-caption Books without a genre: most of them already say what they are
+caption List all books without a genre: most of them already say what they are
 type +untagged
 wait 2
 key ⌘⇧↩
@@ -11,7 +11,7 @@ caption Accept every suggested genre at once
 key ↩
 wait 2.5
 clear
-caption Genres you set are searched like any other word
+caption Genres you set can be searched like any other word
 type sci-fi
 wait 2
 clear
@@ -19,6 +19,7 @@ caption ⌘↩ on a book picks its genre by hand
 type лісова
 key ⌘↩
 wait 1.5
+type drama
 key ↓
 wait 1
 key ↩
