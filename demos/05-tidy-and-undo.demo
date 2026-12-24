@@ -1,0 +1,18 @@
+# The tidy plan, applied and undone
+open
+caption Tidy the device: what it would do, one step a row
+type tidy
+key ↩
+wait 2.5
+key ↓ ↓ ↓
+wait 1
+key ⌘↑
+caption Apply runs them all
+key ↩
+wait 3
+key ⌃[
+caption Every batch can be undone
+type undo
+wait 1
+key ↩
+wait 2.5

@@ -291,7 +291,10 @@ make window                                           → dist/kobold-window.alf
 make check-window                                     → the same, checked against the Alfred UI schema by workflow/checker
 make link                                             → a workflow in Alfred symlinked to this checkout
 make test-system                                      → the suite on /usr/bin/python3, as the workflow runs
+make video                                            → demos/*.mov, each scenario in demos/ filmed in the real Alfred
 ```
+
+`make video` plays every `demos/*.demo` against the installed workflow, in a fresh [demo library](#demo-library), and films the window with macOS's own `screencapture` into a `.mov` beside the scenario; `make video ONLY=03` films the scenarios whose name starts with `03`. A scenario is one step a line: `open`, `type words`, `key ⌘⇧↩ ↓ ↩`, `caption words`, `clear`, `wait 1.5`. The terminal needs Accessibility and Screen Recording in System Settings → Privacy & Security. Keep your hands off the keyboard while it runs: the keys go to whatever is in front. `uv run python workflow/video.py demos --dry-run` prints what would be sent.
 
 Two Pythons: the workflow *runs* on macOS's `/usr/bin/python3` (3.9), so the code and `uv run pytest` stay 3.9-clean and CI tests both ends. The *build* reads `workflow/plist.toml` with `tomllib` in hoard, which is 3.11+, so `make build` and `make check` need `uv run --python 3.13` and cannot run on the system Python. Lifting that is a `tomli` fallback in hoard, not here.
 

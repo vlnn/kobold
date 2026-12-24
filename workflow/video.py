@@ -1,0 +1,328 @@
+"""Film the scenarios in a folder against the real Alfred, one video beside each scenario.
+
+uv run python workflow/video.py demos            → demos/*.mov, one per demos/*.demo
+uv run python workflow/video.py demos 03         → only the scenarios whose name starts with 03
+uv run python workflow/video.py demos --dry-run  → print what would be sent, touch nothing
+
+macOS only. The terminal needs Accessibility (to press keys) and Screen Recording (to film) in
+System Settings → Privacy & Security, and the kobold workflow has to be installed in Alfred.
+Every scenario is played in a fresh demo library; your own books are never shown or touched.
+
+A scenario is one step a line:
+    open [words]      kb, or kb words, and ↩: the window. The first line; filming starts once it is up.
+    type words        typed a letter at a time
+    key ⌘⇧↩ ↓ ↩      keys as the help writes them, pressed one after another
+    caption words     ⌘L, the words pasted, ↩. Without words: the caption is taken off.
+    clear             ⌘A ⌫: an empty field, which is home
+    wait 1.5          seconds for the viewer to read
+    # anything        a note
+"""
+
+from __future__ import annotations
+
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import NamedTuple
+
+REPO = Path(__file__).resolve().parent.parent
+SCENARIO = ".demo"
+VIDEO = ".mov"
+KEYWORD = "kb"
+BUNDLE_ID = "com.anokhin.kobold"
+DATA = f"~/Library/Application Support/Alfred/Workflow Data/{BUNDLE_ID}"
+CACHE = f"~/Library/Caches/com.runningwithcrayons.Alfred/Workflow Data/{BUNDLE_ID}"
+
+CALL = 0.15
+BETWEEN_LETTERS = 0.04
+AFTER_TYPING = 0.9
+AFTER_A_KEY = 0.7
+AFTER_OPENING = 1.5
+AFTER_ASKING = 0.3
+LEAD_IN = 0.6
+TAIL = 1.5
+MARGIN = 20
+SPARE = 1.5
+
+SYSTEM_EVENTS = 'tell application "System Events" to '
+ALFRED = 'tell application "Alfred" to '
+FRAME = SYSTEM_EVENTS + 'tell process "Alfred" to get {position, size} of front window'
+MODIFIERS = {"⌘": "command down", "⇧": "shift down", "⌃": "control down", "⌥": "option down"}
+MODIFIER_ORDER = ("⌘", "⌃", "⌥", "⇧")
+KEY_CODES = {"↩": 36, "⇥": 48, "␣": 49, "⌫": 51, "⎋": 53, "←": 123, "→": 124, "↓": 125, "↑": 126}
+PERMISSIONS = (
+    "Alfred could not be driven. Give this terminal Accessibility and Screen Recording in "
+    "System Settings → Privacy & Security, and check that the kobold workflow is installed."
+)
+
+
+class Step(NamedTuple):
+    script: str = ""
+    pause: float = 0.0
+    paste: str = ""
+
+
+def quoted(text: str) -> str:
+    return text.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def held(modifiers: str) -> str:
+    down = [MODIFIERS[sign] for sign in MODIFIER_ORDER if sign in modifiers]
+    return f" using {{{', '.join(down)}}}" if down else ""
+
+
+def split_chord(chord: str) -> tuple:
+    modifiers = "".join(sign for sign in chord[:-1] if sign in MODIFIERS)
+    if len(modifiers) != len(chord) - 1 or chord[-1] in MODIFIERS or len(set(modifiers)) != len(modifiers):
+        raise ValueError(f"{chord} is not a key")
+    return modifiers, chord[-1]
+
+
+def pressed(chord: str, pause: float = AFTER_A_KEY) -> Step:
+    modifiers, key = split_chord(chord)
+    stroke = f"key code {KEY_CODES[key]}" if key in KEY_CODES else f'keystroke "{quoted(key.lower())}"'
+    return Step(SYSTEM_EVENTS + stroke + held(modifiers), pause)
+
+
+def letter(character: str) -> Step:
+    return Step(f'{SYSTEM_EVENTS}keystroke "{quoted(character)}"', BETWEEN_LETTERS)
+
+
+# System Events presses keys of the layout in use, which may have none for a letter of another script
+def pasted(text: str) -> Step:
+    return Step(pressed("⌘V").script, BETWEEN_LETTERS, paste=text)
+
+
+def struck(text: str) -> list:
+    return [letter(character) for character in text] if text.isascii() else [pasted(text)]
+
+
+def rested(steps: list, pause: float) -> list:
+    return [*steps[:-1], steps[-1]._replace(pause=pause)] if steps else []
+
+
+def typed(text: str) -> list:
+    return rested(struck(text), AFTER_TYPING)
+
+
+def keys(chords: str) -> list:
+    return [pressed(chord) for chord in chords.split()]
+
+
+def waited(seconds: str) -> list:
+    return [Step(pause=float(seconds))]
+
+
+def opened(words: str) -> list:
+    return [Step(f'{ALFRED}search "{quoted(f"{KEYWORD} {words}")}"', AFTER_ASKING), pressed("↩", AFTER_OPENING)]
+
+
+# a caption is pasted whole: watching a sentence being typed is time the viewer does not get back
+def captioned(words: str) -> list:
+    written = pasted(words) if words else pressed("⌫", BETWEEN_LETTERS)
+    return [pressed("⌘L"), pressed("⌘A", BETWEEN_LETTERS), written, pressed("↩")]
+
+
+def cleared(_nothing: str = "") -> list:
+    return [pressed("⌘A", BETWEEN_LETTERS), pressed("⌫")]
+
+
+VERBS = {"open": opened, "type": typed, "key": keys, "wait": waited, "caption": captioned, "clear": cleared}
+TAKES_NOTHING = ("open", "caption", "clear")
+
+
+def is_step(line: str) -> bool:
+    return bool(line.strip()) and not line.lstrip().startswith("#")
+
+
+def steps_of_line(line: str) -> list:
+    verb, _, rest = line.strip().partition(" ")
+    if verb not in VERBS or not (rest.strip() or verb in TAKES_NOTHING):
+        raise ValueError(f"{line.strip()!r} is not a step")
+    return VERBS[verb](rest.strip())
+
+
+def numbered(text: str) -> list:
+    return [(number, line) for number, line in enumerate(text.splitlines(), 1) if is_step(line)]
+
+
+def read_line(number: int, line: str) -> list:
+    try:
+        return steps_of_line(line)
+    except (ValueError, KeyError) as error:
+        raise ValueError(f"line {number}: {error}") from error
+
+
+def steps_of(text: str) -> list:
+    return [step for number, line in numbered(text) for step in read_line(number, line)]
+
+
+def opens(line: str) -> bool:
+    return line.strip().partition(" ")[0] == "open"
+
+
+# the window has to be up before its frame can be asked for, so the opening is played before filming starts
+def acts_of(text: str) -> tuple:
+    lines = numbered(text)
+    opening = read_line(*lines[0]) if lines and opens(lines[0][1]) else []
+    return opening, steps_of(text)[len(opening) :]
+
+
+def length_of(steps: list) -> float:
+    return sum(step.pause + (CALL if step.script else 0) for step in steps)
+
+
+def frame_in(answer: str) -> tuple | None:
+    parts = [part.strip() for part in answer.split(",")]
+    return tuple(int(part) for part in parts) if len(parts) == 4 and all(part.lstrip("-").isdigit() for part in parts) else None
+
+
+def region(frame: tuple) -> str:
+    left, top, width, height = frame
+    return f"-R{max(left - MARGIN, 0)},{max(top - MARGIN, 0)},{width + 2 * MARGIN},{height + 2 * MARGIN}"
+
+
+# -V ends the recording by itself should the interrupt not: a long video is better than a file never closed
+def recording(target: str, frame: tuple | None, seconds: float) -> list:
+    return ["screencapture", "-v", "-x", f"-V{int(seconds * SPARE)}", *([region(frame)] if frame else []), target]
+
+
+def video_of(scenario: Path) -> Path:
+    return scenario.with_suffix(VIDEO)
+
+
+def scenarios_in(folder: Path, starts: tuple = ()) -> list:
+    found = sorted(path for path in folder.iterdir() if path.suffix == SCENARIO)
+    return [path for path in found if not starts or path.name.startswith(starts)]
+
+
+def told(script: str) -> str:
+    return subprocess.run(["osascript", "-e", script], check=True, capture_output=True, text=True).stdout
+
+
+def clipboard() -> str:
+    return subprocess.run(["pbpaste"], capture_output=True, text=True).stdout
+
+
+def copy(text: str) -> None:
+    subprocess.run(["pbcopy"], input=text, text=True, check=True)
+
+
+def play(step: Step) -> None:
+    if step.paste:
+        copy(step.paste)
+    if step.script:
+        told(step.script)
+    time.sleep(step.pause)
+
+
+def play_all(steps: list) -> None:
+    for step in steps:
+        play(step)
+
+
+def window_frame() -> tuple | None:
+    try:
+        return frame_in(told(FRAME))
+    except subprocess.CalledProcessError:
+        return None
+
+
+def stopped(recorder: subprocess.Popen, limit: float) -> None:
+    recorder.send_signal(signal.SIGINT)
+    recorder.wait(timeout=limit)
+
+
+def filmed(steps: list, target: Path) -> None:
+    seconds = LEAD_IN + length_of(steps) + TAIL
+    target.unlink(missing_ok=True)
+    recorder = subprocess.Popen(recording(str(target), window_frame(), seconds))
+    try:
+        time.sleep(LEAD_IN)
+        play_all(steps)
+        time.sleep(TAIL)
+    finally:
+        stopped(recorder, seconds * SPARE)
+
+
+def workflow_settings() -> dict:
+    places = {"alfred_workflow_data": os.path.expanduser(DATA), "alfred_workflow_cache": os.path.expanduser(CACHE)}
+    return {**places, **os.environ}
+
+
+def demo_tools() -> tuple:
+    sys.path.insert(0, str(REPO))
+    from kobold import demo, showcase
+
+    return demo, showcase
+
+
+def fresh_demo(settings: dict) -> None:
+    demo, showcase = demo_tools()
+    if demo.is_on(settings):
+        showcase.switch(settings)
+    showcase.switch(settings)
+
+
+def demo_left(settings: dict) -> None:
+    demo, showcase = demo_tools()
+    if demo.is_on(settings):
+        showcase.switch(settings)
+
+
+def film(scenario: Path) -> Path:
+    opening, rest = acts_of(scenario.read_text(encoding="utf-8"))
+    settings = workflow_settings()
+    fresh_demo(settings)
+    try:
+        play_all(opening)
+        filmed(rest, video_of(scenario))
+    finally:
+        play(pressed("⎋"))
+        demo_left(settings)
+    return video_of(scenario)
+
+
+def described(step: Step) -> str:
+    sent = step.script or "(wait)"
+    return f"  {step.pause:5.2f}s  {sent}" + (f"   ← pasted: {step.paste}" if step.paste else "")
+
+
+def preview(scenario: Path) -> None:
+    opening, rest = acts_of(scenario.read_text(encoding="utf-8"))
+    print(f"{scenario.name} → {video_of(scenario).name} · about {length_of(rest) + LEAD_IN + TAIL:.0f} s")
+    print("\n".join(described(step) for step in [*opening, *rest]))
+
+
+def film_all(scenarios: list) -> None:
+    if sys.platform != "darwin":
+        raise SystemExit("Filming drives the real Alfred, so it runs on macOS only. --dry-run prints the steps anywhere.")
+    kept = clipboard()
+    try:
+        for scenario in scenarios:
+            print(f"filming {scenario.name}…", flush=True)
+            print(f"  {film(scenario)}", flush=True)
+    except subprocess.CalledProcessError as error:
+        raise SystemExit(f"{PERMISSIONS}\n{error.stderr.strip()}") from error
+    finally:
+        copy(kept)
+
+
+def main(argv=None) -> None:
+    given = list(sys.argv[1:] if argv is None else argv)
+    words = [word for word in given if not word.startswith("--")]
+    scenarios = scenarios_in(Path(words[0] if words else REPO / "demos"), tuple(words[1:]))
+    if not scenarios:
+        raise SystemExit("No scenarios found: a scenario is a .demo file.")
+    if "--dry-run" in given:
+        for scenario in scenarios:
+            preview(scenario)
+    else:
+        film_all(scenarios)
+
+
+if __name__ == "__main__":
+    main()
