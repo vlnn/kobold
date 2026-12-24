@@ -58,19 +58,28 @@ def test_several_keys_on_a_line_are_pressed_one_after_another():
     assert scripts(video.steps_of("key ↓ ↓ ↩")) == scripts(video.steps_of("key ↓\nkey ↓\nkey ↩")), "a line may hold a run of keys"
 
 
-def test_text_is_typed_a_letter_at_a_time():
-    typed = video.steps_of("type we")
-    assert scripts(typed) == [
-        'tell application "System Events" to keystroke "w"',
-        'tell application "System Events" to keystroke "e"',
-    ], "a viewer should see the line being typed"
-    assert typed[-1].pause > typed[0].pause, "and the list is given time to search once the typing stops"
+def test_text_is_typed_a_letter_at_a_time_by_one_script():
+    (step,) = video.steps_of("type we")
+    assert step.script.splitlines() == [
+        'tell application "System Events"',
+        'repeat with letter in characters of "we"',
+        "keystroke (letter as text)",
+        "delay 0.05",
+        "end repeat",
+        "end tell",
+    ], "a viewer should see the line being typed, evenly, which one call a letter would not give"
+
+
+def test_typing_is_given_the_time_it_takes_and_the_list_time_to_search():
+    (short,), (long,) = video.steps_of("type we"), video.steps_of("type wells +library")
+    assert long.pause - short.pause == pytest.approx(12 * video.A_LETTER), "every letter has its share of the timeline"
+    assert short.pause == pytest.approx(2 * video.A_LETTER + video.AFTER_TYPING), "and the search runs once the typing stops"
 
 
 @pytest.mark.parametrize(("typed", "sent"), [('"', '\\"'), ("\\", "\\\\")])
 def test_a_typed_quote_or_backslash_cannot_end_the_applescript(typed, sent):
     (step,) = video.steps_of(f"type {typed}")
-    assert step.script == f'tell application "System Events" to keystroke "{sent}"', f"{typed} should be escaped"
+    assert f'characters of "{sent}"' in step.script, f"{typed} should be escaped"
 
 
 def test_letters_the_keyboard_layout_may_lack_are_pasted():
@@ -129,12 +138,42 @@ def test_the_length_of_a_scenario_is_what_its_steps_take():
     assert video.length_of(steps) == pytest.approx(2 + video.AFTER_A_KEY + video.CALL), "a pause and a key, and the call that presses it"
 
 
-def test_recording_is_bounded_in_case_it_is_not_stopped():
-    command = video.recording("/tmp/a.mov", (100, 200, 900, 640), 30)
+def test_a_recording_lasts_as_long_as_its_scenario_and_ends_by_itself():
+    command = video.recording("/tmp/a.mov", (100, 200, 900, 640), 29.2)
     assert command[:2] == ["screencapture", "-v"], "macOS records the screen itself"
-    assert "-V45" in command, "the recording ends by itself, well after the scenario should have"
+    assert "-V30" in command, "screencapture saves the video when its own time is up: nothing has to stop it"
     assert "-R80,180,940,680" in command, "only the window is filmed, with a margin around it"
     assert command[-1] == "/tmp/a.mov", "into the file asked for"
+
+
+class Clock:
+    def __init__(self, a_call_takes: float):
+        self.now = 0.0
+        self.a_call_takes = a_call_takes
+        self.slept = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    def call(self, _step) -> None:
+        self.now += self.a_call_takes
+
+    def sleep(self, seconds: float) -> None:
+        self.slept.append(round(seconds, 3))
+        self.now += seconds
+
+
+@pytest.mark.parametrize("a_call_takes", [0.05, 0.15, 0.3])
+def test_steps_keep_to_the_timeline_however_long_a_call_takes(a_call_takes):
+    clock, steps = Clock(a_call_takes), video.steps_of("key ↩ ↓\nwait 2\nkey ↩")
+    video.play_all(steps, send=clock.call, clock=clock, sleep=clock.sleep)
+    assert clock.now == pytest.approx(max(video.length_of(steps), 0)), "the video is cut at the planned length, so playing ends there"
+
+
+def test_a_call_that_overruns_its_slot_is_not_waited_for_twice():
+    clock, steps = Clock(5), video.steps_of("key ↩")
+    video.play_all(steps, send=clock.call, clock=clock, sleep=clock.sleep)
+    assert clock.slept == [0], "a late step is followed at once"
 
 
 def test_the_whole_screen_is_filmed_when_the_window_cannot_be_found():
@@ -191,9 +230,9 @@ class Recorder:
         self.ends_after = ends_after
         self.said = said
 
-    def communicate(self, input=None, timeout=None):  # noqa: A002  subprocess.Popen names it so
-        self.asked.append("key" if input else "wait")
-        if sum(ask in ("key", "wait") for ask in self.asked) < self.ends_after:
+    def communicate(self, timeout=None):
+        self.asked.append("wait")
+        if self.asked.count("wait") < self.ends_after:
             raise video.subprocess.TimeoutExpired("screencapture", timeout)
         return b"", self.said
 
@@ -203,16 +242,12 @@ class Recorder:
 
 @pytest.mark.parametrize(
     ("ends_after", "asked"),
-    [
-        (1, ["key"]),
-        (2, ["key", video.signal.SIGINT, "wait"]),
-        (3, ["key", video.signal.SIGINT, "wait", "wait"]),
-    ],
+    [(1, ["wait"]), (2, ["wait", video.signal.SIGINT, "wait"])],
 )
-def test_a_recording_is_stopped_gently_before_it_is_interrupted(ends_after, asked):
+def test_a_recording_is_left_to_end_and_only_interrupted_when_it_does_not(ends_after, asked):
     recorder = Recorder(ends_after)
     video.stopped(recorder, limit=30)
-    assert recorder.asked == asked, "screencapture stops on a key; an interrupt and then its own time limit are what is left"
+    assert recorder.asked == asked, "its own time limit saves the video; an interrupt is for a recorder that outstays it"
 
 
 def test_what_the_recorder_said_is_kept_for_the_report():

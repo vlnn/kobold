@@ -20,6 +20,7 @@ A scenario is one step a line:
 
 from __future__ import annotations
 
+import math
 import os
 import signal
 import subprocess
@@ -38,7 +39,8 @@ DATA = f"~/Library/Application Support/Alfred/Workflow Data/{BUNDLE_ID}"
 CACHE = f"~/Library/Caches/com.runningwithcrayons.Alfred/Workflow Data/{BUNDLE_ID}"
 
 CALL = 0.15
-BETWEEN_LETTERS = 0.04
+BETWEEN_LETTERS = 0.05
+A_LETTER = 0.09
 AFTER_TYPING = 0.9
 AFTER_A_KEY = 0.7
 AFTER_OPENING = 1.5
@@ -46,9 +48,7 @@ AFTER_ASKING = 0.3
 LEAD_IN = 0.6
 TAIL = 1.5
 MARGIN = 20
-SPARE = 1.5
 GRACE = 5
-ANY_KEY = b"q"
 
 SYSTEM_EVENTS = 'tell application "System Events" to '
 ALFRED = 'tell application "Alfred" to '
@@ -101,25 +101,26 @@ def pressed(chord: str, pause: float = AFTER_A_KEY) -> Step:
     return Step(SYSTEM_EVENTS + stroke + held(modifiers), pause)
 
 
-def letter(character: str) -> Step:
-    return Step(f'{SYSTEM_EVENTS}keystroke "{quoted(character)}"', BETWEEN_LETTERS)
+# one script for the whole line: a call a letter would type as unevenly as osascript starts
+def spelled(text: str) -> Step:
+    lines = (
+        'tell application "System Events"',
+        f'repeat with letter in characters of "{quoted(text)}"',
+        "keystroke (letter as text)",
+        f"delay {BETWEEN_LETTERS}",
+        "end repeat",
+        "end tell",
+    )
+    return Step("\n".join(lines), len(text) * A_LETTER + AFTER_TYPING)
 
 
 # System Events presses keys of the layout in use, which may have none for a letter of another script
-def pasted(text: str) -> Step:
-    return Step(pressed("⌘V").script, BETWEEN_LETTERS, paste=text)
-
-
-def struck(text: str) -> list:
-    return [letter(character) for character in text] if text.isascii() else [pasted(text)]
-
-
-def rested(steps: list, pause: float) -> list:
-    return [*steps[:-1], steps[-1]._replace(pause=pause)] if steps else []
+def pasted(text: str, pause: float = AFTER_TYPING) -> Step:
+    return Step(pressed("⌘V").script, pause, paste=text)
 
 
 def typed(text: str) -> list:
-    return rested(struck(text), AFTER_TYPING)
+    return [spelled(text) if text.isascii() else pasted(text)]
 
 
 def keys(chords: str) -> list:
@@ -136,7 +137,7 @@ def opened(words: str) -> list:
 
 # a caption is pasted whole: watching a sentence being typed is time the viewer does not get back
 def captioned(words: str) -> list:
-    written = pasted(words) if words else pressed("⌫", BETWEEN_LETTERS)
+    written = pasted(words, BETWEEN_LETTERS) if words else pressed("⌫", BETWEEN_LETTERS)
     return [pressed("⌘L"), pressed("⌘A", BETWEEN_LETTERS), written, pressed("↩")]
 
 
@@ -185,8 +186,12 @@ def acts_of(text: str) -> tuple:
     return opening, steps_of(text)[len(opening) :]
 
 
+def slot_of(step: Step) -> float:
+    return step.pause + (CALL if step.script else 0)
+
+
 def length_of(steps: list) -> float:
-    return sum(step.pause + (CALL if step.script else 0) for step in steps)
+    return sum(slot_of(step) for step in steps)
 
 
 def frame_in(answer: str) -> tuple | None:
@@ -199,9 +204,9 @@ def region(frame: tuple) -> str:
     return f"-R{max(left - MARGIN, 0)},{max(top - MARGIN, 0)},{width + 2 * MARGIN},{height + 2 * MARGIN}"
 
 
-# -V ends the recording by itself should the interrupt not: a long video is better than a file never closed
+# the video is saved when screencapture's own time is up, which is the one way of ending it seen to work
 def recording(target: str, frame: tuple | None, seconds: float) -> list:
-    return ["screencapture", "-v", "-x", f"-V{int(seconds * SPARE)}", *([region(frame)] if frame else []), target]
+    return ["screencapture", "-v", "-x", f"-V{math.ceil(seconds)}", *([region(frame)] if frame else []), target]
 
 
 def video_of(scenario: Path) -> Path:
@@ -229,17 +234,25 @@ def copy(text: str) -> None:
     subprocess.run(["pbcopy"], input=text, text=True, check=True)
 
 
-def play(step: Step) -> None:
+def send(step: Step) -> None:
     if step.paste:
         copy(step.paste)
     if step.script:
         told(step.script)
+
+
+def play(step: Step) -> None:
+    send(step)
     time.sleep(step.pause)
 
 
-def play_all(steps: list) -> None:
+# the recording ends at the planned second, so each step is held to its slot whatever its call took
+def play_all(steps: list, send=send, clock=time.monotonic, sleep=time.sleep) -> None:
+    due = clock()
     for step in steps:
-        play(step)
+        send(step)
+        due += slot_of(step)
+        sleep(max(due - clock(), 0))
 
 
 def window_frame() -> tuple | None:
@@ -249,9 +262,9 @@ def window_frame() -> tuple | None:
         return None
 
 
-def ended(recorder, seconds: float, key: bytes | None = None) -> bytes | None:
+def ended(recorder, seconds: float) -> bytes | None:
     try:
-        return recorder.communicate(input=key, timeout=seconds)[1]
+        return recorder.communicate(timeout=seconds)[1]
     except subprocess.TimeoutExpired:
         return None
 
@@ -261,11 +274,9 @@ def interrupted(recorder, seconds: float) -> bytes | None:
     return ended(recorder, seconds)
 
 
-# screencapture -v films until a key is typed at it: that is asked first, then an interrupt, then its own -V limit is waited out
 def stopped(recorder, limit: float) -> str:
-    said = ended(recorder, GRACE, ANY_KEY)
+    said = ended(recorder, limit)
     said = interrupted(recorder, GRACE) if said is None else said
-    said = ended(recorder, limit) if said is None else said
     return (said or b"").decode(errors="replace").strip()
 
 
@@ -283,14 +294,13 @@ def filmed(steps: list, scenario: Path) -> Path:
     target, frame = video_of(scenario), window_frame()
     seconds = LEAD_IN + length_of(steps) + TAIL
     target.unlink(missing_ok=True)
-    recorder = subprocess.Popen(recording(str(target), frame, seconds), stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    recorder = subprocess.Popen(recording(str(target), frame, seconds), stderr=subprocess.PIPE)
     try:
         time.sleep(LEAD_IN)
         play_all(steps)
-        time.sleep(TAIL)
         subprocess.run(shot(str(still_of(scenario)), frame), check=False)
     finally:
-        said = stopped(recorder, seconds * SPARE)
+        said = stopped(recorder, TAIL + GRACE)
     return written(target, said)
 
 
