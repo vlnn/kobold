@@ -10,6 +10,7 @@ from hoard import api
 from hoard.contract import TAGS, TRASH, Change, Outcome, Plan, Step
 
 from kobold import KIND, explain, forgetting, rules, series
+from kobold.folders import is_genre_shelf
 from kobold.genres import genre_of
 from kobold.lint import exact_duplicates, title_duplicates
 from kobold.model import Operation, Placed, Row
@@ -34,7 +35,7 @@ from kobold.roots import device_root
 from kobold.scan import PARTIAL_SUFFIX, book_format, iter_junk
 from kobold.shelf import normalize_title
 from kobold.stamp import SUBJECTS, stamp_one, unstamp, wanted_on_done
-from kobold.vault import books_by_folder, vault_folders, vault_names
+from kobold.vault import books_by_folder, vault_folders
 
 
 def reachable(found, place: str) -> str | None:
@@ -58,11 +59,6 @@ def book_row(entity, locator: str) -> Row:
 
 def row_of(found, locator: str) -> Row:
     return book_row(found.entity, locator)
-
-
-def series_count(row: Row, names: list[str]) -> int:
-    marks = (f"({row.series} ", f"({row.series})")
-    return 1 + sum(1 for name in names if any(mark in name for mark in marks)) if row.series else 0
 
 
 def carried_out(steps: list[Step], ctx) -> list[Change]:
@@ -162,16 +158,26 @@ def to_nook(founds, ctx) -> Outcome:
     return Outcome(changes, picker_for([found for found in brought if not found.on(VAULT)]))
 
 
-def home_of(found, nook: str, layout, names: list[str]) -> str:
+def is_on_device(mate) -> bool:
+    return any(place in mate.locators for place in DEVICE)
+
+
+# as the tidy plan counts: the books still read in the nook are of the series too, so the first one back waits for them in its folder
+def series_count(found, shelf: list) -> int:
+    authors, label = found.entity.fields[:2]
+    return sum(1 for mate in series.mates(shelf, authors, series.parts(label)[0]) if is_on_device(mate))
+
+
+def home_of(found, nook: str, layout, shelf: list) -> str:
     genre = found.tags[0] if found.tags else ""
     row = row_of(found, nook)
     if not genre or not row.authors:
         return ""
-    return destination(row, genre, layout, series_count(row, names))
+    return destination(row, genre, layout, series_count(found, shelf))
 
 
-def home_as_it_stands(found, nook: str, layout, names: list[str], ctx) -> str:
-    home = home_of(found, nook, layout, names)
+def home_as_it_stands(found, nook: str, layout, shelf: list, ctx) -> str:
+    home = home_of(found, nook, layout, shelf)
     return spelled_as_it_stands(home, books_by_folder(ctx)) if home else ""
 
 
@@ -181,9 +187,9 @@ def filed(found, home: str, ctx, root: Path) -> list[Change]:
     return stamp_one(found, str(root / home), ctx.standard(TAGS, found.tags[0]), root)
 
 
-def finish(found, ctx, root: Path, layout, names: list[str]) -> list[Change]:
+def finish(found, ctx, root: Path, layout, shelf: list) -> list[Change]:
     nook = reachable(found, NOOK)
-    home = home_as_it_stands(found, nook, layout, names, ctx) if nook else ""
+    home = home_as_it_stands(found, nook, layout, shelf, ctx) if nook else ""
     if not home:
         return []
     changes = carried_out([Step("move", found.entity.id, nook, str(root / home), "finished")], ctx)
@@ -192,8 +198,9 @@ def finish(found, ctx, root: Path, layout, names: list[str]) -> list[Change]:
 
 def done(founds, ctx) -> Outcome:
     root = Path(device_root(ctx))
-    layout, names = shelves(vault_folders(ctx)), vault_names(ctx)
-    changes = [change for found in founds for change in finish(found, ctx, root, layout, names)]
+    layout = shelves(vault_folders(ctx))
+    shelf = series.volumes(ctx) if any(series_of(found) for found in founds) else []
+    changes = [change for found in founds for change in finish(found, ctx, root, layout, shelf)]
     return Outcome(changes, picker_for([found for found in founds if found.on(NOOK)]))
 
 
@@ -270,9 +277,14 @@ def book_steps(founds, ctx) -> list[Step]:
     return tidy_steps(founds, ctx, Path(device_root(ctx)))
 
 
+# an empty genre folder is a shelf: the book that left it for the nook is filed back by its name
+def is_empty_shelf(path: Path, root: Path) -> bool:
+    return path.is_dir() and is_genre_shelf(path.relative_to(root).as_posix())
+
+
 def junk_steps(ctx) -> list[Step]:
     root, nook = Path(device_root(ctx)), Path(ctx.roots_of(NOOK)[0])
-    return [junk_step(path) for path in iter_junk(root, (nook,))]
+    return [junk_step(path) for path in iter_junk(root, (nook,)) if not is_empty_shelf(path, root)]
 
 
 def lint(founds, ctx) -> Plan:

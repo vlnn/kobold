@@ -40,8 +40,16 @@ def genre_segments(parts: list[str]) -> list[str]:
     return segments
 
 
+def parts_of(folder: str) -> list[str]:
+    return [p for p in folder.split("/") if p not in (".", "")]
+
+
 def genre_from_folder(folder: str) -> str:
-    parts = [p for p in folder.split("/") if p not in (".", "")]
+    parts = parts_of(folder)
     if not parts or folder_slug(parts[0]) in UNCLASSIFIED_FOLDERS:
         return ""
     return "/".join(genre_segments(parts))
+
+
+def is_genre_shelf(folder: str) -> bool:
+    return 0 < len(parts_of(folder)) == len(parts_of(genre_from_folder(folder)))

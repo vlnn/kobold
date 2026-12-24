@@ -600,7 +600,7 @@ def joined(*said: str) -> str:
 # Finish was held back by the missing genre alone, so it is run again for the books that now have one
 def carried_through(verb: str, outcome: tuple, among, ctx) -> tuple:
     message, then = outcome
-    asked = asked_among(then, among, ctx)
+    asked = asked_among(then, among, ctx) if verb in ASKING_FOR_A_GENRE else []
     made = set_where_sure(asked, ctx)
     if not made:
         return outcome

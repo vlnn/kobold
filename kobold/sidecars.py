@@ -4,6 +4,7 @@ import atexit
 import os
 from pathlib import Path
 
+from kobold.folders import is_genre_shelf, is_nook
 from kobold.koreader import fix_paths
 from kobold.paths import is_empty_dir, nfc, relative_path, sidecar_of
 from kobold.roots import device_root
@@ -102,6 +103,21 @@ def within(path: Path, root: Path) -> bool:
     return root in path.parents
 
 
+def shelf_of(folder: Path, root: Path) -> Path | None:
+    return next((at for at in (folder, *folder.parents) if within(at, root) and is_genre_shelf(at.relative_to(root).as_posix())), None)
+
+
+def lands_in_nook(target: Path, root: Path) -> bool:
+    return is_nook(target.relative_to(root).parts[0])
+
+
+# a book read in the nook comes back: its genre folder waits for it, order prefix and all, though the move has emptied and pruned it
+def keep_shelf(source: Path, target: Path, root: Path) -> None:
+    shelf = shelf_of(source.parent, root)
+    if shelf and lands_in_nook(target, root):
+        shelf.mkdir(parents=True, exist_ok=True)
+
+
 def escort(before: str, after: str, ctx) -> None:
     root = Path(device_root(ctx))
     source, target = Path(before), Path(after)
@@ -109,6 +125,7 @@ def escort(before: str, after: str, ctx) -> None:
         return
     carry_sidecar(source, target)
     prune_empty_dirs(source.parent, root)
+    keep_shelf(source, target, root)
     PENDING.setdefault(root, []).append((relative_path(source, root), relative_path(target, root)))
 
 

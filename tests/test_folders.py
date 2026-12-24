@@ -1,6 +1,6 @@
 import pytest
 
-from kobold.folders import genre_from_folder, is_author_folder
+from kobold.folders import genre_from_folder, is_author_folder, is_genre_shelf
 
 
 @pytest.mark.parametrize(
@@ -43,3 +43,20 @@ def test_genre_from_folder(folder, genre):
 )
 def test_is_author_folder(name, author):
     assert is_author_folder(name) is author, f"{name!r} should {'' if author else 'not '}look like an author folder"
+
+
+@pytest.mark.parametrize(
+    "folder, shelf, why",
+    [
+        ("01_Fiction", True, "a top folder should be a shelf"),
+        ("01_Fiction/03_Mystery", True, "a genre under it should be one too"),
+        ("01_Fiction/03_Mystery/Doyle, Arthur Conan", False, "an author's folder should not"),
+        ("01_Fiction/Stoker, Bram", False, "nor an author right under the top folder"),
+        ("01_Fiction/03_Mystery/Collections", False, "nor anything deeper than a genre goes"),
+        ("00_Nook", False, "the nook holds no genre"),
+        ("_trash/01_Fiction", False, "nor does the trash"),
+        ("", False, "the root is no shelf"),
+    ],
+)
+def test_is_genre_shelf(folder, shelf, why):
+    assert is_genre_shelf(folder) is shelf, why

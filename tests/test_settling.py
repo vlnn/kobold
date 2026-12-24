@@ -86,6 +86,13 @@ def test_typing_in_the_picker_selects_the_first_genre_that_matches(demo_library)
     assert selected_title(narrowed) == "drama", "the typed genre is under the cursor"
 
 
+def test_asking_for_the_picker_of_a_book_kobold_is_sure_of_opens_it(demo_library):
+    picker = window.act("cmd", "moreau", uid_of("The Island of Doctor Moreau", demo_library), ctx=demo_library)
+    assert picker["variables"]["view"].startswith("tag #"), "⌘↩ asks for the picker, so the picker should open"
+    assert selected_title(picker) == "fiction/sci-fi", "with the sure genre under the cursor"
+    assert subtitle_of("The Island of Doctor Moreau", demo_library).startswith("fiction/sci-fi? "), "and nothing should be set before ↩"
+
+
 def test_a_book_sent_to_the_nook_gets_the_genre_kobold_is_sure_of(demo_library):
     after = sent_to_the_nook("The Island of Doctor Moreau", demo_library)
     assert subtitle_of("The Island of Doctor Moreau", demo_library).startswith("fiction/sci-fi · "), "a 90% genre is set, not asked about"

@@ -158,6 +158,27 @@ def test_finishing_a_book_with_a_genre_files_it_into_the_vault(ctx, device):
     assert (device / "Nook" / "ubik.epub").is_file(), "undo should bring it back to the nook"
 
 
+DHALGREN_HOME = "01_Fiction/02_Sci-Fi/Delany, Samuel R/Delany, Samuel R. - Dhalgren (1975).epub"
+
+
+def test_a_genre_folder_outlives_its_last_book(ctx, device):
+    act(ctx, "to_nook", "Dhalgren")
+    assert (device / "01_Fiction" / "02_Sci-Fi").is_dir(), "the shelf should stay when its only book goes to the nook"
+    tag(ctx, "Dhalgren", "fiction/sci-fi")
+    act(ctx, "done", "Dhalgren")
+    assert (device / DHALGREN_HOME).is_file(), "so the book should come back to the shelf it left, not to a new one"
+
+
+def trashed_by_tidying(ctx) -> list:
+    return [Path(step.before).name for step in api.plan(KIND, "", ctx) if step.verb == "trash"]
+
+
+def test_tidying_leaves_the_genre_folder_that_waits_for_its_book(ctx, device):
+    (device / "01_Fiction" / "Nobody, Left").mkdir()
+    act(ctx, "to_nook", "Dhalgren")
+    assert trashed_by_tidying(ctx) == ["Nobody, Left"], "an empty genre folder is a shelf, not junk; an empty author folder still is"
+
+
 def test_a_book_without_an_author_stays_in_the_nook(ctx, device, alfred):
     tag(ctx, "Nameless", "fiction/sci-fi")
     assert act(ctx, "done", "Nameless") == "Finish: nothing to do", "a book without an author has no home yet"
