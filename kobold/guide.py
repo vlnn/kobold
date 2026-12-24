@@ -434,6 +434,28 @@ TOPICS = (
         ),
     ),
     Topic(
+        "Demo library",
+        "type demo or showcase and ↩: classics on a made-up reader that show every feature, with yours untouched",
+        (
+            "Demo library swaps your books for 25 classics on a made-up reader, so that everything kobold does "
+            "can be tried or shown without a file of yours being read or moved. ↩ on the row again and your own books are back, "
+            "as you left them.",
+            "There is something for every feature: books being read, one of them finished and waiting for Finish, "
+            "one with a suggested genre and one that needs a genre; library books the reader lacks; a series; "
+            "a writer spelled four ways and one in two scripts for Spellings; a misfiled book, a weaker copy and junk for "
+            "Tidy the device; a download filed into the library and one that waits without a name; and a batch to Undo.",
+            "They are real books without their text: each has its title, author, year and subjects, a line about it and, for most, "
+            "the cover of its Standard Ebooks edition. One has no cover, for the cover search to find. They live in the workflow's "
+            "data folder with an index of their own, and are made anew each time, so whatever you do to them is gone when you go back.",
+            "While the demo is on, the footer says demo library on its right.",
+        ),
+        (
+            ("demo ↩", "into the demo library, or back to your own"),
+            ("wells +library -vault -nook", "in the demo: the Wells the reader lacks"),
+            ("tidy ↩", "in the demo: five steps to try Apply and Undo on"),
+        ),
+    ),
+    Topic(
         "help or ?",
         "this list: type to narrow it · ↩ on a line opens its article, with examples · "
         "? word in the search brings the lines on that word · with a chat model, ask it a question",

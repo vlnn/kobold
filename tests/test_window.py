@@ -1038,3 +1038,42 @@ def test_a_book_just_brought_to_the_nook_keeps_its_whole_menu_in_a_view_opened_b
     api.act(KIND, "to_nook", [nova], shelved, follow_up=lambda then: None)
     titles = [row.title for row in window.offered_by(views.menu_for(nova, "to_nook"), shelved)]
     assert "Dictionary…" in titles, "only a menu opened on a removed book is the short one"
+
+
+DEMO_ROW = "head:go:demo"
+SWITCHED = "Demo library: 25 classics on a made-up reader · type demo and ↩ to leave"
+
+
+@pytest.fixture
+def switch(mocker):
+    return mocker.patch("kobold.showcase.switch", return_value=SWITCHED)
+
+
+def test_return_on_the_demo_row_switches_and_says_so(shelved, switch):
+    document = window.act("default", "demo", DEMO_ROW, ctx=shelved)
+    switch.assert_called_once_with()
+    assert ids(document)["notice"]["text"] == SWITCHED, "the footer should say what the switch did"
+    assert ids(document)["query"]["text"] == "", "the field is cleared, so the list is home in the library switched to"
+
+
+def test_the_menu_key_on_the_demo_row_switches_too(shelved, switch):
+    document = window.menu("one", "demo", DEMO_ROW, ctx=shelved)
+    assert ids(document)["notice"]["text"] == SWITCHED, "↩ arrives as a menu request, and the row has no menu"
+
+
+def test_other_keys_do_nothing_on_the_demo_row(shelved, switch):
+    assert window.act("cmd", "demo", DEMO_ROW, ctx=shelved) == {}, "⌘↩ sets a genre, and the demo row has none"
+    switch.assert_not_called()
+
+
+def test_the_demo_row_says_what_return_does(shelved):
+    (row,) = cells.rows_of(window.actions.rows("demo", shelved))
+    assert row["action"] == "↩ Switch the demo library on or off", "the side pane names the key"
+
+
+@pytest.mark.parametrize(("left", "status"), [("{}", "demo library"), (None, "")])
+def test_the_footer_tells_the_demo_from_the_real_library(shelved, monkeypatch, left, status):
+    monkeypatch.delenv("KOBOLD_DEMO_LEFT", raising=False)
+    if left is not None:
+        monkeypatch.setenv("KOBOLD_DEMO_LEFT", left)
+    assert ids(window.search("", ctx=shelved))["status"]["text"] == status, "demo books should not be taken for a lost library"

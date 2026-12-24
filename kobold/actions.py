@@ -18,6 +18,7 @@ class Action(NamedTuple):
     words: tuple
     optional: bool = False
     runs: bool = False
+    verb: str = ""
 
 
 ACTIONS = (
@@ -30,6 +31,13 @@ ACTIONS = (
     Action("model", "Models", "what each model server serves", ("model", "models"), optional=True),
     Action("like", "More like the last book", "neighbours of the book KOReader opened last", ("like", "similar"), optional=True),
     Action("rnd", "Random books", "ten books to stumble upon", ("rnd", "random")),
+    Action(
+        "demo",
+        "Demo library",
+        "classics on a made-up reader that show every feature · ↩ again brings your own back",
+        ("demo", "showcase"),
+        verb="demo",
+    ),
     Action("help", "Help", "keys, filters and actions", ("help", "keys", "?")),
 )
 
@@ -58,6 +66,8 @@ def is_offered(action: Action, ctx) -> bool:
 
 
 def opening(action: Action) -> Head:
+    if action.verb:
+        return Head(f"{GO}:{action.name}", action.title, action.note, verb=action.verb)
     return Head(f"{GO}:{action.name}", action.title, action.note, complete=action.name)
 
 

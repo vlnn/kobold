@@ -139,6 +139,12 @@ def test_the_actions_are_found_in_the_help_too(shelved):
     assert titles(window.search("shelves", "help", shelved)) == ["Stats"], "an action row is narrowed like a line"
 
 
+def test_the_demo_is_found_in_the_help_as_a_line_and_as_a_row(shelved):
+    assert titles(window.search("demo", "help", shelved)) == ["Demo library", "Demo library"], (
+        "the article first, then the row that switches"
+    )
+
+
 def test_help_on_nothing_says_so(shelved):
     assert titles(window.search("zzzz", "help", shelved)) == ["No help on that"], "an empty help should not look broken"
 

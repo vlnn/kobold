@@ -147,11 +147,20 @@ Type the name of one of these, even roughly (`upd`, `sts`, `spell`), and it is t
 | `name` | Names | the model's unsure titles and authors; ↩ accepts one |
 | `model` | Models | what each model server serves; ↩ uses that model |
 | `rnd`, `random` | Random books | ten of them |
+| `demo`, `showcase` | Demo library | swaps your books for 25 classics on a made-up reader that show every feature; ↩ on it again brings yours back |
 | `help`, `?` | Help | the keys and filters, and all of the above as rows; type to narrow them, and ↩ on a line opens its article |
 
 **Help** is a list like the others. Every line that is not an action has an article: ↩ on the line puts a few paragraphs in the side pane and examples of what to type in the list, and ← goes back to the same lines. Typing narrows the help to the lines that hold every word, and typing over an article searches the help again. In the search, `? genre` puts the help lines on that word above the books.
 
 With a chat model set, the help also takes questions: type one in the help, or after `?` in the search, and ↩ on **Ask the model: …**, the row after the lines that match. The model picks the help lines that bear on the question and answers from their articles alone; the answer is in the side pane, the lines it used are the rows, and ↩ on one reads it in full. It is the model's reading of the help and may be wrong, so the lines are there to check it.
+
+## Demo library
+
+Type `demo` and ↩ **Demo library** to try kobold, or show it, without one of your files being read or moved. The window switches to 25 classics on a made-up reader, and the footer says *demo library* until you ↩ the same row again, which brings your own books back as you left them.
+
+There is something for every feature: nook books part read, one finished and waiting for **Finish**, one with a suggested genre and one that needs a genre; library books the reader lacks (`wells +library -vault -nook`); a series; a writer spelled four ways and one in two scripts for **Spellings**; a misfiled book, a weaker copy and junk for **Tidy the device**; a download filed into the library and one that waits without a name; a finished book in the journal, so **Undo** and the stats have something to show.
+
+They are real books without their text: Verne, Wells, Austen, Doyle, Франко, Шевченко and others, each with its title, author, year and subjects, a line about it and a cover. The English ones carry the subjects and the cover of their [Standard Ebooks](https://standardebooks.org) edition, which are in the public domain; one book has no cover, for **Find covers for those without a good one**. They are made anew each time in the workflow's data folder, with an index of their own, so nothing you do to them outlasts the demo.
 
 ## One library folder
 
