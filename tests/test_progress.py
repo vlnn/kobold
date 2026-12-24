@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from kobold.progress import Progress, label, progress_of, read_progress
+from kobold.progress import Progress, Review, label, progress_of, read_progress, read_review
 
 METADATA = """-- we can read Lua syntax here!
 return {
@@ -61,3 +61,39 @@ def test_progress_of_a_book_koreader_never_opened(tmp_path: Path):
     book = tmp_path / "unopened.fb2"
     book.write_bytes(b"")
     assert progress_of(book) == Progress(None, ""), "no sidecar, no progress"
+
+
+REVIEWED = """return {
+    ["annotations"] = {
+        [1] = { ["note"] = "a margin note, not the review", },
+    },
+    ["summary"] = {
+        ["modified"] = "2026-10-02",
+        ["note"] = "Slow start, \\"great\\" end.\\
+The {middle} drags.",
+        ["rating"] = 4,
+        ["status"] = "complete",
+    },
+}
+"""
+
+
+@pytest.mark.parametrize(
+    "lua, review, why",
+    [
+        (
+            REVIEWED,
+            Review(4, 'Slow start, "great" end.\nThe {middle} drags.'),
+            "the summary's own rating and note should be read, quotes, line breaks and braces as written",
+        ),
+        (METADATA, Review(0, ""), "a book that was not reviewed has neither"),
+        ('return { summary = { rating = 5, status = "complete" } }', Review(5, ""), "a rating needs no note"),
+        ("return {}", Review(0, ""), "an empty sidecar knows nothing"),
+    ],
+)
+def test_read_review(lua, review, why):
+    assert read_review(lua) == review, why
+
+
+def test_a_status_is_read_past_a_note_with_a_brace_in_it():
+    assert read_progress(REVIEWED).status == "complete", "a } in the review should not end the summary early"

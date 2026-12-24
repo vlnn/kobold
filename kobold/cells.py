@@ -82,6 +82,7 @@ LABELS = {
     "copy": "Copy its path",
     "every": "For every book found",
     "demo": "Switch the demo library on or off",
+    "gallery": "Make the cover gallery and open it",
 }
 DO_SYMBOLS = {
     "open": "book",

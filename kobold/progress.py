@@ -8,8 +8,14 @@ from kobold.paths import sidecar_of
 from kobold.timing import timed_call
 
 PERCENT = re.compile(r'\[?"?percent_finished"?\]?\s*=\s*([0-9.]+)')
-SUMMARY = re.compile(r'\[?"?summary"?\]?\s*=\s*\{([^}]*)\}')
+QUOTED = r'"((?:[^"\\]|\\.)*)"'
+# a review may hold a brace: the summary ends at the first } that is outside its strings
+SUMMARY = re.compile(r'\[?"?summary"?\]?\s*=\s*\{((?:[^{}"]|"(?:[^"\\]|\\.)*")*)\}', re.S)
 STATUS = re.compile(r'\[?"?status"?\]?\s*=\s*"(\w+)"')
+RATING = re.compile(r'\[?"?rating"?\]?\s*=\s*(\d+)')
+NOTE = re.compile(r'\[?"?note"?\]?\s*=\s*' + QUOTED, re.S)
+ESCAPED = re.compile(r"\\(.)", re.S)
+WRITTEN_AS = {"n": "\n", "t": "\t", "r": ""}
 WORDS = {"complete": "finished", "abandoned": "abandoned"}
 
 
@@ -18,19 +24,39 @@ class Progress(NamedTuple):
     status: str
 
 
+class Review(NamedTuple):
+    rating: int
+    note: str
+
+
 def percent_in(lua: str) -> float | None:
     found = PERCENT.search(lua)
     return float(found.group(1)) if found else None
 
 
-def status_in(lua: str) -> str:
+def summary_in(lua: str) -> str:
     summary = SUMMARY.search(lua)
-    status = STATUS.search(summary.group(1)) if summary else None
+    return summary.group(1) if summary else ""
+
+
+def status_in(lua: str) -> str:
+    status = STATUS.search(summary_in(lua))
     return status.group(1) if status else ""
 
 
 def read_progress(lua: str) -> Progress:
     return Progress(percent_in(lua), status_in(lua))
+
+
+def as_written(lua_string: str) -> str:
+    return ESCAPED.sub(lambda escape: WRITTEN_AS.get(escape.group(1), escape.group(1)), lua_string)
+
+
+# the stars and the note of KOReader's book status page
+def read_review(lua: str) -> Review:
+    summary = summary_in(lua)
+    rating, note = RATING.search(summary), NOTE.search(summary)
+    return Review(int(rating.group(1)) if rating else 0, as_written(note.group(1)) if note else "")
 
 
 def metadata_of(book: Path) -> Path:

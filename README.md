@@ -16,6 +16,18 @@ You do not sort the library. You keep three places and let the tool move books b
 
 Everything else is search. Type `kb` in Alfred, see the books you opened and added last across all three places with their covers; press ↩ on one, pick **To the nook** from its menu, and it comes to the nook — copied from the library, or moved out of the vault. Read it. Then ↩ on it again, **Finish**, and it is filed into the vault under its genre and author.
 
+## Cover gallery
+
+Type `gallery` and ↩ **Cover gallery**: kobold writes one page with the cover of every book it knows and opens it in the browser.
+
+- **Recently read**, newest first: the books filed with **Finish** and the ones KOReader calls complete.
+- **Five stars, in the order I read them**: the books given five stars on KOReader's book status page.
+- **Library**: every book once, as a shelf has it, by the writer's surname and then by title. The field on top filters it by any word of a title, author, year or genre.
+
+A read book has a ✓ and a nook book a …. A red dot says there is a review, the stars and the note from the reader's book status page; it shows when the pointer is over the cover, with the author, year and genre and links that search Open Library and Goodreads for the book. A book without a cover gets a drawn one with its title and author.
+
+The page is made anew each time, as `gallery/index.html` in the workflow's data folder with the covers beside it in `gallery/covers/`, so the folder can be copied or published as it is. Covers are the ones kobold already shows in its rows, at their own size. Reviews and KOReader's "complete" are read from the reader, so connect it first; without it the page still shows what **Finish** filed.
+
 ## Demo
 
 <a href="demos/00-overview.mp4"><img src="demos/00-overview.png" width="450" alt="kobold's window after tidying the device"></a><br>
@@ -159,6 +171,7 @@ Type the name of one of these, even roughly (`upd`, `sts`, `spell`), and it is t
 | `name` | Names | the model's unsure titles and authors; ↩ accepts one |
 | `model` | Models | what each model server serves; ↩ uses that model |
 | `rnd`, `random` | Random books | ten of them |
+| `gallery`, `covers` | Cover gallery | writes one page with every cover and opens it in the browser: recently read, five stars, the library |
 | `demo`, `showcase` | Demo library | swaps your books for 25 classics on a made-up reader that show every feature; ↩ on it again brings yours back |
 | `help`, `?` | Help | the keys and filters, and all of the above as rows; type to narrow them, and ↩ on a line opens its article |
 
