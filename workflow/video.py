@@ -21,6 +21,8 @@ A scenario is one step a line:
 
 from __future__ import annotations
 
+import contextlib
+import json
 import math
 import os
 import shutil
@@ -52,6 +54,17 @@ LEAD_IN = 0.6
 TAIL = 1.5
 GRACE = 5
 
+KEYS_FROM = 'tell application "System Events"'
+GONE = "Alfred's window is gone"
+GUARD = f'{KEYS_FROM}\nif not (exists window 1 of process "Alfred") then error "{GONE}"\nend tell'
+WINDOW_CLOSED = "Alfred's window closed in the middle of a scenario, so nothing more was typed. The video of it is not complete."
+NOT_KOBOLDS = (
+    "kb and ↩ opened {}, not kobold's window, so nothing was filmed or pressed there.\n"
+    "Type kb in Alfred: it should show one row, Kobold. A list of books means the list-only build is installed as well:\n"
+    "look for two Kobold workflows in Alfred's settings and delete the one without the window."
+)
+UI = REPO / "workflow" / "kobold.alfredui" / "ui.json"
+SLACK = 2
 SYSTEM_EVENTS = 'tell application "System Events" to '
 ALFRED = 'tell application "Alfred" to '
 FRAME = SYSTEM_EVENTS + 'tell process "Alfred" to get {position, size} of front window'
@@ -236,11 +249,16 @@ def copy(text: str) -> None:
     subprocess.run(["pbcopy"], input=text, text=True, check=True)
 
 
+# keys go to whatever is in front: once Alfred's window is gone that is a terminal, and a pasted caption a command
+def guarded(script: str) -> str:
+    return f"{GUARD}\n{script}" if script.startswith(KEYS_FROM) else script
+
+
 def send(step: Step) -> None:
     if step.paste:
         copy(step.paste)
     if step.script:
-        told(step.script)
+        told(guarded(step.script))
 
 
 def play(step: Step) -> None:
@@ -255,6 +273,27 @@ def play_all(steps: list, send=send, clock=time.monotonic, sleep=time.sleep) -> 
         send(step)
         due += slot_of(step)
         sleep(max(due - clock(), 0))
+
+
+def window_size() -> tuple:
+    size = json.loads(UI.read_text(encoding="utf-8"))["window"]["size"]
+    return size["width"], size["height"]
+
+
+def is_kobolds(frame: tuple | None) -> bool:
+    return frame is not None and all(abs(found - meant) <= SLACK for found, meant in zip(frame[2:], window_size()))
+
+
+def found_instead(frame: tuple | None) -> str:
+    return f"a {frame[2]}×{frame[3]} window" if frame else "no window"
+
+
+# when kb is answered by a list of books, ↩ acts on the first of them: nothing is filmed or pressed in such a window
+def kobolds_frame() -> tuple:
+    frame = window_frame()
+    if not is_kobolds(frame):
+        raise NotFilmed(NOT_KOBOLDS.format(found_instead(frame)))
+    return frame
 
 
 def window_frame() -> tuple | None:
@@ -314,8 +353,8 @@ def shot(target: str, frame: tuple | None) -> list:
     return ["screencapture", "-x", *([region(frame)] if frame else []), target]
 
 
-def filmed(steps: list, scenario: Path) -> Path:
-    target, frame = video_of(scenario), window_frame()
+def filmed(steps: list, scenario: Path, frame: tuple) -> Path:
+    target = video_of(scenario)
     seconds = LEAD_IN + length_of(steps) + TAIL
     target.unlink(missing_ok=True)
     recorder = subprocess.Popen(recording(str(target), frame, seconds), stderr=subprocess.PIPE)
@@ -353,15 +392,20 @@ def demo_left(settings: dict) -> None:
         showcase.switch(settings)
 
 
+def closed() -> None:
+    with contextlib.suppress(subprocess.CalledProcessError):
+        send(pressed("⎋"))
+
+
 def film(scenario: Path) -> Path:
     opening, rest = acts_of(scenario.read_text(encoding="utf-8"))
     settings = workflow_settings()
     fresh_demo(settings)
     try:
         play_all(opening)
-        return filmed(rest, scenario)
+        return filmed(rest, scenario, kobolds_frame())
     finally:
-        play(pressed("⎋"))
+        closed()
         demo_left(settings)
 
 
@@ -385,7 +429,8 @@ def film_all(scenarios: list) -> None:
             print(f"filming {scenario.name}…", flush=True)
             print(f"  {film(scenario)}", flush=True)
     except subprocess.CalledProcessError as error:
-        raise SystemExit(f"{PERMISSIONS}\n{error.stderr.strip()}") from error
+        said = (error.stderr or "").strip()
+        raise SystemExit(WINDOW_CLOSED if GONE in said else f"{PERMISSIONS}\n{said}") from error
     except NotFilmed as error:
         raise SystemExit(str(error)) from error
     finally:

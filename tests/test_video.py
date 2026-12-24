@@ -312,3 +312,62 @@ def test_the_recording_is_kept_when_ffmpeg_fails(tmp_path, mocker):
     mocker.patch.object(video.shutil, "which", return_value="/opt/homebrew/bin/ffmpeg")
     mocker.patch.object(video.subprocess, "run", side_effect=video.subprocess.CalledProcessError(1, "ffmpeg"))
     assert video.lightened(recording) == recording and recording.exists(), "a failed conversion should not cost the recording"
+
+
+GONE = "Alfred's window is gone"
+
+
+def test_keys_are_only_pressed_while_alfred_has_a_window():
+    guarded = video.guarded('tell application "System Events" to key code 36').splitlines()
+    assert guarded[:3] == [
+        'tell application "System Events"',
+        f'if not (exists window 1 of process "Alfred") then error "{GONE}"',
+        "end tell",
+    ], "a key sent after Alfred closed would be typed into whatever is in front, a terminal say"
+    assert guarded[3] == 'tell application "System Events" to key code 36', "the key follows the check in the same call"
+
+
+def test_asking_alfred_itself_needs_no_window_yet():
+    asked = 'tell application "Alfred" to search "kb "'
+    assert video.guarded(asked) == asked, "the search is what brings the window up"
+
+
+def test_every_key_is_sent_guarded(mocker):
+    told = mocker.patch.object(video, "told")
+    video.send(video.steps_of("key ↩")[0])
+    assert GONE in told.call_args.args[0], "no step presses a key unchecked"
+
+
+def test_a_closed_window_ends_the_run_with_its_reason(mocker, tmp_path):
+    (tmp_path / "01-a.demo").write_text("open\nkey ↩\n")
+    gone = video.subprocess.CalledProcessError(1, "osascript", stderr=f"execution error: {GONE} (-2700)")
+    mocker.patch.object(video.sys, "platform", "darwin")
+    mocker.patch.object(video, "clipboard", return_value="")
+    mocker.patch.object(video, "copy")
+    mocker.patch.object(video, "film", side_effect=gone)
+    with pytest.raises(SystemExit, match="Alfred's window closed.*nothing more was typed"):
+        video.main([str(tmp_path)])
+
+
+def test_the_size_of_kobolds_window_is_read_from_the_bundle():
+    assert video.window_size() == (900, 640), "ui.json says how large the window opens"
+
+
+@pytest.mark.parametrize(
+    ("frame", "is_it"),
+    [((100, 200, 900, 640), True), ((100, 200, 901, 639), True), ((300, 180, 680, 420), False), (None, False)],
+    ids=["kobold's window", "a point off", "Alfred's own results", "no window"],
+)
+def test_kobolds_window_is_told_from_alfreds_results_by_its_size(frame, is_it):
+    assert video.is_kobolds(frame) == is_it, "kb answered by another workflow shows Alfred's list, where ↩ acts on a book"
+
+
+def test_filming_does_not_start_in_a_window_that_is_not_kobolds(mocker):
+    mocker.patch.object(video, "window_frame", return_value=(300, 180, 680, 420))
+    with pytest.raises(video.NotFilmed, match="(?s)680×420.*two Kobold workflows"):
+        video.kobolds_frame()
+
+
+def test_kobolds_frame_is_what_gets_filmed(mocker):
+    mocker.patch.object(video, "window_frame", return_value=(100, 200, 900, 640))
+    assert video.kobolds_frame() == (100, 200, 900, 640), "the frame asked for once is the frame filmed"
