@@ -10,6 +10,7 @@ from hoard import api
 from hoard.contract import TAGS, TRASH, Change, Outcome, Plan, Step
 
 from kobold import KIND, explain, forgetting, rules, series
+from kobold.folders import is_genre_shelf
 from kobold.genres import genre_of
 from kobold.lint import exact_duplicates, title_duplicates
 from kobold.model import Operation, Placed, Row
@@ -276,9 +277,14 @@ def book_steps(founds, ctx) -> list[Step]:
     return tidy_steps(founds, ctx, Path(device_root(ctx)))
 
 
+# an empty genre folder is a shelf: the book that left it for the nook is filed back by its name
+def is_empty_shelf(path: Path, root: Path) -> bool:
+    return path.is_dir() and is_genre_shelf(path.relative_to(root).as_posix())
+
+
 def junk_steps(ctx) -> list[Step]:
     root, nook = Path(device_root(ctx)), Path(ctx.roots_of(NOOK)[0])
-    return [junk_step(path) for path in iter_junk(root, (nook,))]
+    return [junk_step(path) for path in iter_junk(root, (nook,)) if not is_empty_shelf(path, root)]
 
 
 def lint(founds, ctx) -> Plan:

@@ -214,12 +214,21 @@ def test_scenarios_are_played_in_the_order_of_their_names(tmp_path):
     assert [path.name for path in video.scenarios_in(tmp_path)] == ["01-a.demo", "02-b.demo"], "only scenarios, in order"
 
 
-def test_a_dry_run_prints_what_would_be_sent(tmp_path, capsys):
+@pytest.mark.parametrize(
+    ("ffmpeg", "named", "why"),
+    [
+        ("/usr/local/bin/ffmpeg", "01-a.mp4", "with ffmpeg the video that stays is the lighter one"),
+        (None, "01-a.mov", "without it the recording stays as it was made"),
+    ],
+)
+def test_a_dry_run_prints_what_would_be_sent(tmp_path, capsys, mocker, ffmpeg, named, why):
+    mocker.patch("shutil.which", return_value=ffmpeg)
     (tmp_path / "01-a.demo").write_text("open\nwait 1\n")
     video.main([str(tmp_path), "--dry-run"])
     printed = capsys.readouterr().out
-    assert 'search "kb "' in printed and "01-a.mov" in printed, "a scenario can be read back before Alfred is touched"
-    assert not (tmp_path / "01-a.mov").exists(), "and nothing is recorded"
+    assert 'search "kb "' in printed, "a scenario can be read back before Alfred is touched"
+    assert f"→ {named} " in printed, why
+    assert not list(tmp_path.glob("01-a.m*")), "and nothing is recorded"
 
 
 def test_there_are_scenarios_to_play():

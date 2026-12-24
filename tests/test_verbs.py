@@ -169,6 +169,16 @@ def test_a_genre_folder_outlives_its_last_book(ctx, device):
     assert (device / DHALGREN_HOME).is_file(), "so the book should come back to the shelf it left, not to a new one"
 
 
+def trashed_by_tidying(ctx) -> list:
+    return [Path(step.before).name for step in api.plan(KIND, "", ctx) if step.verb == "trash"]
+
+
+def test_tidying_leaves_the_genre_folder_that_waits_for_its_book(ctx, device):
+    (device / "01_Fiction" / "Nobody, Left").mkdir()
+    act(ctx, "to_nook", "Dhalgren")
+    assert trashed_by_tidying(ctx) == ["Nobody, Left"], "an empty genre folder is a shelf, not junk; an empty author folder still is"
+
+
 def test_a_book_without_an_author_stays_in_the_nook(ctx, device, alfred):
     tag(ctx, "Nameless", "fiction/sci-fi")
     assert act(ctx, "done", "Nameless") == "Finish: nothing to do", "a book without an author has no home yet"

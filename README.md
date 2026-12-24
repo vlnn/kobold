@@ -229,7 +229,7 @@ and it is in `01_Fiction/02_Sci-Fi/Delany, Samuel R./`. A nook book without a ge
 
 - every vault book with a genre and an author moves to its home, `genre / Author / Series / canonical name`. The nook is never touched: books there are being read. A card does not tell `ANDERSON, POUL` from `Anderson, Poul`, so two such spellings are one folder: it takes the spelling most of its books ask for, and a single book fixed or finished alone joins the folder as it stands;
 - of several copies of a title the best stays (the nook copy, then complete, in a genre folder, epub > fb2 > mobi > azw3 > azw > pdf > djvu, newest, largest) and the rest go to `_dups/` inside the trash, mirroring their path;
-- identical copies and files that are not books (`FSCK*`, `.zip`, `.txt`, empty folders) go to the trash, mirroring their path. Junk is only swept from **Tidy the device**, never from a book's menu.
+- identical copies and files that are not books (`FSCK*`, `.zip`, `.txt`, empty folders) go to the trash, mirroring their path. Junk is only swept from **Tidy the device**, never from a book's menu. An empty genre folder is not junk: it stays when its last book goes to the nook, so **Finish** files the book back into `01_Fiction/03_Mystery` and not into a new `01_Fiction/mystery`, and one you made by hand waits for its first book. It goes when its last book is filed elsewhere or removed.
 
 The trash is `.hoard-trash/` at the device root: hidden, so the Kobo and KOReader stop listing what went there at once, and still on the card, so **Undo** brings it back. When nothing is left to fix, **Tidy the device** shows **Empty the trash** with what it holds; that is the only step that cannot be undone. In Finder, ⌘⇧. shows hidden folders if you would rather look first. `uv run python -m hoard kobold plan` prints the steps from a terminal without moving anything.
 
@@ -272,6 +272,7 @@ Nook/
 - One book of a series comes to the nook like any other. When a second one comes, the two share a folder named after the series, as in the vault; the first moves into it with its reading progress, and one **Undo** takes the folder apart again.
 - **Series to the nook**, in the menu of any book of a series, brings every book of it that is not there yet; the entry says how many. Two files of one volume count once.
 - **Finish** on a book of a series opens the menu of the next one by its number, when that is not in the nook: ↩ brings it, ← returns to the search.
+- A finished book goes to its series folder in the vault while the rest of the series is still in the nook: the books being read count, as they do for **Tidy the device**.
 - A series is one writer's: books of two writers that share a series name, *Collected Works* or a publisher's series, are not taken for one series.
 - A folder you made in the nook yourself is left alone. Its books are nook books, nothing moves them out, and a series joins the folder one of its books already lies in. A series folder goes when its last book is finished.
 

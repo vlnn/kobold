@@ -360,9 +360,17 @@ def converted(source: Path, target: Path) -> bool:
     return target.is_file() and target.stat().st_size > 0
 
 
+def can_lighten() -> bool:
+    return bool(shutil.which("ffmpeg"))
+
+
+def kept_of(scenario: Path) -> Path:
+    return scenario.with_suffix(LIGHT if can_lighten() else VIDEO)
+
+
 def lightened(recording: Path) -> Path:
     target = recording.with_suffix(LIGHT)
-    if not shutil.which("ffmpeg") or not converted(recording, target):
+    if not can_lighten() or not converted(recording, target):
         return recording
     recording.unlink()
     return target
@@ -436,7 +444,7 @@ def described(step: Step) -> str:
 
 def preview(scenario: Path) -> None:
     opening, rest = acts_of(scenario.read_text(encoding="utf-8"))
-    print(f"{scenario.name} → {video_of(scenario).name} · about {length_of(rest) + LEAD_IN + TAIL:.0f} s")
+    print(f"{scenario.name} → {kept_of(scenario).name} · about {length_of(rest) + LEAD_IN + TAIL:.0f} s")
     print("\n".join(described(step) for step in [*opening, *rest]))
 
 
