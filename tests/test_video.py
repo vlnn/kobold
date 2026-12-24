@@ -193,7 +193,7 @@ class Recorder:
 
     def communicate(self, input=None, timeout=None):  # noqa: A002  subprocess.Popen names it so
         self.asked.append("key" if input else "wait")
-        if len(self.asked) < self.ends_after:
+        if sum(ask in ("key", "wait") for ask in self.asked) < self.ends_after:
             raise video.subprocess.TimeoutExpired("screencapture", timeout)
         return b"", self.said
 
