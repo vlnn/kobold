@@ -448,9 +448,13 @@ TOPICS = (
             "the cover of its Standard Ebooks edition. One has no cover, for the cover search to find. They live in the workflow's "
             "data folder with an index of their own, and are made anew each time, so whatever you do to them is gone when you go back.",
             "While the demo is on, the footer says demo library on its right.",
+            "⌘L writes a caption, as Large Type does in Alfred: a sheet opens with a line to type, in large letters, what you are "
+            "about to show. ↩ puts it in a band under the list, where it stays while you work and when the window is opened again; "
+            "⌘L and an empty line takes it off, and so does leaving the demo. Outside the demo ⌘L only says where captions live.",
         ),
         (
             ("demo ↩", "into the demo library, or back to your own"),
+            ("⌘L", "in the demo: write a caption for what you are showing, in large letters under the list"),
             ("wells +library -vault -nook", "in the demo: the Wells the reader lacks"),
             ("tidy ↩", "in the demo: five steps to try Apply and Undo on"),
         ),
