@@ -25,6 +25,9 @@ def names(typed: str) -> list:
         ("rnd", ["rnd"]),
         ("rand", ["rnd"]),
         ("hlp", ["help"]),
+        ("demo", ["demo"]),
+        ("dem", ["demo"]),
+        ("showcase", ["demo"]),
         ("?", ["help"]),
         ("up", []),
         ("date", []),
@@ -45,6 +48,11 @@ def test_an_action_row_opens_its_list(shelved):
 def test_an_action_that_needs_no_list_is_hoards_own_row(shelved, typed, verb):
     (row,) = actions.rows(typed, shelved)
     assert isinstance(row, Head) and row.verb == verb, f"{typed!r} should offer the row that runs on ↩"
+
+
+def test_the_demo_row_switches_on_return(shelved):
+    (row,) = actions.rows("demo", shelved)
+    assert (row.name, row.verb, row.complete) == ("go:demo", "demo", ""), "↩ on the row should switch, with no list to open"
 
 
 def test_an_action_among_other_words_is_only_a_word(shelved):

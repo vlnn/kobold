@@ -22,6 +22,7 @@ from kobold import (
     coverpick,
     covers,
     dashboard,
+    demo,
     guide,
     home,
     latest,
@@ -30,6 +31,7 @@ from kobold import (
     opened,
     scope,
     selection,
+    showcase,
     sourcepick,
     views,
 )
@@ -414,7 +416,7 @@ def search(typed: str = "", view: str = views.SEARCH, ctx=None, module: str | No
     # only a tick stops the pulse: a search cannot tell that a job was started a moment ago
     document = {**redrawn(items, spot, picked, ctx), **beating(items)}
     left = {} if spot.view == view else hinted(spot.view)
-    document["update"]["ids"].update(status=quiet(heading(spot.view, ctx) or more_than_shown(items)), **left)
+    document["update"]["ids"].update(status=quiet(heading(spot.view, ctx) or more_than_shown(items) or demo.sign()), **left)
     return document
 
 
@@ -630,6 +632,10 @@ def ask_the_help(row: Head, spot: Spot, ctx) -> dict:
     return moved(Spot("", views.ANSWER, *came_from(spot)), spot, "", ctx)
 
 
+def switched(spot: Spot, ctx) -> dict:
+    return moved(Spot(), spot, showcase.switch(), ctx)
+
+
 def act(
     key: str = DEFAULT, typed: str = "", uid: str = "", view: str = views.SEARCH, back: str = "", backview: str = views.SEARCH, ctx=None
 ) -> dict:
@@ -647,6 +653,8 @@ def act(
         return read(row, spot, ctx) if key == DEFAULT else {}
     if isinstance(row, Head) and row.verb == asking.ASK:
         return ask_the_help(row, spot, ctx) if key == DEFAULT else {}
+    if isinstance(row, Head) and row.verb == showcase.SWITCH:
+        return switched(spot, ctx) if key == DEFAULT else {}
     if isinstance(row, Head) and row.complete and key == DEFAULT:
         return moved(Spot(view=row.complete), spot, "", ctx)
     verb = as_it_stands(verb_for(row, key), row, ctx) if row else None
