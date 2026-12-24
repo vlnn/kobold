@@ -12,7 +12,7 @@ You do not sort the library. You keep three places and let the tool move books b
 
 - the **library** — the one folder your books are kept in. Kobold reads it, and files into it what arrives in the folders you let feed it, Downloads say.
 - the **vault** — the folder tree on your e-reader (or the folder that syncs with it): `genre / Author, Name / Series / Author - Title (Year).epub`. Kobold keeps it tidy.
-- the **nook** — one folder on the e-reader with the handful of books you are reading right now. Nobody reads more than a few books at once; the nook is where they wait.
+- the **nook** — one folder on the e-reader with the handful of books you are reading right now. Nobody reads more than a few books at once; the nook is where they wait. Two books of one series share a folder there.
 
 Everything else is search. Type `kb` in Alfred, see the books you opened and added last across all three places with their covers; press ↩ on one, pick **To the nook** from its menu, and it comes to the nook — copied from the library, or moved out of the vault. Read it. Then ↩ on it again, **Finish**, and it is filed into the vault under its genre and author.
 
@@ -114,7 +114,8 @@ A book that exists in several places is one row, shown at its nearest place: noo
 | --- | --- | --- |
 | **Open** | opens it | — |
 | **To the nook** | copies it from the library, or moves it out of the vault | every book that is not in the nook |
-| **Finish** | files a nook book into the vault, or asks its genre first | every nook book that has a genre and an author |
+| **Finish** | files a nook book into the vault, or asks its genre first; for a book of a series, the menu of the next one opens | every nook book that has a genre and an author |
+| **Series to the nook** | every book of its series that is not in the nook yet | — |
 | **Genre…** | the genre picker | **Tag all N without a genre…**, **Genre for all N…**, **Accept N suggested genres** |
 | **Fix** | moves a vault book to its home under its canonical name | the same for every vault book found, copies of a title among them sorted out |
 | **Stamp** | writes its genre into the epub or fb2 | every tagged device book |
@@ -254,6 +255,25 @@ Only genres you set are searchable; a folder genre is not, so `kb sci-fi` finds 
 ### Suggested genres
 
 Most books say what they are, in `dc:subject` lines or fb2 `<genre>` codes, and every update proposes a genre for each book that has none: `fiction/sci-fi?` on its row, first in the picker, and ⌘⇧↩ · **Accept N suggested genres** takes them all. Proposals come from the shelf a book left, from your own picks, and from a built-in table; **Finish** writes the genre into the file so KOReader's genre menu sees it. [docs/genres.md](docs/genres.md) has the rules and the percentages.
+
+## A series in the nook
+
+```
+kb towers
+   ↩ on Out of the Dead City · Series to the nook    To the nook: 3 books
+
+Nook/
+  Fall of the Towers/
+    Delany, Samuel R. - Out of the Dead City (Fall of the Towers 01) (1963).epub
+    Delany, Samuel R. - The Towers of Toron (Fall of the Towers 02) (1964).epub
+    Delany, Samuel R. - City of a Thousand Suns (Fall of the Towers 03) (1965).epub
+```
+
+- One book of a series comes to the nook like any other. When a second one comes, the two share a folder named after the series, as in the vault; the first moves into it with its reading progress, and one **Undo** takes the folder apart again.
+- **Series to the nook**, in the menu of any book of a series, brings every book of it that is not there yet; the entry says how many. Two files of one volume count once.
+- **Finish** on a book of a series opens the menu of the next one by its number, when that is not in the nook: ↩ brings it, ← returns to the search.
+- A series is one writer's: books of two writers that share a series name, *Collected Works* or a publisher's series, are not taken for one series.
+- A folder you made in the nook yourself is left alone. Its books are nook books, nothing moves them out, and a series joins the folder one of its books already lies in. A series folder goes when its last book is finished.
 
 ## One name per writer, one name per genre
 

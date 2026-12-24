@@ -53,6 +53,7 @@ LABELS = {
     "open": "Open",
     "reveal": "Reveal in Finder",
     "to_nook": "To the nook",
+    "series": "Series to the nook",
     "done": "Finish",
     "remove": "Remove",
     "stamp": "Stamp",
@@ -85,6 +86,7 @@ LABELS = {
 DO_SYMBOLS = {
     "open": "book",
     "to_nook": "arrow.down.circle",
+    "series": "books.vertical",
     "done": "checkmark.circle",
     "pick": "tag",
     "fix": "wand.and.stars",
