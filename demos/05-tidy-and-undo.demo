@@ -3,10 +3,6 @@ open
 caption Tidying the device
 type tidy
 key ↩
-wait 4
-clear
-type tidy
-key ↩
 wait 5
 key ↓ ↓ ↓
 wait 2

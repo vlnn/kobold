@@ -18,6 +18,8 @@ Everything else is search. Type `kb` in Alfred, see the books you opened and add
 
 ## Demo
 
+Seven short videos sit beside the sections they belong to: a still of the window, and a click plays it. They were filmed in the [demo library](#demo-library) by `make video`, which plays the scenarios in `demos/` against the real Alfred.
+
 ```
 kb delany epub            →  Dhalgren   vault · Samuel R. Delany · 1975 · EPUB 1.2 MB   ↩ opens its menu
 kb heinlein +library -vault -nook
@@ -65,6 +67,9 @@ The list searches when you pause typing. → and a double-click act as ↩ does.
 
 ## Search
 
+<a href="demos/01-home-and-search.mp4"><img src="demos/01-home-and-search.png" width="450" alt="kobold's window listing the copies of Dracula as one row"></a><br>
+<sub>▶ home, a search by words, filters by place</sub>
+
 Every word you type must match, by prefix, the title, the authors, the series, the year, the format or a genre you set. Case and diacritics are ignored.
 
 ```
@@ -96,6 +101,9 @@ A filter may be cut short while it names only one (`+lib`, `+u`), and a click on
 A book that exists in several places is one row, shown at its nearest place: nook, then vault, then library. The subtitle starts with the book's genre, the one you set or else the one its vault folder gives it, then says where it is and where else it is: `fiction/sci-fi · vault +library · Samuel R. Delany · 1975 · EPUB 1.2 MB`. A nook book also says how far KOReader got, `nook · 73%` with a bar under it, or `finished` or `abandoned` once you closed it that way; the progress is the one the last update saw. The icon is the cover embedded in an epub or fb2. Lists show the first 40 matches, so add a word if what you want isn't there.
 
 ## The menu
+
+<a href="demos/03-what-the-reader-lacks.mp4"><img src="demos/03-what-the-reader-lacks.png" width="450" alt="kobold's window listing the nook books that still wait for a genre"></a><br>
+<sub>▶ one action for every book a search found</sub>
 
 ↩ on a book lists what can be done with it, in the window's own list as Alfred lists actions: the usual thing first and selected, so ↩ ↩ does it; ↑ ↓ and ↩ pick another, typing narrows the entries, ← goes back. ⌘⇧↩ lists the same for **every book the search found**, not only the 40 shown; so does **Every book found…**, the last entry of a book's own menu. An entry is there only when it fits.
 
@@ -190,6 +198,9 @@ The pull writes into the library folder, so do not let folders feed a library an
 
 ## Walkthrough 1: read a book
 
+<a href="demos/02-read-a-book.mp4"><img src="demos/02-read-a-book.png" width="450" alt="kobold's window showing Pride and Prejudice in the vault"></a><br>
+<sub>▶ a library book to the nook, then a finished one into the vault</sub>
+
 ```
 kb dhalgren              Dhalgren   library · Samuel R. Delany · 1975 · EPUB 1.2 MB
    ↩ ↩                   To the nook: Dhalgren
@@ -207,6 +218,9 @@ and it is in `01_Fiction/02_Sci-Fi/Delany, Samuel R./`. A nook book without a ge
 
 ## Walkthrough 2: tidy the vault
 
+<a href="demos/05-tidy-and-undo.mp4"><img src="demos/05-tidy-and-undo.png" width="450" alt="kobold's window listing the steps of the tidy plan"></a><br>
+<sub>▶ the tidy plan, applied and undone</sub>
+
 **Fix** in a book's menu moves that book to its home; ⌘⇧↩ · **Fix places and names** does it for the books a search found. For the whole device type `tidy` and ↩ **Tidy the device**: it lists what tidying would do, one row per step with its reason — `Delany, Samuel R - Dhalgren (1975).epub · relocate + rename · from dhalgren.epub` — under **Apply N**. ↩ on that row runs them all; ↩ on one row runs that step alone; words typed there narrow the list to matching books. The steps:
 
 - every vault book with a genre and an author moves to its home, `genre / Author / Series / canonical name`. The nook is never touched: books there are being read. A card does not tell `ANDERSON, POUL` from `Anderson, Poul`, so two such spellings are one folder: it takes the spelling most of its books ask for, and a single book fixed or finished alone joins the folder as it stands;
@@ -220,6 +234,9 @@ The trash is `.hoard-trash/` at the device root: hidden, so the Kobo and KOReade
 Every batch, from a fix, a finish, an import, a removal or a genre, is one entry in the journal, and **Undo** (type `undo`) reverses the most recent one; undoing an import deletes the copy, the library still has the book. When a move finds a byte-identical file already at the destination, the redundant source is removed instead of moved; undo restores it from the kept copy. Folders left empty are pruned, and case-only and accent-only renames happen in place.
 
 ## Walkthrough 3: genres
+
+<a href="demos/04-genres.mp4"><img src="demos/04-genres.png" width="450" alt="kobold's window showing a book tagged by hand"></a><br>
+<sub>▶ suggested genres accepted at once, a search by genre, a genre picked by hand</sub>
 
 Genres are how the vault is laid out: the first two folder levels with their order prefixes stripped (`01_Fiction/02_Sci-Fi_Fantasy/…` → `fiction/sci-fi_fantasy`). A vault book has the genre of its folder until you give it one.
 
@@ -237,9 +254,15 @@ Most books say what they are, in `dc:subject` lines or fb2 `<genre>` codes, and 
 
 ## One name per writer, one name per genre
 
+<a href="demos/06-spellings.mp4"><img src="demos/06-spellings.png" width="450" alt="kobold's window finding one writer under two scripts"></a><br>
+<sub>▶ one spelling per writer, and a writer in two scripts</sub>
+
 Libraries spell the same writer several ways (`Samuel R. Delany`, `Delany, Samuel R.`, `S. R. Delany`) and genres drift the same way. Every update finds such spellings, applies the safe merges on its own (case, order, accents, `ё`/`е`) and leaves the rest under **Spellings** for **Accept N**; a writer spelled in two scripts (`Zelazny, Roger ↔ Желязни, Роджер`) is offered as a link, so either name finds every edition while each book keeps its own. No model is needed. [docs/spellings.md](docs/spellings.md) says what merges, what waits, what links and what never does.
 
 ## Books like this
+
+<a href="demos/07-more-like-it-and-stats.mp4"><img src="demos/07-more-like-it-and-stats.png" width="450" alt="kobold's window showing the stats of the library"></a><br>
+<sub>▶ the neighbours of a book, and the stats</sub>
 
 ⌃↩ on a book, or **More like it** in its menu, lists the books that read most like it, by authors, series, genre, decade and shared vocabulary. No model is needed. [docs/likeness.md](docs/likeness.md).
 
