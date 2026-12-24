@@ -30,11 +30,12 @@ from kobold import (
     opened,
     scope,
     selection,
+    series,
     sourcepick,
     views,
 )
 from kobold.facts import WINDOW_KIND, unpacked
-from kobold.menus import ALL, COPY, COVER, EVERY, EXPLAIN, FIX, LOOK, ONE, OPENING, PICK
+from kobold.menus import ALL, COPY, COVER, EVERY, EXPLAIN, FIX, LOOK, ONE, OPENING, PICK, SERIES
 from kobold.pane import pane_of
 from kobold.query import FILTERS, UNTAGGED, Query, filters_of, is_bare, is_narrowed, parsed, signs, toggled, words_of
 from kobold.views import Spot
@@ -70,6 +71,10 @@ ASKED_BY_A_KEY = ("act", "menu", "typed")
 OPENERS = {"tag": PICK, "like": "like", views.COVER: COVER, views.SOURCES: EXPLAIN}
 FOR_ONE = "Actions for: {}"
 FOR_EVERY = "Actions for every book found · {}"
+BRING = "to_nook"
+FINISH = "done"
+NOTHING_DONE = "nothing to do"
+NEXT = "{} · next in {}"
 
 
 def is_total(row) -> bool:
@@ -176,18 +181,22 @@ def offered_for_all(query: Query, ctx) -> tuple:
     return menus.for_all(query, selection.census(query, ctx), genre_heads(query, ctx))
 
 
-def offered_for(book, lead: str) -> tuple:
+def series_coming(book: Item, ctx) -> tuple:
+    return tuple(series.to_bring(api.settings(KIND, ctx), book.id)) if facts_of(book).get("series") else ()
+
+
+def offered_for(book, lead: str, ctx) -> tuple:
     if book is None:
         return (menus.GONE,)
     if absent.is_marked(lead):
         return menus.for_removed(book, absent.unmarked(lead))
-    return menus.for_book(book._replace(verb=lead or book.verb), facts_of(book))
+    return menus.for_book(book._replace(verb=lead or book.verb), facts_of(book), series_coming(book, ctx))
 
 
 def offered_by(view: str, ctx) -> tuple:
     if views.takes_all(view):
         return offered_for_all(parsed(views.searched(view)), ctx)
-    return offered_for(selection.book(views.book_of(view), ctx), views.lead_of(view))
+    return offered_for(selection.book(views.book_of(view), ctx), views.lead_of(view), ctx)
 
 
 def shown_rows(items: Items) -> list:
@@ -568,10 +577,34 @@ def previewed(row) -> None:
         subprocess.Popen(["qlmanage", "-p", locator], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
+def series_brought(book: Item, spot: Spot, ctx) -> dict:
+    coming = [volume.id for volume in series_coming(book, ctx)]
+    return finished(BRING, acted(KIND, BRING, coming, ctx), book, spot, ctx) if coming else {}
+
+
+def was_finished(verb: str, outcome: tuple) -> bool:
+    message, then = outcome
+    return verb == FINISH and not then and not message.endswith(NOTHING_DONE)
+
+
+def next_to_read(verb: str, outcome: tuple, book: Item, ctx):
+    return series.following(api.settings(KIND, ctx), book.id) if was_finished(verb, outcome) else None
+
+
+# a finished book of a series opens the menu of the next one, where ↩ brings it and ← declines
+def next_offered(following, message: str, spot: Spot, ctx) -> dict:
+    there, book = search_behind(spot), selection.book(following.id, ctx)
+    if book is None:
+        return {}
+    return moved(Spot("", menu_of(book, ctx), there.typed, there.view), spot, NEXT.format(message, following.name), ctx)
+
+
 def done_to_book(verb: str, spot: Spot, ctx) -> dict:
     book = selection.book(views.book_of(spot.view), ctx)
     if book is None:
         return {}
+    if verb == SERIES:
+        return series_brought(book, spot, ctx)
     if verb == COPY:
         return copied(book.locator or "", spot, ctx)
     if verb == COVER:
@@ -582,7 +615,9 @@ def done_to_book(verb: str, spot: Spot, ctx) -> dict:
         previewed(book)
         return moved(next_spot(spot, None), spot, "", ctx)
     verb = as_it_stands(verb, book, ctx)
-    return finished(verb, for_one(verb, book, ctx), book, spot, ctx)
+    outcome = for_one(verb, book, ctx)
+    following = next_to_read(verb, outcome, book, ctx)
+    return (next_offered(following, outcome[0], spot, ctx) if following else {}) or finished(verb, outcome, book, spot, ctx)
 
 
 def picked(entry: Head, spot: Spot, ctx) -> dict:
@@ -674,6 +709,10 @@ def opened_menu(view: str, spot: Spot, ctx) -> dict:
     return moved(Spot("", view, *opened_from(spot, opens=True)), spot, "", ctx)
 
 
+def menu_of(book: Item, ctx) -> str:
+    return views.menu_for(book.id, absent.marked(as_it_stands(book.verb, book, ctx), book.verb))
+
+
 def menu_for_all(spot: Spot, ctx) -> dict:
     query = parsed(spot.typed)
     if not takes_filters(spot.view) or is_bare(query):
@@ -690,11 +729,7 @@ def menu(
     if scope == ALL:
         return menu_for_all(spot, ctx)
     row = chosen(spot, uid, ctx)
-    return (
-        opened_menu(views.menu_for(row.id, absent.marked(as_it_stands(row.verb, row, ctx), row.verb)), spot, ctx)
-        if facts_of(row)
-        else act(DEFAULT, typed, uid, view, back, backview, ctx)
-    )
+    return opened_menu(menu_of(row, ctx), spot, ctx) if facts_of(row) else act(DEFAULT, typed, uid, view, back, backview, ctx)
 
 
 def rewrites_the_field(document: dict) -> bool:

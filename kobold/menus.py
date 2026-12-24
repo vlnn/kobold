@@ -11,7 +11,8 @@ DO = "do"
 LOOK, FIX, PICK, COPY, EVERY = "look", "fix", "pick", "copy", "every"
 COVER = "cover"
 EXPLAIN = "explain"
-ORDER = ("open", "to_nook", "done", PICK, FIX, "stamp", COVER, "explain", "remove", "like", "reveal", LOOK, COPY)
+SERIES = "series"
+ORDER = ("open", "to_nook", "done", SERIES, PICK, FIX, "stamp", COVER, "explain", "remove", "like", "reveal", LOOK, COPY)
 LABELS = {
     **cells.LABELS,
     PICK: "Genre…",
@@ -44,9 +45,10 @@ def entry(verb: str, title: str, note: str, arg: str) -> Head:
     return Head(f"{DO}:{verb}:{arg}", title, note, verb=verb, arg=arg)
 
 
-def offered(item: Item, facts: dict) -> list:
+def offered(item: Item, facts: dict, coming: tuple = ()) -> list:
     handed = {mod.verb for mod in item.mods}
     can = handed | set(facts.get("can", ())) | ({LOOK} if "open" in handed else set()) | ({COPY} if item.locator else set())
+    can |= {SERIES} if coming else set()
     return [item.verb, *(verb for verb in ORDER if verb in can and verb != item.verb)]
 
 
@@ -57,16 +59,25 @@ def own_entry(verb: str, item: Item) -> Head:
     return entry(verb, LABELS.get(verb, verb), cells.joined(item.title, KEYS.get(verb, "")), item.id)
 
 
-def for_book(item: Item, facts: dict) -> tuple:
-    return (*(own_entry(verb, item) for verb in offered(item, facts)), FOR_EVERY)
+def counted_books(count: int) -> str:
+    return f"{count} book" if count == 1 else f"{count} books"
+
+
+def series_entry(item: Item, coming: tuple) -> Head:
+    return entry(SERIES, LABELS[SERIES], f"{counted_books(len(coming))} of {coming[0].name}", item.id)
+
+
+def entry_for(verb: str, item: Item, coming: tuple) -> Head:
+    return series_entry(item, coming) if verb == SERIES else own_entry(verb, item)
+
+
+# coming: the books of the item's series that would come to the nook with it, when there are others than itself
+def for_book(item: Item, facts: dict, coming: tuple = ()) -> tuple:
+    return (*(entry_for(verb, item, coming) for verb in offered(item, facts, coming)), FOR_EVERY)
 
 
 def for_removed(item: Item, lead: str) -> tuple:
     return (*(own_entry(verb, item) for verb in (lead, PICK, "like")), FOR_EVERY)
-
-
-def counted_books(count: int) -> str:
-    return f"{count} book" if count == 1 else f"{count} books"
 
 
 def of_found(count: int, counted) -> str:

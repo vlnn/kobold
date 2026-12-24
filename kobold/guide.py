@@ -111,7 +111,8 @@ TOPICS = (
         (
             "↩ lists what can be done with the book, the usual thing first and selected, so ↩ ↩ does it. "
             "↑ ↓ pick another, typing narrows the entries, ← goes back. → is ↩, and so is a double-click.",
-            "The entries, in their order: Open, To the nook, Finish, Genre…, Fix its place and name, Stamp its genre into the file, "
+            "The entries, in their order: Open, To the nook, Finish, Series to the nook, Genre…, Fix its place and name, "
+            "Stamp its genre into the file, "
             "Cover…, Dictionary…, Remove, More like it, Reveal in Finder, Quick Look, Copy its path, and last Every book found…, "
             "which is ⌘⇧↩.",
             "An entry is there only when it fits. To the nook is for a book that is not there; Finish and Dictionary… for a nook book; "
@@ -299,6 +300,25 @@ TOPICS = (
         (
             ("dhalgren ⌃↩", "the neighbours of Dhalgren"),
             ("like ↩", "More like the last book"),
+        ),
+    ),
+    Topic(
+        "Series in the nook",
+        "two books of a series share a folder there · Series to the nook brings the rest · Finish offers the next one",
+        (
+            "A book of a series comes to the nook like any other. When a second book of the series comes, the two share a folder "
+            "named after the series, as they do in the vault, and the first one moves into it with its reading progress. "
+            "Undo takes the folder apart again.",
+            "Series to the nook, in the menu of any book of a series, brings every book of it that is not in the nook yet "
+            "and can be reached. The entry says how many would come.",
+            "Finish on a book of a series opens the menu of the next one by its number, when that book is not in the nook: "
+            "↩ brings it, ← declines and returns to the search.",
+            "A folder you made in the nook yourself is left alone. Its books are nook books, nothing moves them out, "
+            "and a series joins the folder one of its books already lies in. A series folder goes when its last book is finished.",
+        ),
+        (
+            ("towers ↩ ser ↩", "Series to the nook: every book of that series that is not there yet"),
+            ("+nook ↩ fin ↩ ↩", "Finish, and ↩ in the menu that opens brings the next of its series"),
         ),
     ),
     Topic(

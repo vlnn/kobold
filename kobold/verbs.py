@@ -9,11 +9,11 @@ from pathlib import Path, PurePosixPath
 from hoard import api
 from hoard.contract import TAGS, TRASH, Change, Outcome, Plan, Step
 
-from kobold import KIND, explain, forgetting, rules
+from kobold import KIND, explain, forgetting, rules, series
 from kobold.genres import genre_of
 from kobold.lint import exact_duplicates, title_duplicates
 from kobold.model import Operation, Placed, Row
-from kobold.naming import canonical_name, destination, known_authors, shelves
+from kobold.naming import canonical_name, destination, fat_safe, known_authors, series_folder_name, shelves
 from kobold.paths import beneath, nfc
 from kobold.places import (
     DEVICE,
@@ -22,6 +22,7 @@ from kobold.places import (
     VAULT,
     device_sightings,
     has_genre,
+    is_gone,
     is_lost,
     is_still_in_nook,
     is_unfinished,
@@ -40,18 +41,13 @@ def reachable(found, place: str) -> str | None:
     return next((s.locator for s in found.sightings if s.storage == place and s.reachable and s.locator), None)
 
 
-def split_series(label: str) -> tuple[str, str]:
-    series, _, index = label.rpartition(" #")
-    return (series, index) if series else (label, "")
-
-
 def book_row(entity, locator: str) -> Row:
     authors, series_label, year, _ = entity.fields
-    series, index = split_series(series_label)
+    name, index = series.parts(series_label)
     return Row(
         title=entity.title,
         authors=authors,
-        series=series,
+        series=name,
         series_index=index,
         format=book_format(Path(locator)),
         partial=locator.endswith(PARTIAL_SUFFIX),
@@ -73,18 +69,72 @@ def carried_out(steps: list[Step], ctx) -> list[Change]:
     return api.carry_out(KIND, steps, ctx)
 
 
-def nook_target(found, locator: str, ctx, authors: frozenset) -> str:
-    return os.path.join(ctx.roots_of(NOOK)[0], canonical_name(row_of(found, locator), authors))
-
-
-def bringing(found, ctx, authors: frozenset) -> Step | None:
+def source_of(found) -> tuple | None:
     if is_still_in_nook(found):
         return None
     if vault := reachable(found, VAULT):
-        return Step("move", found.entity.id, vault, nook_target(found, vault, ctx, authors), "to the nook")
+        return "move", vault
     if library := reachable(found, LIBRARY):
-        return Step("copy", found.entity.id, library, nook_target(found, library, ctx, authors), "to the nook")
+        return "copy", library
     return None
+
+
+def series_of(found) -> tuple:
+    authors, label = found.entity.fields[:2]
+    return series.kin(authors, series.parts(label)[0])
+
+
+def lies_loose(path: str, nook: str) -> bool:
+    return os.path.dirname(path) == nook
+
+
+def folder_it_left(found, nook: str) -> str:
+    left = (os.path.dirname(s.locator) for s in found.sightings if s.storage == NOOK and is_gone(s))
+    return next((folder for folder in left if folder != nook and os.path.isdir(folder)), "")
+
+
+def folder_of_its_series(mates: list, nook: str) -> str:
+    return next((os.path.dirname(mate.nook_path) for mate in mates if not lies_loose(mate.nook_path, nook)), "")
+
+
+# as in the vault, a series has a folder once there are two books of it; a book that is alone lies loose
+def nook_folder(found, row: Row, mates: list, arriving: Counter, nook: str) -> str:
+    if left := folder_it_left(found, nook):
+        return left
+    if stands := folder_of_its_series(mates, nook):
+        return stands
+    together = bool(mates) or arriving[series_of(found)] > 1
+    return os.path.join(nook, fat_safe(series_folder_name(row.series))) if row.series and together else nook
+
+
+def stands_in_nook(mate, book: str) -> bool:
+    return mate.id != book and bool(mate.nook_path) and os.path.exists(mate.nook_path)
+
+
+def nook_mates(found, shelf: list) -> list:
+    authors, label = found.entity.fields[:2]
+    return [mate for mate in series.mates(shelf, authors, series.parts(label)[0]) if stands_in_nook(mate, found.entity.id)]
+
+
+def beside_its_series(mate, folder: str) -> Step:
+    return Step("move", mate.id, mate.nook_path, os.path.join(folder, os.path.basename(mate.nook_path)), "beside its series")
+
+
+def gathered_in(mates: list, folder: str, nook: str) -> list[Step]:
+    return [beside_its_series(mate, folder) for mate in mates if folder != nook and lies_loose(mate.nook_path, nook)]
+
+
+def bringing(found, ctx, authors: frozenset, arriving: Counter, shelf: list) -> list[Step]:
+    verb, source = source_of(found)
+    nook, mates = ctx.roots_of(NOOK)[0], nook_mates(found, shelf)
+    row = row_of(found, source)
+    folder = nook_folder(found, row, mates, arriving, nook)
+    arrival = Step(verb, found.entity.id, source, os.path.join(folder, canonical_name(row, authors)), "to the nook")
+    return [arrival, *gathered_in(mates, folder, nook)]
+
+
+def unrepeated(steps: list[Step]) -> list[Step]:
+    return list({(step.id, step.before): step for step in steps}.values())
 
 
 def picker_for(founds) -> str | None:
@@ -102,11 +152,13 @@ def leaving_shelf(founds, ctx) -> None:
 
 def to_nook(founds, ctx) -> Outcome:
     authors = frozenset(known_authors(vault_folders(ctx)))
-    steps = {found.entity.id: step for found in founds if (step := bringing(found, ctx, authors))}
-    brought = [found for found in founds if found.entity.id in steps]
+    brought = [found for found in founds if source_of(found)]
+    arriving = Counter(series_of(found) for found in brought)
+    shelf = series.volumes(ctx) if any(arriving) else []
+    steps = {found.entity.id: bringing(found, ctx, authors, arriving, shelf) for found in brought}
     leaving_shelf(brought, ctx)
-    changes = carried_out(list(steps.values()), ctx)
-    explain.on_arrival([(found, steps[found.entity.id].after) for found in brought], ctx)
+    changes = carried_out(unrepeated([step for taken in steps.values() for step in taken]), ctx)
+    explain.on_arrival([(found, steps[found.entity.id][0].after) for found in brought], ctx)
     return Outcome(changes, picker_for([found for found in brought if not found.on(VAULT)]))
 
 
