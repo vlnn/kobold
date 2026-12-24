@@ -18,7 +18,10 @@ Everything else is search. Type `kb` in Alfred, see the books you opened and add
 
 ## Demo
 
-Seven short videos sit beside the sections they belong to: a still of the window, and a click plays it. They were filmed in the [demo library](#demo-library) by `make video`, which plays the scenarios in `demos/` against the real Alfred.
+<a href="demos/00-overview.mp4"><img src="demos/00-overview.png" width="450" alt="kobold's window after tidying the device"></a><br>
+<sub>▶ the whole loop: what the reader lacks goes to the nook, a finished book into the vault, the device tidied</sub>
+
+Seven more short videos sit beside the sections they belong to: a still of the window, and a click plays it. They were filmed in the [demo library](#demo-library) by `make video`, which plays the scenarios in `demos/` against the real Alfred.
 
 ```
 kb delany epub            →  Dhalgren   vault · Samuel R. Delany · 1975 · EPUB 1.2 MB   ↩ opens its menu
