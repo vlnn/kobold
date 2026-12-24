@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -18,6 +19,7 @@ from kobold import (
     actions,
     asking,
     callings,
+    caption,
     cells,
     coverpick,
     covers,
@@ -72,6 +74,9 @@ ASKED_BY_A_KEY = ("act", "menu", "typed")
 OPENERS = {"tag": PICK, "like": "like", views.COVER: COVER, views.SOURCES: EXPLAIN}
 FOR_ONE = "Actions for: {}"
 FOR_EVERY = "Actions for every book found · {}"
+CAPTIONS_ARE_FOR_THE_DEMO = "Captions belong to the demo library: type demo and ↩"
+CAPTION_SHOWN = "Caption shown · ⌘L changes it"
+CAPTION_OFF = "Caption taken off"
 
 
 def is_total(row) -> bool:
@@ -633,7 +638,18 @@ def ask_the_help(row: Head, spot: Spot, ctx) -> dict:
 
 
 def switched(spot: Spot, ctx) -> dict:
-    return moved(Spot(), spot, showcase.switch(), ctx)
+    return {**moved(Spot(), spot, showcase.switch(), ctx), **caption.shown("")}
+
+
+def caption_asked() -> dict:
+    return caption.asking(caption.kept()) if demo.is_redirected(os.environ) else told(CAPTIONS_ARE_FOR_THE_DEMO)
+
+
+def captioned(text: str = "") -> dict:
+    if not demo.is_redirected(os.environ):
+        return {**told(CAPTIONS_ARE_FOR_THE_DEMO), **caption.closing()}
+    said = caption.keep(text)
+    return {**told(CAPTION_SHOWN if said else CAPTION_OFF), **caption.shown(said), **caption.closing()}
 
 
 def act(
@@ -746,8 +762,14 @@ def keyed(
 
 
 # a text the field holds before it has the focus comes up selected, so the line is put in once the window has opened
+def captioned_still() -> dict:
+    said = caption.kept() if demo.is_redirected(os.environ) else ""
+    return caption.shown(said) if said else {}
+
+
 def launched(typed: str = "") -> dict:
-    return {"update": {"ids": {"query": {"text": typed}}}} if typed else {}
+    put_in = {"update": {"ids": {"query": {"text": typed}}}} if typed else {}
+    return {**put_in, **captioned_still()}
 
 
 def in_hand(spot: Spot, uid: str, ctx):
@@ -854,11 +876,13 @@ MODES = {
     "expand": lambda *args: expand(*args[:3]),
     "leave": lambda *args: leave(*args[:3]),
     "arrow-back": lambda *args: arrow_back(*args[:3]),
+    "caption": lambda *args: caption_asked(),
+    "captioned": lambda *args: captioned(*args[:1]),
 }
 
 
 def unknown(*args) -> dict:
-    raise ValueError("usage: window search|tick|act|menu|typed|opened|look|copy|toggle|expand|leave|arrow-back …")
+    raise ValueError("usage: window search|tick|act|menu|typed|opened|look|copy|toggle|expand|leave|arrow-back|caption|captioned …")
 
 
 def newest_only(work: Callable[[], dict]) -> dict:

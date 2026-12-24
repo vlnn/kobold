@@ -104,9 +104,11 @@ def test_unmarking_a_workflow_that_was_never_marked_is_harmless(environ):
     assert not demo.is_on(environ), "leaving twice should not fail"
 
 
+# the suite's own process may have been started in a demo: the keystroke under test should not inherit that
 def root_seen_by_a_keystroke(environ: dict) -> str:
     script = "import os, kobold; print(os.environ['KOBOLD_ROOT'])"
-    return subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True, env=environ).stdout.strip()
+    fresh = {name: value for name, value in environ.items() if name != demo.LEFT}
+    return subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True, env=fresh).stdout.strip()
 
 
 def test_importing_the_kind_redirects_a_marked_workflow(switched_on):

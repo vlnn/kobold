@@ -1,0 +1,18 @@
+# Neighbours of a book, and the stats
+open
+caption ⌃↩: more like this book
+type study
+key ⌃↩
+wait 3
+key ⌃[
+clear
+caption Stats: the shelves, what you are reading, genres and formats
+type stats
+key ↩
+wait 2
+key ↓
+wait 1.2
+key ↓
+wait 1.2
+key ↓
+wait 2.5

@@ -1,0 +1,185 @@
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+SOURCE = Path(__file__).parent.parent / "workflow" / "video.py"
+DEMOS = Path(__file__).parent.parent / "demos"
+
+
+def loaded():
+    spec = importlib.util.spec_from_file_location("video", SOURCE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+video = loaded()
+SCENARIOS = sorted(DEMOS.glob("*.demo"))
+
+
+def scripts(steps: list) -> list:
+    return [step.script for step in steps]
+
+
+def test_blank_lines_and_comments_are_not_steps():
+    assert video.steps_of("\n# what this shows\n   \nwait 1\n") == video.steps_of("wait 1"), "a scenario may be annotated"
+
+
+def test_a_wait_only_pauses():
+    (step,) = video.steps_of("wait 1.5")
+    assert (step.script, step.pause) == ("", 1.5), "nothing is sent to Alfred while the viewer reads"
+
+
+@pytest.mark.parametrize(
+    ("chord", "script"),
+    [
+        ("↩", "key code 36"),
+        ("↓", "key code 125"),
+        ("←", "key code 123"),
+        ("⎋", "key code 53"),
+        ("⇥", "key code 48"),
+        ("⌘↩", "key code 36 using {command down}"),
+        ("⌘⇧↩", "key code 36 using {command down, shift down}"),
+        ("⌃↩", "key code 36 using {control down}"),
+        ("⌘⌥↩", "key code 36 using {command down, option down}"),
+        ("⌘L", 'keystroke "l" using {command down}'),
+        ("⌘Y", 'keystroke "y" using {command down}'),
+        ("⌃[", 'keystroke "[" using {control down}'),
+        ("⌘.", 'keystroke "." using {command down}'),
+    ],
+)
+def test_a_key_is_pressed_as_the_help_writes_it(chord, script):
+    (step,) = video.steps_of(f"key {chord}")
+    assert step.script == f'tell application "System Events" to {script}', f"{chord} should be sent as {script}"
+
+
+def test_several_keys_on_a_line_are_pressed_one_after_another():
+    assert scripts(video.steps_of("key ↓ ↓ ↩")) == scripts(video.steps_of("key ↓\nkey ↓\nkey ↩")), "a line may hold a run of keys"
+
+
+def test_text_is_typed_a_letter_at_a_time():
+    typed = video.steps_of("type we")
+    assert scripts(typed) == [
+        'tell application "System Events" to keystroke "w"',
+        'tell application "System Events" to keystroke "e"',
+    ], "a viewer should see the line being typed"
+    assert typed[-1].pause > typed[0].pause, "and the list is given time to search once the typing stops"
+
+
+@pytest.mark.parametrize(("typed", "sent"), [('"', '\\"'), ("\\", "\\\\")])
+def test_a_typed_quote_or_backslash_cannot_end_the_applescript(typed, sent):
+    (step,) = video.steps_of(f"type {typed}")
+    assert step.script == f'tell application "System Events" to keystroke "{sent}"', f"{typed} should be escaped"
+
+
+def test_letters_the_keyboard_layout_may_lack_are_pasted():
+    (step,) = video.steps_of("type франко")
+    assert step.paste == "франко", "System Events types by key, and a Latin layout has no key for ф"
+    assert step.script == 'tell application "System Events" to keystroke "v" using {command down}', "so the word goes through the clipboard"
+
+
+def test_opening_asks_alfred_for_the_keyword_and_presses_return():
+    asked, pressed = video.steps_of("open")
+    assert asked.script == 'tell application "Alfred" to search "kb "', "kb opens kobold's window"
+    assert pressed.script == 'tell application "System Events" to key code 36', "once ↩ is pressed on the keyword"
+
+
+def test_opening_can_bring_a_line_along():
+    asked, _ = video.steps_of("open +nook")
+    assert asked.script == 'tell application "Alfred" to search "kb +nook"', "as kb +nook does when typed in Alfred"
+
+
+def test_a_caption_is_written_through_its_sheet():
+    asked, selected, written, shown = video.steps_of("caption just one more kobold feature...")
+    assert asked.script.endswith('keystroke "l" using {command down}'), "⌘L opens the sheet"
+    assert selected.script.endswith('keystroke "a" using {command down}'), "the caption showing is selected, to be written over"
+    assert written.paste == "just one more kobold feature...", "the line is pasted whole, so the viewer is not kept waiting"
+    assert shown.script.endswith("key code 36"), "and ↩ shows it"
+
+
+def test_a_caption_without_words_takes_the_caption_off():
+    steps = video.steps_of("caption")
+    assert [step.script.rsplit(" to ")[-1] for step in steps] == [
+        'keystroke "l" using {command down}',
+        'keystroke "a" using {command down}',
+        "key code 51",
+        "key code 36",
+    ], "⌘L, everything selected and deleted, ↩"
+
+
+def test_clearing_selects_the_line_and_deletes_it():
+    assert [step.script.rsplit(" to ")[-1] for step in video.steps_of("clear")] == ['keystroke "a" using {command down}', "key code 51"], (
+        "an action leaves its search in the field, and the next one starts from an empty line"
+    )
+
+
+def test_a_line_that_is_no_step_is_refused_with_its_number():
+    with pytest.raises(ValueError, match="line 2.*jump"):
+        video.steps_of("wait 1\njump around")
+
+
+def test_a_key_nobody_knows_is_refused():
+    with pytest.raises(ValueError, match="⌘⌘"):
+        video.steps_of("key ⌘⌘")
+
+
+def test_the_length_of_a_scenario_is_what_its_steps_take():
+    steps = video.steps_of("wait 2\nkey ↩")
+    assert video.length_of(steps) == pytest.approx(2 + video.AFTER_A_KEY + video.CALL), "a pause and a key, and the call that presses it"
+
+
+def test_recording_is_bounded_in_case_it_is_not_stopped():
+    command = video.recording("/tmp/a.mov", (100, 200, 900, 640), 30)
+    assert command[:2] == ["screencapture", "-v"], "macOS records the screen itself"
+    assert "-V45" in command, "the recording ends by itself, well after the scenario should have"
+    assert "-R80,180,940,680" in command, "only the window is filmed, with a margin around it"
+    assert command[-1] == "/tmp/a.mov", "into the file asked for"
+
+
+def test_the_whole_screen_is_filmed_when_the_window_cannot_be_found():
+    assert not any(part.startswith("-R") for part in video.recording("/tmp/a.mov", None, 30)), "better a wide video than none"
+
+
+@pytest.mark.parametrize(("answer", "frame"), [("100, 200, 900, 640\n", (100, 200, 900, 640)), ("", None), ("missing value", None)])
+def test_the_window_frame_is_read_from_what_system_events_answers(answer, frame):
+    assert video.frame_in(answer) == frame, f"{answer!r} should be read as {frame}"
+
+
+def test_a_video_is_stored_beside_its_scenario(tmp_path):
+    scenario = tmp_path / "01-read.demo"
+    assert video.video_of(scenario) == tmp_path / "01-read.mov", "the folder of scenarios is the folder of videos"
+
+
+def test_scenarios_are_played_in_the_order_of_their_names(tmp_path):
+    for name in ("02-b.demo", "01-a.demo", "notes.txt"):
+        (tmp_path / name).write_text("wait 1\n")
+    assert [path.name for path in video.scenarios_in(tmp_path)] == ["01-a.demo", "02-b.demo"], "only scenarios, in order"
+
+
+def test_a_dry_run_prints_what_would_be_sent(tmp_path, capsys):
+    (tmp_path / "01-a.demo").write_text("open\nwait 1\n")
+    video.main([str(tmp_path), "--dry-run"])
+    printed = capsys.readouterr().out
+    assert 'search "kb "' in printed and "01-a.mov" in printed, "a scenario can be read back before Alfred is touched"
+    assert not (tmp_path / "01-a.mov").exists(), "and nothing is recorded"
+
+
+def test_there_are_scenarios_to_play():
+    assert SCENARIOS, "make video needs something to film"
+
+
+@pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda path: path.name)
+def test_every_shipped_scenario_can_be_read(scenario):
+    steps = video.steps_of(scenario.read_text(encoding="utf-8"))
+    assert steps[0].script == 'tell application "Alfred" to search "kb "' or "search" in steps[0].script, (
+        "a scenario starts by opening the window"
+    )
+    assert video.length_of(steps) < 90, "a demo should be short enough to watch"
+
+
+@pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda path: path.name)
+def test_every_shipped_scenario_says_what_it_shows(scenario):
+    assert any(line.startswith("caption ") for line in scenario.read_text(encoding="utf-8").splitlines()), (
+        "a video without a caption leaves the viewer guessing"
+    )

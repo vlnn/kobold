@@ -1,0 +1,23 @@
+# A library book to the nook with its genre, then a finished one into the vault
+open
+caption A library book goes to the nook: ↩ for its menu, ↩ again
+type moreau
+key ↩
+wait 1
+key ↩
+wait 3
+caption It has no genre yet: the suggested one comes first
+key ↓
+wait 1
+key ↩
+wait 2
+clear
+caption Read it on the reader. KOReader says when it is finished
+wait 1.5
+key ↩
+wait 1
+caption Finish files it into the vault under its genre and author
+key ↩
+wait 2
+type pride
+wait 2.5

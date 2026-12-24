@@ -326,6 +326,17 @@
               "{var:view}"
             ]
           }
+        },
+        {
+          "shortcut": "⌘L",
+          "action": {
+            "type": "script",
+            "src": "scripts/window",
+            "async": true,
+            "args": [
+              "caption"
+            ]
+          }
         }
       ],
       "components": [

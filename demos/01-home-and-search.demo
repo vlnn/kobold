@@ -1,0 +1,20 @@
+# Home, a search by words, filters by place
+open
+wait 1.5
+caption Home: what you are reading, then what was opened and added
+key ↓ ↓ ↓
+wait 1
+caption Every word must match: title, author, series, year, format or genre
+type wells
+wait 1.5
+key ␣
+type epub
+wait 1.5
+clear
+caption +filters narrow by place: the Wells the reader lacks
+type wells +library -vault -nook
+wait 2
+clear
+caption A book in several places is one row
+type dracula
+wait 2.5

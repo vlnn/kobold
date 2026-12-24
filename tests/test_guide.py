@@ -51,7 +51,7 @@ TOLD = " ".join(told_by(topic) for topic in guide.TOPICS).lower()
 WORDS_TOLD = set(re.findall(r"[\w?]+", TOLD))
 TYPED = [typed for topic in guide.TOPICS for typed, _ in topic.examples]
 MENU_LABELS = [*(menus.LABELS[verb] for verb in menus.ORDER), menus.FOR_EVERY.title]
-KEYS = [*menus.KEYS.values(), *cells.MOD_KEYS.values(), "⌘⇧↩", "→", "←", "⌃[", "⌘.", "⇥", "⌃I", "⎋", "⌘W", "↑", "↓", "⌘↑", "⌘↓"]
+KEYS = [*menus.KEYS.values(), *cells.MOD_KEYS.values(), "⌘⇧↩", "⌘L", "→", "←", "⌃[", "⌘.", "⇥", "⌃I", "⎋", "⌘W", "↑", "↓", "⌘↑", "⌘↓"]
 FILTER_WORDS = [sign + name for sign in query.SIGNS for name in query.FILTERS]
 ACTION_WORDS = [word for action in actions.ACTIONS for word in action.words]
 
