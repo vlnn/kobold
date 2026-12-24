@@ -20,7 +20,6 @@ type лісова
 key ⌘↩
 wait 3
 type drama
-key ↓
 wait 2
 key ↩
 wait 5

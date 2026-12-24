@@ -6,10 +6,7 @@ key ↩
 wait 2
 key ↩
 wait 6
-caption It has no genre yet: the suggested one comes first
-key ↓
-wait 2
-key ↩
+caption It had no genre: kobold was sure of one, and set it
 wait 4
 clear
 caption Read it on the reader

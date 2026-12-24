@@ -196,7 +196,7 @@ kb dhalgren              Dhalgren   library · Samuel R. Delany · 1975 · EPUB 
 kb +nook                 Dhalgren   nook +library · Samuel R. Delany · 1975 · EPUB 1.2 MB
 ```
 
-The copy arrives in the nook under its canonical name, `Delany, Samuel R. - Dhalgren (1975).epub`; the library keeps its file. If the book has no genre yet, the window shows the genre picker, the suggested genre first; ← keeps the book untagged for now. Read it on the device. When you are through:
+The copy arrives in the nook under its canonical name, `Delany, Samuel R. - Dhalgren (1975).epub`; the library keeps its file. If the book has no genre yet and kobold is at least 90% sure of one, that genre is set and the footer says which. Otherwise the window shows the genre picker with the suggested genre selected, so ↩ takes it; ← keeps the book untagged for now. Read it on the device. When you are through:
 
 ```
 kb +nook
@@ -225,7 +225,7 @@ Genres are how the vault is laid out: the first two folder levels with their ord
 
 The picker offers the genres found in the vault and the ones listed under **Genres** in the workflow configuration, one per line in the same `fiction/sci-fi` form. A new device has no genre folders yet, so list the genres you want there and the picker has them from the first book; folders appear as books are filed.
 
-- ⌘↩ on any book row, or **Genre…** in its menu, opens the picker: the vault's genres, the suggested one first if there is one. Type to narrow them, or to create a new genre; ← leaves without picking.
+- ⌘↩ on any book row, or **Genre…** in its menu, opens the picker: the vault's genres, the suggested one first and selected if there is one. Type to narrow them, or to create a new genre, and the first match is selected; ← leaves without picking.
 - `+untagged` lists books without a genre you set; ⌘⇧↩ · **Tag all N without a genre…** picks one genre for them.
 - ⌘⇧↩ on any words · **Genre for all N…** gives every book the words match one genre, tagged or not, in a single undoable batch. Tagged the wrong genre to every Pohl? `kb pohl`, ⌘⇧↩, **Genre for all**, pick the right one.
 

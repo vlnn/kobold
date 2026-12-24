@@ -33,6 +33,7 @@ from kobold import (
     opened,
     scope,
     selection,
+    settling,
     showcase,
     sourcepick,
     views,
@@ -74,6 +75,8 @@ ASKED_BY_A_KEY = ("act", "menu", "typed")
 OPENERS = {"tag": PICK, "like": "like", views.COVER: COVER, views.SOURCES: EXPLAIN}
 FOR_ONE = "Actions for: {}"
 FOR_EVERY = "Actions for every book found · {}"
+TAG = "tag"
+GENRES_SET = "{} genres set"
 CAPTIONS_ARE_FOR_THE_DEMO = "Captions belong to the demo library: type demo and ↩"
 CAPTION_SHOWN = "Caption shown · ⌘L changes it"
 CAPTION_OFF = "Caption taken off"
@@ -370,8 +373,15 @@ def uid_of(row: dict | None) -> str:
     return row["uid"] if row else ""
 
 
+def leading_uid(pairs: list, typed: str) -> str:
+    lead = settling.leading([row for _, row in pairs], typed)
+    return next((cell["uid"] for cell, row in pairs if row is lead), "") if lead else ""
+
+
 def redrawn(items: Items, spot: Spot, picked: str, ctx) -> dict:
-    shown = [row for row, _ in paired(items)]
+    pairs = paired(items)
+    shown = [row for row, _ in pairs]
+    picked = picked or leading_uid(pairs, spot.typed)
     return {
         "variables": {"typed": spot.typed, "view": spot.view, "seen": fingerprint(shown), "picked": uid_of(selected(shown, picked))},
         "update": {"ids": merged(list_update(shown, picked), job_of(items), surroundings(ctx, spot)), "relayout": lays_out(spot.view)},
@@ -543,8 +553,36 @@ def handed_over(verb: str, message: str) -> bool:
     return verb in HANDED_OVER and not message.startswith("Nothing")
 
 
-def finished(verb: str, outcome: tuple, row, spot: Spot, ctx) -> dict:
+def books_asked_about(then: str, ctx) -> list:
+    view, typed = views.of_follow_up(without_keyword(then))
+    if views.name_of(view) == TAG and views.is_picker(view):
+        return [views.book_of(view)]
+    if (view, typed) == (views.SEARCH, views.UNTAGGED_IN_NOOK):
+        return [row.id for row in listed(typed, view, ctx, None).rows if isinstance(row, Item)]
+    return []
+
+
+def set_where_sure(books: list, ctx) -> list:
+    sure = [choice for choice in (settling.sure_choice(book, ctx) for book in books) if choice]
+    return [acted(KIND, settling.SET_TAG, [choice.id], ctx)[0] for choice in sure]
+
+
+def with_genres(message: str, made: list) -> str:
+    return f"{message} · {made[0] if len(made) == 1 else GENRES_SET.format(len(made))}"
+
+
+# a genre kobold is sure of is set, not asked about: the picker only opens for what is left
+def with_sure_genres(outcome: tuple, ctx) -> tuple:
     message, then = outcome
+    asked = books_asked_about(then, ctx) if then else []
+    made = set_where_sure(asked, ctx)
+    if not made:
+        return outcome
+    return with_genres(message, made), (then if len(made) < len(asked) else None)
+
+
+def finished(verb: str, outcome: tuple, row, spot: Spot, ctx) -> dict:
+    message, then = with_sure_genres(outcome, ctx)
     remembered(verb, row, ctx)
     if handed_over(verb, message):
         return {"finish": {}}
