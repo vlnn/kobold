@@ -28,6 +28,8 @@ from kobold import (
     guide,
     home,
     latest,
+    listpick,
+    lists,
     menus,
     mosaic,
     opened,
@@ -81,12 +83,13 @@ DONE = "done"
 NOTHING_DONE = "nothing to do"
 NEXT = "{} · next in {}"
 TAG = "tag"
-ASKING_FOR_A_GENRE = (BRING, DONE)
+ASKING_FOR_A_GENRE = (BRING, DONE, lists.TO_LIST)
 NOTHING = "Nothing"
 GENRES_SET = "{} genres set"
 CAPTIONS_ARE_FOR_THE_DEMO = "Captions belong to the demo library: type demo and ↩"
 CAPTION_SHOWN = "Caption shown · ⌘L changes it"
 CAPTION_OFF = "Caption taken off"
+EVERY_BOOK_FOUND = "every book found"
 
 
 def is_total(row) -> bool:
@@ -160,6 +163,8 @@ def listed(typed: str, view: str = views.SEARCH, ctx=None, module: str | None = 
         return Items(menus.narrowed(covers_offered(views.book_of(view), ctx), typed))
     if views.is_sources(view):
         return Items(menus.narrowed(sources_offered(views.book_of(view), ctx), typed))
+    if lists.is_view(view):
+        return Items(lists_offered(view, typed, ctx))
     if view:
         return api.filter(WINDOW_KIND, views.asked(view, typed), ctx, module)
     return found(typed, ctx, module)
@@ -187,6 +192,20 @@ def covers_offered(book_id: str, ctx) -> tuple:
     if book is None:
         return (menus.GONE,)
     return coverpick.rows(book.id, book.title, facts_of(book).get("authors", ""), book.locator, api.settings(KIND, ctx))
+
+
+def found_by_id(book: str, ctx):
+    return next(iter(selection.gathered(Query(), ctx, keep=selection.only(book))), None)
+
+
+def lists_offered(view: str, typed: str, ctx) -> tuple:
+    whole = api.context(KIND, ctx)
+    if views.takes_all(view):
+        return listpick.rows(typed, lists.NO_LIST, EVERY_BOOK_FOUND, whole)
+    found = found_by_id(views.book_of(view), ctx)
+    if found is None:
+        return (menus.GONE,)
+    return listpick.rows(typed, lists.of_found(found, whole), found.entity.title, whole)
 
 
 def offered_for_all(query: Query, ctx) -> tuple:
@@ -672,6 +691,8 @@ def done_to_book(verb: str, spot: Spot, ctx) -> dict:
         return series_brought(book, spot, ctx)
     if verb == COPY:
         return copied(book.locator or "", spot, ctx)
+    if verb == lists.TO_LIST:
+        return opened_menu(lists.view_for(book.id), spot, ctx)
     if verb == COVER:
         return opened_menu(views.cover_for(book.id), spot, ctx)
     if verb == EXPLAIN:
@@ -694,6 +715,8 @@ def picked(entry: Head, spot: Spot, ctx) -> dict:
         return {}
     if entry.verb == EVERY:
         return menu_for_all(search_behind(spot), ctx)
+    if views.takes_all(spot.view) and entry.verb == lists.TO_LIST:
+        return opened_menu(lists.view_for_all(views.searched(spot.view)), spot, ctx)
     if views.takes_all(spot.view):
         query = parsed(views.searched(spot.view))
         among = ids_found(query, ctx) if entry.verb in ASKING_FOR_A_GENRE else None
@@ -708,6 +731,23 @@ def source_picked(row: Head, spot: Spot, ctx) -> dict:
     if row.name == sourcepick.BUILD:
         return finished(EXPLAIN, acted(KIND, EXPLAIN, [book.id], ctx), None, spot, ctx)
     return moved(spot, spot, sourcepick.switched(book.id, row.name, *told_of(book)[1:], api.settings(KIND, ctx)), ctx)
+
+
+def listed_on(name: str, view: str, ctx) -> tuple:
+    lists.pick(name, api.context(KIND, ctx))
+    if views.takes_all(view):
+        return for_all(lists.TO_LIST, "", parsed(views.searched(view)), ctx)
+    return acted(KIND, lists.TO_LIST, [views.book_of(view)], ctx)
+
+
+def listed_among(view: str, ctx) -> frozenset:
+    return ids_found(parsed(views.searched(view)), ctx) if views.takes_all(view) else frozenset([views.book_of(view)])
+
+
+def list_picked(row: Head, spot: Spot, ctx) -> dict:
+    among = listed_among(spot.view, ctx)
+    message, then = listed_on(row.arg, spot.view, ctx)
+    return finished(lists.TO_LIST, (lists.said(message, row.arg), then), None, spot, ctx, among)
 
 
 def cover_picked(row: Item, spot: Spot, ctx) -> dict:
@@ -769,6 +809,8 @@ def act(
         return cover_picked(row, spot, ctx) if isinstance(row, Item) and key == DEFAULT else {}
     if views.is_sources(view):
         return source_picked(row, spot, ctx) if isinstance(row, Head) and key == DEFAULT else {}
+    if lists.is_view(view):
+        return list_picked(row, spot, ctx) if isinstance(row, Head) and row.verb == lists.TO_LIST and key == DEFAULT else {}
     if isinstance(row, Head) and row.verb == guide.READ:
         return read(row, spot, ctx) if key == DEFAULT else {}
     if isinstance(row, Head) and row.verb == asking.ASK:

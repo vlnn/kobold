@@ -159,6 +159,7 @@ def test_return_on_a_book_lists_what_can_be_done_with_it(shelved):
     assert titles(document) == [
         "To the nook",
         "Open",
+        "To a list…",
         "Genre…",
         "More like it",
         "Reveal in Finder",
@@ -166,7 +167,7 @@ def test_return_on_a_book_lists_what_can_be_done_with_it(shelved):
         "Copy its path",
         "Every book found…",
     ], "a library book should offer what can be done with it, its usual action first"
-    assert notes(document)[2] == "Nova · ⌘↩", "each row names the book and the key that skips the menu"
+    assert notes(document)[3] == "Nova · ⌘↩", "each row names the book and the key that skips the menu"
     assert ids(document)["books"]["select"] == rows_of(document)[0]["uid"], "↩ ↩ should do the usual thing"
     assert ids(document)["query"]["text"] == "", "the field should be free to narrow the actions"
 
@@ -433,13 +434,14 @@ def test_a_book_menu_keeps_the_book_pane(shelved):
 def test_shift_return_lists_what_can_be_done_with_every_book_found(shelved):
     document = window.menu("all", "delany", "", ctx=shelved)
     assert where(document) == ("menu #* delany", "delany", ""), "the menu remembers which books it is for"
-    assert list(zip(titles(document), notes(document)))[:4] == [
+    assert list(zip(titles(document), notes(document)))[:5] == [
         ("To the nook", "2 of the 2 books found"),
+        ("To one list…", "2 of the 2 books found"),
         ("Fix places and names", "1 of the 2 books found"),
         ("Find covers for those without a good one", "1 of the 2 books found"),
         ("Remove", "1 of the 2 books found"),
     ], "each row should count what it would take"
-    assert titles(document)[4:] == ["Tag all 2 without a genre…", "Genre for all 2…"], "then the genres"
+    assert titles(document)[5:] == ["Tag all 2 without a genre…", "Genre for all 2…"], "then the genres"
 
 
 @pytest.mark.parametrize(

@@ -4,6 +4,7 @@ from functools import singledispatch
 
 from hoard.items import Head, Item
 
+from kobold import lists
 from kobold.facts import unpacked
 from kobold.places import LIBRARY, NOOK, VAULT
 from kobold.scope import hidden_panels
@@ -206,6 +207,11 @@ def cell(uid: str, title: str, subtitle: str, image: dict, verb_label: str, loca
     }
 
 
+def on_list(facts: dict) -> str:
+    name = facts.get("list", "")
+    return lists.TOLD.format(lists.shown(name)) if name else ""
+
+
 def book_cell(item: Item, lead: str, facts: dict) -> dict:
     places = facts.get("places", [])
     colour = PLACE_COLOURS.get(places[0] if places else "", QUIET)
@@ -214,7 +220,13 @@ def book_cell(item: Item, lead: str, facts: dict) -> dict:
     return {
         **plain,
         "subtitle.text": joined(
-            lead, facts.get("genre", ""), facts.get("authors", ""), facts.get("series", ""), facts.get("year", ""), facts.get("format", "")
+            lead,
+            facts.get("genre", ""),
+            on_list(facts),
+            facts.get("authors", ""),
+            facts.get("series", ""),
+            facts.get("year", ""),
+            facts.get("format", ""),
         ),
         "frame.background": colour,
         "place.text": joined(where(facts), reading),

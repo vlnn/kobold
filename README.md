@@ -116,6 +116,7 @@ A book that exists in several places is one row, shown at its nearest place: noo
 | **To the nook** | copies it from the library, or moves it out of the vault | every book that is not in the nook |
 | **Finish** | files a nook book into the vault, or asks its genre first; for a book of a series, the menu of the next one opens | every nook book that has a genre and an author |
 | **Series to the nook** | every book of its series that is not in the nook yet | — |
+| **To a list…** | the lists of the nook: ↩ puts the book on one, a typed name makes a new one | **To one list…**: one list for every book found |
 | **Genre…** | the genre picker | **Tag all N without a genre…**, **Genre for all N…**, **Accept N suggested genres** |
 | **Fix** | moves a vault book to its home under its canonical name | the same for every vault book found, copies of a title among them sorted out |
 | **Stamp** | writes its genre into the epub or fb2 | every tagged device book |
@@ -274,7 +275,20 @@ Nook/
 - **Finish** on a book of a series opens the menu of the next one by its number, when that is not in the nook: ↩ brings it, ← returns to the search.
 - A finished book goes to its series folder in the vault while the rest of the series is still in the nook: the books being read count, as they do for **Tidy the device**.
 - A series is one writer's: books of two writers that share a series name, *Collected Works* or a publisher's series, are not taken for one series.
-- A folder you made in the nook yourself is left alone. Its books are nook books, nothing moves them out, and a series joins the folder one of its books already lies in. A series folder goes when its last book is finished.
+- A folder you made in the nook yourself is left alone, and is a reading list like the ones below. Its books are nook books, nothing moves them out, and a series joins the folder one of its books already lies in. A series folder goes when its last book is finished.
+
+## Reading lists in the nook
+
+The nook is the to-read list; it can hold more of them. **Tarzan and superheroes** beside **Unreliable narrator books**: a list is a folder in the nook and a sublist a folder inside it, so the reader shows the same lists as folders. A book is on one list at a time, and only you put it there.
+
+- **To a list…** in a book's menu opens the lists there are, each with its count. ↩ on one puts the book on it.
+- Type a name that is no list yet and the first row is **New list**. A `/` in the name makes a sublist: `Tarzan and superheroes / Comics`.
+- A nook book moves to the list with its reading progress. A book of the vault or the library comes to the nook straight onto the list, under its full name, and is asked for a genre as **To the nook** asks.
+- **Off the list**, the first row for a listed book, lays it loose in the nook again.
+- **To one list…** under ⌘⇧↩ does it for every book found.
+- A row says `list: Tarzan and superheroes / Comics` after the genre.
+- Two books of a series share their folder inside the list, and the next one brought with **To the nook** joins them there.
+- **Finish** files a listed book in the vault like any other. A list goes when its last book leaves it; **Undo** puts every book back where it was.
 
 ## One name per writer, one name per genre
 

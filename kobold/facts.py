@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from kobold import KIND, connected
+from kobold import KIND, connected, lists
 from kobold.places import offers
 from kobold.subtitle import reading, shelf
 
@@ -25,6 +25,7 @@ def facts(found, ctx) -> dict:
         "places": places(found),
         "reachable": is_reachable(found),
         "reading": reading(found, ctx),
+        "list": lists.of_found(found, ctx),
         "dictionary": connected.note(found),
         "can": offers(found),
         **dict(zip(FIELDS, found.entity.fields)),

@@ -45,6 +45,12 @@ What still walks every place is the update itself, which hoard runs after each a
 
 Set the environment variable `KOBOLD_TIMING=1` in the workflow (the `[x]` panel) to see what was read and how long it took: every listing of the device root and every sidecar read prints a `kobold timing:` line, with a total when the run ends. Keystrokes print to Alfred's debugger, the background update to `worker.log`, where a first line of several seconds is the device waking up.
 
+## Reading lists
+
+A list is nothing but a folder: `kobold.lists.of_found` reads a nook book's list off its path, the folders between the nook and the file, less the last one when that is the folder its series shares. Nothing about lists is stored, so a folder made by hand on the reader is a list, and a list is gone when its folder is: hoard and the escort prune the folders a move empties.
+
+The picker is a view of the window, `list #<book>` or `list #* <search>`, whose rows come from `kobold.listpick`: the lists counted from the nook's books, **Off the list** for a book that is on one, and **New list** for a typed name that is none yet. A verb is handed books and nothing else, so ↩ first writes the name to `list.pick` in the data folder (`lists.pick`) and then runs the `list` verb, `kobold.verbs.to_list`, which reads it: the cover chooser works the same way. A nook book is moved; any other is brought as **To the nook** brings it, with the list's folder for the nook's. The list is one more fact of a row (`kobold.facts`), shown in the subtitle line.
+
 ## The window
 
 `workflow/kobold.alfredui/` is an Alfred UI bundle: `ui.json` and `components/` describe the window, and every event runs one script, `scripts/window`, which prints one JSON action for Alfred to apply. The script is a shim over `kobold.window`:

@@ -65,6 +65,7 @@ def offers(found) -> list:
     offered = (
         ("to_nook", not found.on(NOOK) and not is_lost(found)),
         ("done", found.on(NOOK)),
+        ("list", not is_lost(found) and not is_unfinished(found)),
         ("fix", found.on(VAULT)),
         ("stamp", stampable(found)),
         ("cover", coverable(found)),

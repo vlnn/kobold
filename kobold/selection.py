@@ -55,9 +55,9 @@ def fixing(keep: Callable):
     return KIND._replace(lint=lint)
 
 
-def gathered(query: Query, ctx=None) -> list:
+def gathered(query: Query, ctx=None, keep: Callable | None = None) -> list:
     founds: list = []
-    kept = keeps(query)
+    kept = keep or keeps(query)
 
     def noted(found) -> bool:
         wanted = kept(found)
