@@ -150,6 +150,58 @@ def test_a_book_without_a_sidecar_needs_no_escort(card: Path, ctx: Context):
     assert not (card / "01_Fiction" / "b.sdr").exists(), "no sidecar is invented"
 
 
+HOLMES = "01_Fiction/03_Mystery/Doyle, Arthur Conan/Sherlock Holmes"
+
+
+def folders_in(root: Path) -> set:
+    return {str(p.relative_to(root)) for p in root.rglob("*") if p.is_dir()}
+
+
+def escorted_out_of(card: Path, emptied: str, landing: str, ctx: Context) -> set:
+    (card / emptied).mkdir(parents=True)
+    (card / landing).mkdir(parents=True, exist_ok=True)
+    (card / landing / "b.epub").write_bytes(b"b")
+    escort(str(card / emptied / "b.epub"), str(card / landing / "b.epub"), ctx)
+    return folders_in(card) - {"00_Inbox", "00_Inbox/a.sdr"}
+
+
+@pytest.mark.parametrize(
+    "emptied, landing, kept, why",
+    [
+        (
+            HOLMES,
+            "Nook",
+            {"Nook", "01_Fiction", "01_Fiction/03_Mystery"},
+            "a book read in the nook comes back, so its genre folder should wait for it",
+        ),
+        ("01_Fiction/Stoker, Bram", "Nook", {"Nook", "01_Fiction"}, "a genre folder at the top should wait as well"),
+        (
+            "01_Fiction/03_Mystery",
+            "01_Fiction/01_Sci-Fi",
+            {"01_Fiction", "01_Fiction/01_Sci-Fi"},
+            "a genre whose last book is filed elsewhere should go",
+        ),
+        (
+            "01_Fiction/03_Mystery",
+            "_trash/01_Fiction/03_Mystery",
+            {"_trash", "_trash/01_Fiction", "_trash/01_Fiction/03_Mystery"},
+            "and so should one whose last book is thrown away",
+        ),
+        ("Nook/Sherlock Holmes", "01_Fiction", {"01_Fiction"}, "the nook holds no genre: what is emptied there should go"),
+    ],
+)
+def test_a_genre_folder_waits_for_the_book_that_left_for_the_nook(card: Path, ctx: Context, emptied, landing, kept, why):
+    assert escorted_out_of(card, emptied, landing, ctx) == kept, why
+
+
+def test_a_genre_folder_that_was_pruned_before_the_escort_is_put_back(card: Path, ctx: Context):
+    (card / "Nook").mkdir()
+    (card / "Nook" / "b.epub").write_bytes(b"b")
+    escort(str(card / HOLMES / "b.epub"), str(card / "Nook" / "b.epub"), ctx)
+    assert (card / "01_Fiction" / "03_Mystery").is_dir(), "hoard removes the emptied folders first, so the shelf should be made again"
+    assert not (card / HOLMES).parent.exists(), "but not the author's folder under it"
+
+
 def test_prune_empty_dirs_stops_at_root(tmp_path: Path):
     deep = tmp_path / "a" / "b" / "c"
     deep.mkdir(parents=True)
