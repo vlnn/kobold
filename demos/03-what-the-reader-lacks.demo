@@ -2,11 +2,11 @@
 open
 caption Choose all Wells' books the library has that the reader lacks
 type wells +library -vault -nook
-wait 1.5
+wait 3
 caption ⌘⇧↩ is the menu for every book found
 key ⌘⇧↩
-wait 1.5
+wait 3
 key ↩
-wait 4
+wait 8
 caption They are in the nook now, waiting for a genre setup
-wait 2.5
+wait 5

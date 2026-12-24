@@ -64,10 +64,19 @@ def test_text_is_typed_a_letter_at_a_time_by_one_script():
         'tell application "System Events"',
         'repeat with letter in characters of "we"',
         "keystroke (letter as text)",
-        "delay 0.05",
+        "delay 0.2",
         "end repeat",
         "end tell",
     ], "a viewer should see the line being typed, evenly, which one call a letter would not give"
+
+
+def test_typing_is_slow_enough_to_follow():
+    assert 3 <= 1 / video.A_LETTER <= 5, "three to five letters a second is what a viewer reads along with"
+    assert video.BETWEEN_LETTERS < video.A_LETTER, "the delay asked of the script leaves room for the keystroke itself"
+
+
+def test_a_key_leaves_time_to_see_what_it_did():
+    assert video.AFTER_A_KEY >= 1.4 and video.AFTER_TYPING >= 1.8, "a list that changes is looked at before the next key"
 
 
 def test_typing_is_given_the_time_it_takes_and_the_list_time_to_search():
@@ -214,7 +223,7 @@ def test_every_shipped_scenario_can_be_read(scenario):
     assert steps[0].script == 'tell application "Alfred" to search "kb "' or "search" in steps[0].script, (
         "a scenario starts by opening the window"
     )
-    assert video.length_of(steps) < 90, "a demo should be short enough to watch"
+    assert video.length_of(steps) < 120, "a demo should be short enough to watch"
 
 
 @pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda path: path.name)

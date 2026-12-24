@@ -12,7 +12,7 @@ Every scenario is played in a fresh demo library; your own books are never shown
 A scenario is one step a line:
     open [words]      kb, or kb words, and ↩: the window. The first line; filming starts once it is up.
                       KOBOLD_KEYWORD=kob in the environment types kob instead, for an Alfred where the keyword was changed.
-    type words        typed a letter at a time
+    type words        typed a letter at a time, four letters a second
     key ⌘⇧↩ ↓ ↩      keys as the help writes them, pressed one after another
     caption words     ⌘L, the words pasted, ↩. Without words: the caption is taken off.
     clear             ⌘A ⌫: an empty field, which is home
@@ -46,10 +46,11 @@ DATA = f"~/Library/Application Support/Alfred/Workflow Data/{BUNDLE_ID}"
 CACHE = f"~/Library/Caches/com.runningwithcrayons.Alfred/Workflow Data/{BUNDLE_ID}"
 
 CALL = 0.15
-BETWEEN_LETTERS = 0.05
-A_LETTER = 0.09
-AFTER_TYPING = 0.9
-AFTER_A_KEY = 0.7
+QUICK = 0.05
+BETWEEN_LETTERS = 0.2
+A_LETTER = 0.25
+AFTER_TYPING = 1.8
+AFTER_A_KEY = 1.4
 AFTER_OPENING = 1.5
 AFTER_ASKING = 0.3
 SHEET_UP = 0.4
@@ -160,12 +161,12 @@ def opened(words: str) -> list:
 
 # a caption is pasted whole: watching a sentence being typed is time the viewer does not get back
 def captioned(words: str) -> list:
-    written = pasted(words, BETWEEN_LETTERS) if words else pressed("⌫", BETWEEN_LETTERS)
-    return [pressed("⌘L", SHEET_UP), pressed("⌘A", BETWEEN_LETTERS), written, pressed("↩")]
+    written = pasted(words, QUICK) if words else pressed("⌫", QUICK)
+    return [pressed("⌘L", SHEET_UP), pressed("⌘A", QUICK), written, pressed("↩")]
 
 
 def cleared(_nothing: str = "") -> list:
-    return [pressed("⌘A", BETWEEN_LETTERS), pressed("⌫")]
+    return [pressed("⌘A", QUICK), pressed("⌫")]
 
 
 VERBS = {"open": opened, "type": typed, "key": keys, "wait": waited, "caption": captioned, "clear": cleared}
