@@ -743,8 +743,8 @@ def switched(spot: Spot, ctx) -> dict:
 
 
 # the browser takes over, as an opened book does
-def gallery_shown(ctx) -> dict:
-    return {"finish": {}} if gallery.show(api.context(KIND, ctx)) else told(NO_GALLERY)
+def gallery_shown(which: str, ctx) -> dict:
+    return {"finish": {}} if gallery.show(api.context(KIND, ctx), which) else told(NO_GALLERY)
 
 
 def caption_asked() -> dict:
@@ -782,8 +782,8 @@ def act(
         return ask_the_help(row, spot, ctx) if key == DEFAULT else {}
     if isinstance(row, Head) and row.verb == showcase.SWITCH:
         return switched(spot, ctx) if key == DEFAULT else {}
-    if isinstance(row, Head) and row.verb == gallery.SHOW:
-        return gallery_shown(ctx) if key == DEFAULT else {}
+    if isinstance(row, Head) and row.verb in gallery.PAGES:
+        return gallery_shown(row.verb, ctx) if key == DEFAULT else {}
     if isinstance(row, Head) and row.complete and key == DEFAULT:
         return moved(Spot(view=row.complete), spot, "", ctx)
     verb = as_it_stands(verb_for(row, key), row, ctx) if row else None

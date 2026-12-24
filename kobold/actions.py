@@ -45,6 +45,13 @@ ACTIONS = (
         ("gallery", "covers"),
         verb="gallery",
     ),
+    Action(
+        "atlas",
+        "Atlas",
+        "every book as a point of light on one map in the browser, alike books together",
+        ("atlas", "map"),
+        verb="atlas",
+    ),
     Action("help", "Help", "keys, filters and actions", ("help", "keys", "?")),
 )
 

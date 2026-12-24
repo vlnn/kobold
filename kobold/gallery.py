@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import html
 import shutil
 import subprocess
 import time
@@ -9,8 +8,9 @@ from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import quote_plus
 
-from kobold import index, rules, selection
+from kobold import atlas, index, pages, rules, selection
 from kobold.naming import author_folder
+from kobold.pages import counted, text
 from kobold.places import DEVICE, NOOK
 from kobold.progress import Progress, Review, metadata_of, read_progress, read_review
 from kobold.query import parsed
@@ -18,6 +18,9 @@ from kobold.query import parsed
 SHOW = "gallery"
 FOLDER = "gallery"
 PAGE = "index.html"
+STYLE = "gallery.css"
+SCRIPTS = ("gallery.js",)
+PAGES = {SHOW: PAGE, atlas.SHOW: atlas.PAGE}
 COVERS = "covers"
 ICONS = "icons"
 READ, READING = "read", "reading"
@@ -29,10 +32,6 @@ HUES = 360
 FILED = "SELECT id, max(at) FROM journal WHERE verb = 'done' GROUP BY id"
 SEARCHES = (("O", "Open Library", "https://openlibrary.org/search?q="), ("G", "Goodreads", "https://www.goodreads.com/search?q="))
 MARKS = {READ: "✓", READING: "…"}
-
-
-def beside(suffix: str) -> str:
-    return Path(__file__).with_suffix(suffix).read_text(encoding="utf-8")
 
 
 class Shown(NamedTuple):
@@ -138,10 +137,6 @@ def library(shown: list) -> list:
     return sorted(shown, key=shelf_order)
 
 
-def text(told: str) -> str:
-    return html.escape(told, quote=True)
-
-
 def stars(rating: int) -> str:
     return "★" * rating + "☆" * (STARS - rating) if rating else ""
 
@@ -198,10 +193,6 @@ def section(name: str, heading: str, shown: list, strip: bool = False) -> str:
     return f'<section id="{name}"><h2>{heading}</h2><ul{kind}>\n{tiles}\n</ul></section>'
 
 
-def counted(count: int, one: str, many: str | None = None) -> str:
-    return f"{count} {one if count == 1 else many or one + 's'}"
-
-
 def summed(shown: list) -> str:
     read = sum(1 for book in shown if book.state == READ)
     reading = sum(1 for book in shown if book.state == READING)
@@ -215,11 +206,7 @@ def legend() -> str:
 
 def head_of(shown: list) -> str:
     find = '<input id="find" type="search" placeholder="Filter the library" autocomplete="off">'
-    return f"<header><h1>Library</h1><small>{summed(shown)}</small>{find}{legend()}</header>"
-
-
-def made_on(now: float) -> str:
-    return time.strftime("%Y-%m-%d %H:%M", time.localtime(now))
+    return f"<header>{pages.nav(PAGE)}<small>{summed(shown)}</small>{find}{legend()}</header>"
 
 
 def body_of(shown: list, now: float) -> str:
@@ -228,17 +215,11 @@ def body_of(shown: list, now: float) -> str:
         section("favourites", "Five stars, in the order I read them", favourites(shown)),
         section("library", "Library", library(shown)),
     )
-    return f"{head_of(shown)}\n{''.join(sections)}\n<footer>Made by kobold on {made_on(now)}</footer>"
-
-
-def head_tag() -> str:
-    meta = '<meta charset="utf-8"><meta name="viewport" content="width=device-width">'
-    return f"<head>{meta}<title>Library</title><style>{beside('.css')}</style></head>"
+    return f"{head_of(shown)}\n{''.join(sections)}\n<footer>Made by kobold on {pages.made_on(now)}</footer>"
 
 
 def page(shown: list, now: float) -> str:
-    body = f"<body>\n{body_of(shown, now)}\n<script>{beside('.js')}</script>\n</body>"
-    return f'<!doctype html>\n<html lang="en">{head_tag()}\n{body}</html>\n'
+    return pages.document("Library", STYLE, body_of(shown, now), SCRIPTS)
 
 
 def folder_of(ctx) -> Path:
@@ -253,18 +234,26 @@ def with_covers(shown: list, folder: Path, ctx) -> None:
             shutil.copyfile(icon_of(book.id, ctx), folder / book.cover)
 
 
+def pages_of(shown: list, ctx, now: float) -> dict:
+    return {PAGE: page(shown, now), atlas.PAGE: atlas.page_of(shown, ctx, now)}
+
+
+# the gallery and the atlas are two pages of one folder, written together so that each can lead to the other
 def written(ctx, now: float | None = None) -> Path | None:
     shown = books(ctx)
     if not shown:
         return None
     folder = folder_of(ctx)
     with_covers(shown, folder, ctx)
-    (folder / PAGE).write_text(page(shown, time.time() if now is None else now), encoding="utf-8")
+    for name, content in pages_of(shown, ctx, time.time() if now is None else now).items():
+        (folder / name).write_text(content, encoding="utf-8")
     return folder / PAGE
 
 
-def show(ctx) -> str | None:
+def show(ctx, which: str = SHOW) -> str | None:
     made = written(ctx)
-    if made:
-        subprocess.Popen(["open", str(made)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    return str(made) if made else None
+    if not made:
+        return None
+    asked = made.with_name(PAGES[which])
+    subprocess.Popen(["open", str(asked)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return str(asked)
