@@ -478,6 +478,46 @@ TOPICS = (
         ),
     ),
     Topic(
+        "Cover gallery",
+        "type gallery or covers and ↩: every cover on one page in the browser",
+        (
+            "Cover gallery writes one page with the cover of every book kobold knows and opens it in the browser. "
+            "On top are the books read most recently, then the ones given five stars on the reader, in the order they were read, "
+            "then the whole library as a shelf has it: by the writer's surname, then by title.",
+            "A read book has a ✓: one filed with Finish, or one KOReader calls complete. A nook book has …. A red dot says that "
+            "there is a review: the stars and the note written on KOReader's book status page, shown when the pointer is over the cover, "
+            "with the author, year and genre and links to the book at Open Library and Goodreads. A book without a cover gets a drawn one.",
+            "The field on top filters the library by any word of a title, author, year or genre. The page is made anew each time "
+            "and lies with its covers in the gallery folder of the workflow's data folder; reviews are read from the reader, "
+            "so connect it first.",
+        ),
+        (
+            ("gallery ↩", "make the page and open it in the browser"),
+            ("covers ↩", "the same"),
+        ),
+    ),
+    Topic(
+        "Atlas",
+        "type atlas or map and ↩: every book as a point of light on one map in the browser, alike books together",
+        (
+            "Atlas draws the whole library as a night sky and opens it in the browser. Every book is a point of light, and books that "
+            "are alike lie together: the page places them by the same likeness More like it goes by, so a writer's books, a series "
+            "or a subject gather into a clump with nothing marked by hand. A clump of one writer carries the surname, a mixed one "
+            "the genre most of it shares; a book many others lean on shines larger.",
+            "Drag to move and scroll to zoom; titles appear once few enough books are in sight. The pointer over a light shows the "
+            "cover, author, year and genre and draws lines to the book's kin; a click keeps that book until a click elsewhere. "
+            "Find a book dims everything that does not match. Genre, Age and Read colour the lights by genre, by the year "
+            "written, or by read and being read.",
+            "▶ plays the library growing: the books come out in the order they were written, or in the order they came to the "
+            "library. Gallery and Atlas are two pages of one folder and each leads to the other; both are made anew by either "
+            "action. A book the index has no vector for yet is counted on top and left out: update the index.",
+        ),
+        (
+            ("atlas ↩", "draw the map and open it in the browser"),
+            ("map ↩", "the same"),
+        ),
+    ),
+    Topic(
         "Demo library",
         "type demo or showcase and ↩: classics on a made-up reader that show every feature, with yours untouched",
         (

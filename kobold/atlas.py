@@ -1,0 +1,97 @@
+from __future__ import annotations
+
+import json
+
+from kobold import index, pages
+from kobold.naming import author_folder
+
+SHOW = "atlas"
+PAGE = "atlas.html"
+STYLE = "atlas.css"
+SCRIPTS = ("atlas_layout.js", "atlas_view.js")
+# the vectors More like it goes by; with several models, the one that has placed the most books
+SIGNED = """
+SELECT id, hex(sig) FROM vectors WHERE sig IS NOT NULL AND model = (
+    SELECT model FROM vectors WHERE sig IS NOT NULL GROUP BY model ORDER BY count(*) DESC, model LIMIT 1
+)
+"""
+CAME = "SELECT id, mtime FROM entities"
+UNPLACED = "{} not placed yet: update the index"
+COLOURS = (("genre", "Genre"), ("age", "Age"), ("state", "Read"))
+ORDERS = (("y", "by year written"), ("m", "by date added"))
+
+
+def signatures(ctx) -> dict:
+    return {book: signature.lower() for book, signature in index.rows(ctx, SIGNED)}
+
+
+def came(ctx) -> dict:
+    return dict(index.rows(ctx, CAME))
+
+
+def year_of(told: str) -> int:
+    return int(told) if told.isdigit() else 0
+
+
+def surname_of(authors: str) -> str:
+    return author_folder(authors).partition(",")[0]
+
+
+def star(book, signature: str, came_at: float) -> dict:
+    return {
+        "t": book.title,
+        "a": book.authors,
+        "w": surname_of(book.authors),
+        "y": year_of(book.year),
+        "g": book.genre,
+        "s": book.state,
+        "c": book.cover,
+        "h": signature,
+        "m": int(came_at),
+    }
+
+
+# in the order of the ids: the layout starts from a seed, so the same books make the same map
+def stars(shown: list, signed: dict, came_at: dict) -> list:
+    placed = sorted((book for book in shown if book.id in signed), key=lambda book: book.id)
+    return [star(book, signed[book.id], came_at.get(book.id) or 0) for book in placed]
+
+
+# JSON in a script element: only a closing tag could end it early
+def carried(data: list) -> str:
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+
+
+def summed(count: int, unplaced: int) -> str:
+    return " · ".join([pages.counted(count, "book"), *([UNPLACED.format(unplaced)] if unplaced else [])])
+
+
+def chosen_by(name: str, options: tuple) -> str:
+    buttons = "".join(f'<button data-{name}="{value}">{label}</button>' for value, label in options)
+    return f'<span class="choice" id="{name}">{buttons}</span>'
+
+
+def order_picker() -> str:
+    options = "".join(f'<option value="{value}">{label}</option>' for value, label in ORDERS)
+    return f'<select id="order">{options}</select>'
+
+
+def head_of(count: int, unplaced: int) -> str:
+    find = '<input id="find" type="search" placeholder="Find a book" autocomplete="off">'
+    play = f'<button id="play" title="Watch the library grow">▶</button>{order_picker()}<span id="when"></span>'
+    return f"<header>{pages.nav(PAGE)}<small>{summed(count, unplaced)}</small>{find}{chosen_by('colour', COLOURS)}{play}</header>"
+
+
+def body_of(placed: list, unplaced: int, now: float) -> str:
+    data = f'<script id="stars" type="application/json">{carried(placed)}</script>'
+    made = f"<footer>Made by kobold on {pages.made_on(now)} · drag to move, scroll to zoom, click a book to keep it</footer>"
+    return f'{head_of(len(placed), unplaced)}\n<canvas id="sky"></canvas><div id="card" hidden></div>\n{made}\n{data}'
+
+
+def page(placed: list, unplaced: int, now: float) -> str:
+    return pages.document("Atlas", STYLE, body_of(placed, unplaced, now), SCRIPTS)
+
+
+def page_of(shown: list, ctx, now: float) -> str:
+    placed = stars(shown, signatures(ctx), came(ctx))
+    return page(placed, len(shown) - len(placed), now)

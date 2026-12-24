@@ -25,6 +25,7 @@ from kobold import (
     covers,
     dashboard,
     demo,
+    gallery,
     guide,
     home,
     latest,
@@ -89,6 +90,7 @@ GENRES_SET = "{} genres set"
 CAPTIONS_ARE_FOR_THE_DEMO = "Captions belong to the demo library: type demo and ↩"
 CAPTION_SHOWN = "Caption shown · ⌘L changes it"
 CAPTION_OFF = "Caption taken off"
+NO_GALLERY = "No books to show yet: update the index first"
 EVERY_BOOK_FOUND = "every book found"
 
 
@@ -780,6 +782,11 @@ def switched(spot: Spot, ctx) -> dict:
     return {**moved(Spot(), spot, showcase.switch(), ctx), **caption.shown("")}
 
 
+# the browser takes over, as an opened book does
+def gallery_shown(which: str, ctx) -> dict:
+    return {"finish": {}} if gallery.show(api.context(KIND, ctx), which) else told(NO_GALLERY)
+
+
 def caption_asked() -> dict:
     return caption.asking(caption.kept()) if demo.is_redirected(os.environ) else told(CAPTIONS_ARE_FOR_THE_DEMO)
 
@@ -817,6 +824,8 @@ def act(
         return ask_the_help(row, spot, ctx) if key == DEFAULT else {}
     if isinstance(row, Head) and row.verb == showcase.SWITCH:
         return switched(spot, ctx) if key == DEFAULT else {}
+    if isinstance(row, Head) and row.verb in gallery.PAGES:
+        return gallery_shown(row.verb, ctx) if key == DEFAULT else {}
     if isinstance(row, Head) and row.complete and key == DEFAULT:
         return moved(Spot(view=row.complete), spot, "", ctx)
     verb = as_it_stands(verb_for(row, key), row, ctx) if row else None

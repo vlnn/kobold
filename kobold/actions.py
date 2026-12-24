@@ -38,6 +38,20 @@ ACTIONS = (
         ("demo", "showcase"),
         verb="demo",
     ),
+    Action(
+        "gallery",
+        "Cover gallery",
+        "every cover on one page in the browser: recently read, five stars, the library",
+        ("gallery", "covers"),
+        verb="gallery",
+    ),
+    Action(
+        "atlas",
+        "Atlas",
+        "every book as a point of light on one map in the browser, alike books together",
+        ("atlas", "map"),
+        verb="atlas",
+    ),
     Action("help", "Help", "keys, filters and actions", ("help", "keys", "?")),
 )
 

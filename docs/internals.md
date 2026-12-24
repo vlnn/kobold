@@ -118,6 +118,26 @@ A caption is `kobold.caption`. ⌘L is a root shortcut that runs `window caption
 
 The old list, `kbc`, has no row for the switch, but it reads whichever library the window was switched to.
 
+## The cover gallery
+
+`kobold.gallery` writes `gallery/index.html` in the data folder and hands it to `open`. It is off every keystroke's path: the module is loaded by the window only, and its work is done once, on ↩.
+
+- **The books** are every entity of the index, gathered as a batch action gathers them, so the 40-row limit of a list does not apply.
+- **Read** is a `done` in the journal or `status = "complete"` in the summary KOReader keeps beside the book; the time is the journal's, or else the sidecar's. **Being read** is a book in the nook.
+- **Reviews** are `rating` and `note` of that same summary (`kobold.progress.read_review`), read from the first reachable device copy that has a sidecar. Nothing of this is indexed: a reader that is not connected gives no reviews.
+- **Covers** are the files hoard keeps in the cache's `icons/` folder, copied to `gallery/covers/` under the book's id; the folder is emptied first. A book without one gets a tile drawn in CSS, its hue taken from the title.
+- **The page** is one file: `gallery.css` and `gallery.js`, which lie beside the module, are put into it. Everything a book says of itself goes through `html.escape`.
+
+## The atlas
+
+`kobold.atlas` writes `gallery/atlas.html`; `kobold.gallery.written` makes both pages, and `kobold.pages` holds what they share.
+
+- **What the page carries** is one JSON list in a script element: for each book its title, author, surname, year, genre, state, cover, the time it came, and the 128-bit signature hoard keeps beside the book's likeness vector (`vectors.sig`), in hex. With several models the one that has signed the most books is used. Books are listed in the order of their ids, so the layout's seed gives the same map each time.
+- **The layout is done in the browser**, by `atlas_layout.js`. Signatures that differ in few bits stand for vectors that are close, so each book's 8 nearest are found by counting differing bits, all pairs, in typed arrays. Each link is weighted by the cosine those bits stand for, to the fourth power: kin outweighs chance neighbours by ten to a hundred times. Then, as UMAP does, linked books are drawn together in proportion to that weight and every book is pushed from a few taken at random, in steps that shrink to nothing. Kin stops a set distance short, so a clump is a cluster and not a point; a slight pull to the middle keeps untied clumps in sight.
+- **Clumps** are not read off the picture: books are kin when each has the other among its nearest and the link is strong enough, and kin of kin are one clump, named when a surname covers 60% of it or a genre 40%.
+- **`atlas_view.js`** draws on a canvas with additive lights, and holds the pointer, zoom, search, colours and the timelapse. The two scripts are put into the page one after the other and share a scope, so they may declare no name twice; a test checks it.
+- **Tests** for the layout run it under `node` and are skipped where there is none. The view was driven in headless Chrome by hand, not in the suite.
+
 ## Where things are
 
 Alfred's workflow data folder, `~/Library/Application Support/Alfred/Workflow Data/com.anokhin.kobold`, holds `kobold.sqlite`: the index (what kobold reads back from it is in `kobold.index`), your genres, the standard spellings, the model's answers and the last 300 exchanges with it, the vectors and the undo journal, `opened.json`: the books opened from the window, `runs.json`: when each update ran, `held-back.json`: the files an undone pull left where they arrived, and `kobold-rules.sqlite`: each book's subjects and the genre rules learned from your picks. Both survive workflow updates and cache clears. The cache folder, `~/Library/Caches/com.runningwithcrayons.Alfred/Workflow Data/com.anokhin.kobold`, holds the covers, `seen.json` and `worker.log`, where background updates and model passes write what went wrong.

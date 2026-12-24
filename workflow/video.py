@@ -26,6 +26,7 @@ import contextlib
 import json
 import math
 import os
+import plistlib
 import shutil
 import signal
 import subprocess
@@ -67,6 +68,13 @@ NOT_KOBOLDS = (
     "{} and ↩ opened {}, not kobold's window, so nothing was filmed or pressed there.\n"
     "If the window has another keyword in your Alfred, name it: make video KEYWORD=kob\n"
     "(kb is the released one; a keyword changed in Alfred stays changed when the workflow is updated)."
+)
+PREFERENCES_SAID = "~/Library/Application Support/Alfred/prefs.json"
+DEFAULT_PREFERENCES = "~/Library/Application Support/Alfred/Alfred.alfredpreferences"
+SHOWN = 4
+OLDER_BUILD = (
+    "The kobold installed in Alfred is not this checkout ({} differ), so the video would show another window.\n"
+    "Install this one first:  make window && open dist/kobold-window.alfredworkflow"
 )
 UI = REPO / "workflow" / "kobold.alfredui" / "ui.json"
 SLACK = 2
@@ -448,9 +456,50 @@ def preview(scenario: Path) -> None:
     print("\n".join(described(step) for step in [*opening, *rest]))
 
 
+def preferences(said: Path | None = None) -> Path:
+    try:
+        return Path(json.loads((said or Path(PREFERENCES_SAID).expanduser()).read_text(encoding="utf-8"))["current"])
+    except (OSError, ValueError, KeyError):
+        return Path(DEFAULT_PREFERENCES).expanduser()
+
+
+def bundle_id_of(plist: Path) -> str:
+    try:
+        with open(plist, "rb") as handle:
+            return plistlib.load(handle).get("bundleid", "")
+    except (OSError, ValueError):
+        return ""
+
+
+def installed_in(preferences: Path) -> Path | None:
+    plists = sorted(preferences.glob("workflows/*/info.plist"))
+    return next((plist.parent for plist in plists if bundle_id_of(plist) == BUNDLE_ID), None)
+
+
+def same(one: Path, other: Path) -> bool:
+    return other.is_file() and one.read_bytes() == other.read_bytes()
+
+
+# a build copies the package as it is, so a source that differs from the installed one means Alfred runs another build
+def differing(installed: Path, checkout: Path) -> list:
+    sources = sorted((checkout / "kobold").glob("*.py"))
+    return [source.name for source in sources if not same(source, installed / "kobold" / source.name)]
+
+
+def out_of_date() -> list:
+    installed = installed_in(preferences())
+    return differing(installed, REPO) if installed else []
+
+
+def named(files: list) -> str:
+    return ", ".join(files[:SHOWN]) + (f" and {len(files) - SHOWN} more" if len(files) > SHOWN else "")
+
+
 def film_all(scenarios: list) -> None:
     if sys.platform != "darwin":
         raise SystemExit("Filming drives the real Alfred, so it runs on macOS only. --dry-run prints the steps anywhere.")
+    if stale := out_of_date():
+        raise SystemExit(OLDER_BUILD.format(named(stale)))
     kept = clipboard()
     try:
         for scenario in scenarios:

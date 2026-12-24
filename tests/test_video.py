@@ -418,3 +418,58 @@ def test_a_wrong_window_names_the_keyword_tried_and_how_to_give_another(mocker, 
     mocker.patch.object(video, "window_frame", return_value=(300, 180, 680, 420))
     with pytest.raises(video.NotFilmed, match="(?s)kb and ↩ opened.*make video KEYWORD="):
         video.kobolds_frame()
+
+
+def a_checkout(root: Path, sources: dict) -> Path:
+    (root / "kobold").mkdir(parents=True)
+    for name, text in sources.items():
+        (root / "kobold" / name).write_text(text)
+    return root
+
+
+@pytest.mark.parametrize(
+    ("installed", "differing", "why"),
+    [
+        ({"window.py": "new", "caption.py": "same"}, [], "the same files are the same build"),
+        ({"window.py": "old", "caption.py": "same"}, ["window.py"], "a file that differs is an older build"),
+        ({"caption.py": "same"}, ["window.py"], "a file the installed build lacks is one too"),
+    ],
+)
+def test_an_installed_build_is_compared_with_the_checkout(tmp_path, installed, differing, why):
+    checkout = a_checkout(tmp_path / "checkout", {"window.py": "new", "caption.py": "same"})
+    assert video.differing(a_checkout(tmp_path / "installed", installed), checkout) == differing, why
+
+
+def an_installed_workflow(preferences: Path, folder: str, bundle_id: str) -> Path:
+    home = preferences / "workflows" / folder
+    home.mkdir(parents=True)
+    with open(home / "info.plist", "wb") as handle:
+        video.plistlib.dump({"bundleid": bundle_id}, handle)
+    return home
+
+
+def test_the_installed_workflow_is_found_by_its_bundle_id(tmp_path):
+    an_installed_workflow(tmp_path, "user.workflow.A", "com.example.other")
+    kobold = an_installed_workflow(tmp_path, "user.workflow.B", video.BUNDLE_ID)
+    assert video.installed_in(tmp_path) == kobold, "Alfred names workflow folders by a random id"
+
+
+def test_no_installed_workflow_is_found_where_there_is_none(tmp_path):
+    assert video.installed_in(tmp_path) is None, "preferences kept somewhere else cannot be checked, and are not guessed at"
+
+
+def test_alfreds_preferences_are_where_alfred_says(tmp_path):
+    said = tmp_path / "prefs.json"
+    said.write_text('{"current": "/Users/me/Sync/Alfred.alfredpreferences"}')
+    assert video.preferences(said) == Path("/Users/me/Sync/Alfred.alfredpreferences"), "synced preferences are not in the default place"
+    assert video.preferences(tmp_path / "none.json") == Path(video.DEFAULT_PREFERENCES).expanduser(), "else the default is tried"
+
+
+def test_filming_stops_when_alfred_runs_an_older_kobold(mocker, tmp_path):
+    (tmp_path / "01-a.demo").write_text("open\nwait 1\n")
+    mocker.patch.object(video.sys, "platform", "darwin")
+    mocker.patch.object(video, "out_of_date", return_value=["window.py", "caption.py"])
+    film = mocker.patch.object(video, "film")
+    with pytest.raises(SystemExit, match="(?s)not this checkout.*window.py, caption.py.*make window"):
+        video.main([str(tmp_path)])
+    film.assert_not_called()
