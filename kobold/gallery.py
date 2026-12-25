@@ -88,16 +88,24 @@ def read_when(found, kept: Kept, filed: dict) -> float:
     return filed.get(found.entity.id) or (kept.at if kept.progress.status == COMPLETE else 0.0)
 
 
-def icon_of(book: str, ctx) -> Path | None:
-    return next(iter(sorted((Path(ctx.cache) / ICONS).glob(f"{book}.*"))), None)
+def icon_folder(ctx) -> Path:
+    return Path(ctx.cache) / ICONS
 
 
-def cover_of(book: str, ctx) -> str:
-    icon = icon_of(book, ctx)
-    return f"{COVERS}/{icon.name}" if icon else ""
+def book_of(icon: Path) -> str:
+    return icon.name.partition(".")[0]
 
 
-def shown_of(found, filed: dict, ctx) -> Shown:
+# every icon by its book, the folder read once; of two pictures of one book the first by name
+def icons_in(ctx) -> dict:
+    return {book_of(icon): icon for icon in sorted(icon_folder(ctx).glob("*.*"), reverse=True)}
+
+
+def cover_of(book: str, icons: dict) -> str:
+    return f"{COVERS}/{icons[book].name}" if book in icons else ""
+
+
+def shown_of(found, filed: dict, icons: dict, ctx) -> Shown:
     authors, _, year, _ = found.entity.fields
     kept = kept_by_koreader(found)
     return Shown(
@@ -107,7 +115,7 @@ def shown_of(found, filed: dict, ctx) -> Shown:
         year=year,
         genre=rules.shelf_of(found, ctx),
         state=state_of(found, kept, filed),
-        cover=cover_of(found.entity.id, ctx),
+        cover=cover_of(found.entity.id, icons),
         rating=kept.review.rating,
         note=kept.review.note,
         read_at=read_when(found, kept, filed),
@@ -115,8 +123,8 @@ def shown_of(found, filed: dict, ctx) -> Shown:
 
 
 def books(ctx) -> list:
-    filed = filed_at(ctx)
-    return [shown_of(found, filed, ctx) for found in selection.gathered(parsed(""), ctx)]
+    filed, icons = filed_at(ctx), icons_in(ctx)
+    return [shown_of(found, filed, icons, ctx) for found in selection.gathered(parsed(""), ctx)]
 
 
 def recently_read(shown: list) -> list:
@@ -231,7 +239,7 @@ def with_covers(shown: list, folder: Path, ctx) -> None:
     (folder / COVERS).mkdir(parents=True)
     for book in shown:
         if book.cover:
-            shutil.copyfile(icon_of(book.id, ctx), folder / book.cover)
+            shutil.copyfile(icon_folder(ctx) / Path(book.cover).name, folder / book.cover)
 
 
 def pages_of(shown: list, ctx, now: float) -> dict:

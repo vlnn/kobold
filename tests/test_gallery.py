@@ -134,6 +134,40 @@ def test_writing_again_leaves_no_cover_of_a_book_that_is_gone(demo_library):
     assert not (page.parent / gallery.COVERS / "gone.jpg").exists(), "the folder should hold this library's covers only"
 
 
+def icon(ctx, name: str) -> Path:
+    path = Path(ctx.cache) / gallery.ICONS / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"picture")
+    return path
+
+
+@pytest.mark.parametrize(
+    ("names", "book", "expected", "why"),
+    [
+        (["b1.jpg"], "b1", "b1.jpg", "a book's icon is the file named after its id"),
+        (["b1.png", "b1.jpg"], "b1", "b1.jpg", "of two pictures of one book the first by name is taken"),
+        (["b10.jpg"], "b1", None, "another book's icon is not this one's"),
+        ([], "b1", None, "a book without an icon has none"),
+    ],
+)
+def test_the_icon_of_a_book(demo_library, names, book, expected, why):
+    for name in names:
+        icon(demo_library, name)
+    found = gallery.icons_in(demo_library).get(book)
+    assert (found.name if found else None) == expected, why
+
+
+def test_a_library_without_icons_has_none(tmp_path):
+    environ = {"alfred_workflow_data": str(tmp_path / "data"), "alfred_workflow_cache": str(tmp_path / "cache")}
+    assert gallery.icons_in(showcase.settings_in(environ)) == {}, "a missing icons folder should be no covers, not an error"
+
+
+def test_the_icons_folder_is_read_once_however_many_books(demo_library, mocker):
+    listed = mocker.spy(gallery, "icons_in")
+    gallery.written(demo_library, NOW)
+    assert listed.call_count == 1, "looking the folder through for every book makes a big library wait minutes"
+
+
 def test_showing_the_gallery_opens_it(demo_library, mocker):
     opened = mocker.patch("kobold.gallery.subprocess.Popen")
     page = gallery.show(demo_library)
