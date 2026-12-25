@@ -16,9 +16,12 @@ SELECT id, hex(sig) FROM vectors WHERE sig IS NOT NULL AND model = (
 )
 """
 CAME = "SELECT id, mtime FROM entities"
+SIZES = "SELECT id, size FROM entities"
 UNPLACED = "{} not placed yet: update the index"
 COLOURS = (("genre", "Genre"), ("age", "Age"), ("state", "Read"))
 ORDERS = (("y", "by year written"), ("m", "by date added"))
+DEPTHS = (("", "Flat"), ("y", "Year"), ("m", "Added"), ("b", "Size"))
+HOW = "drag to move, scroll to zoom, click a book to keep it · lifted off the map: drag to turn, ⇧-drag to move"
 
 
 def signatures(ctx) -> dict:
@@ -29,6 +32,10 @@ def came(ctx) -> dict:
     return dict(index.rows(ctx, CAME))
 
 
+def sizes(ctx) -> dict:
+    return dict(index.rows(ctx, SIZES))
+
+
 def year_of(told: str) -> int:
     return int(told) if told.isdigit() else 0
 
@@ -37,7 +44,7 @@ def surname_of(authors: str) -> str:
     return author_folder(authors).partition(",")[0]
 
 
-def star(book, signature: str, came_at: float) -> dict:
+def star(book, signature: str, came_at: float, size: int = 0) -> dict:
     return {
         "t": book.title,
         "a": book.authors,
@@ -48,13 +55,14 @@ def star(book, signature: str, came_at: float) -> dict:
         "c": book.cover,
         "h": signature,
         "m": int(came_at),
+        "b": size,
     }
 
 
 # in the order of the ids: the layout starts from a seed, so the same books make the same map
-def stars(shown: list, signed: dict, came_at: dict) -> list:
+def stars(shown: list, signed: dict, came_at: dict, sized: dict | None = None) -> list:
     placed = sorted((book for book in shown if book.id in signed), key=lambda book: book.id)
-    return [star(book, signed[book.id], came_at.get(book.id) or 0) for book in placed]
+    return [star(book, signed[book.id], came_at.get(book.id) or 0, (sized or {}).get(book.id) or 0) for book in placed]
 
 
 # JSON in a script element: only a closing tag could end it early
@@ -79,12 +87,13 @@ def order_picker() -> str:
 def head_of(count: int, unplaced: int) -> str:
     find = '<input id="find" type="search" placeholder="Find a book" autocomplete="off">'
     play = f'<button id="play" title="Watch the library grow">▶</button>{order_picker()}<span id="when"></span>'
-    return f"<header>{pages.nav(PAGE)}<small>{summed(count, unplaced)}</small>{find}{chosen_by('colour', COLOURS)}{play}</header>"
+    choices = chosen_by("colour", COLOURS) + chosen_by("depth", DEPTHS)
+    return f"<header>{pages.nav(PAGE)}<small>{summed(count, unplaced)}</small>{find}{choices}{play}</header>"
 
 
 def body_of(placed: list, unplaced: int, now: float) -> str:
     data = f'<script id="stars" type="application/json">{carried(placed)}</script>'
-    made = f"<footer>Made by kobold on {pages.made_on(now)} · drag to move, scroll to zoom, click a book to keep it</footer>"
+    made = f"<footer>Made by kobold on {pages.made_on(now)} · {HOW}</footer>"
     return f'{head_of(len(placed), unplaced)}\n<canvas id="sky"></canvas><div id="card" hidden></div>\n{made}\n{data}'
 
 
@@ -93,5 +102,5 @@ def page(placed: list, unplaced: int, now: float) -> str:
 
 
 def page_of(shown: list, ctx, now: float) -> str:
-    placed = stars(shown, signatures(ctx), came(ctx))
+    placed = stars(shown, signatures(ctx), came(ctx), sizes(ctx))
     return page(placed, len(shown) - len(placed), now)

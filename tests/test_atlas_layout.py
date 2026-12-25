@@ -142,3 +142,79 @@ def test_clumps_are_found_and_named():
 def test_a_library_too_small_to_lay_out_does_not_fail(count, why):
     signatures = [hexed(n) for n in range(count)]
     assert len(laid_out(signatures)) == count, why
+
+
+GROUND = -1.25
+
+
+def heights(values: list) -> list:
+    return asked("Array.from(atlas.heights(given))", values)
+
+
+@pytest.mark.parametrize(
+    ("values", "expected", "why"),
+    [
+        ([1900, 1950, 2000], [-1, 0, 1], "the least is lowest, the most highest, the rest between by rank"),
+        ([2000, 1900, 1950], [1, -1, 0], "whatever order the books come in"),
+        ([400, 1950, 1960, 1970, 2000], [-1, -0.5, 0, 0.5, 1], "one book far off does not press the others together"),
+        ([1900, 1950, 1950, 2000], [-1, 0, 0, 1], "books of one value stand at one height"),
+        ([1900, 0, 2000], [-1, GROUND, 1], "a book that does not say stays on the ground, under the lowest"),
+        ([1950], [0], "one book has no range to stand in"),
+        ([1950, 1950], [0, 0], "nor have books that all say the same"),
+        ([0, 0], [GROUND, GROUND], "and where none says, all lie on the ground"),
+        ([], [], "an empty library has no heights"),
+    ],
+)
+def test_a_book_stands_as_high_as_its_place_in_the_range(values, expected, why):
+    assert heights(values) == pytest.approx(expected), why
+
+
+@pytest.mark.parametrize(
+    ("values", "expected", "why"),
+    [
+        ([1900, 1920, 1950, 1980, 2000], [[-1, 1900], [0, 1950], [1, 2000]], "the post is marked at the bottom, the middle and the top"),
+        ([1900, 0, 2000], [[-1, 1900], [1, 2000]], "a mark that would repeat another is left out, and the unknown mark nothing"),
+        ([1950, 1950], [[0, 1950]], "one value is one mark, where its books stand"),
+        ([0], [], "with nothing known there is nothing to mark"),
+    ],
+)
+def test_the_post_is_marked_with_the_values_at_its_heights(values, expected, why):
+    assert asked("atlas.marks(given, 3).map(mark => [mark.at, mark.value])", values) == expected, why
+
+
+QUARTER = "Math.PI / 2"
+
+
+@pytest.mark.parametrize(
+    ("turn", "tilt", "expected", "why"),
+    [
+        ("0", "0", [1, 2, 3], "seen from above and unturned, the map lies as it was drawn and height comes towards the eye"),
+        (QUARTER, "0", [-2, 1, 3], "a quarter turn swings the map round its middle"),
+        ("0", QUARTER, [1, -3, 2], "seen from the side, height is up the screen and the map's near edge comes towards the eye"),
+    ],
+)
+def test_a_point_is_turned_and_tilted(turn, tilt, expected, why):
+    assert asked(f"atlas.turned(1, 2, 3, {turn}, {tilt})", None) == pytest.approx(expected), why
+
+
+@pytest.mark.parametrize(("turn", "tilt"), [("0", "0"), ("0.7", "0"), ("0.7", "1.1"), ("-2", "0.4")])
+def test_a_drag_across_the_screen_is_a_move_on_the_map(turn, tilt):
+    there_and_back = (
+        f"(() => {{ const [x, y] = atlas.unturned(0.3, -0.2, {turn}, {tilt}); return atlas.turned(x, y, 0, {turn}, {tilt}); }})()"
+    )
+    assert asked(there_and_back, None)[:2] == pytest.approx([0.3, -0.2]), (
+        "the point under the pointer should follow it, however the map is turned"
+    )
+
+
+@pytest.mark.parametrize(
+    ("towards", "size", "why"),
+    [
+        (0, 1, "what lies in the plane of the map is drawn at its own size"),
+        (2, 2, "what is halfway to the eye is twice as large"),
+        (-4, 0.5, "what is as far behind is half as large"),
+        (4, 8, "and nothing is drawn behind the eye or without end"),
+    ],
+)
+def test_nearer_is_larger(towards, size, why):
+    assert asked(f"atlas.nearness({towards}, 4)", None) == pytest.approx(size), why

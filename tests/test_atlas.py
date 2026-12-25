@@ -33,7 +33,7 @@ def test_every_book_of_the_demo_has_a_signature(demo_library):
 
 
 def test_a_star_says_what_the_page_draws_and_tells():
-    star = atlas.star(a_book(state=gallery.READ, cover="covers/b1.jpg"), SIGNATURE, 1_700_000_000.9)
+    star = atlas.star(a_book(state=gallery.READ, cover="covers/b1.jpg"), SIGNATURE, 1_700_000_000.9, 512_000)
     assert star == {
         "t": "Ubik",
         "a": "Philip K. Dick",
@@ -44,7 +44,8 @@ def test_a_star_says_what_the_page_draws_and_tells():
         "c": "covers/b1.jpg",
         "h": SIGNATURE,
         "m": 1_700_000_000,
-    }, "title, author, the surname a clump is named by, year, genre, state, cover, signature and when the book came"
+        "b": 512_000,
+    }, "title, author, the surname a clump is named by, year, genre, state, cover, signature, when the book came and its size"
 
 
 @pytest.mark.parametrize(
@@ -67,6 +68,30 @@ def test_only_the_books_with_a_signature_are_stars_in_a_steady_order():
     books = [a_book(id="b"), a_book(id="c"), a_book(id="a")]
     placed = atlas.stars(books, {"a": SIGNATURE, "b": SIGNATURE}, {"a": 3.0})
     assert [star["m"] for star in placed] == [3, 0], "by id, so that the map is the same each time; a book without a vector has no place"
+
+
+def test_a_star_knows_the_size_of_its_book():
+    placed = atlas.stars([a_book(id="a"), a_book(id="b")], {"a": SIGNATURE, "b": SIGNATURE}, {}, {"a": 2048})
+    assert [star["b"] for star in placed] == [2048, 0], "a size the index does not know is none"
+
+
+def test_the_books_of_the_demo_have_their_sizes(demo_library):
+    drawn = atlas.stars(gallery.books(demo_library), atlas.signatures(demo_library), atlas.came(demo_library), atlas.sizes(demo_library))
+    assert sorted(star["b"] for star in drawn) == sorted(atlas.sizes(demo_library).values()), "the size is the file's, as the index has it"
+    assert sum(1 for star in drawn if star["b"] > 0) > len(drawn) / 2, "and nearly every book has one"
+
+
+@pytest.mark.parametrize(
+    ("value", "label", "why"),
+    [
+        ("", "Flat", "the map can lie flat"),
+        ("y", "Year", "or rise by the year written"),
+        ("m", "Added", "by when a book came"),
+        ("b", "Size", "by its size"),
+    ],
+)
+def test_the_page_offers_what_lifts_the_books(value, label, why):
+    assert f'<button data-depth="{value}">{label}</button>' in atlas.page([atlas.star(a_book(), SIGNATURE, 5)], 0, NOW), why
 
 
 def test_the_page_holds_the_stars_as_data():

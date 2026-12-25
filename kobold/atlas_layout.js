@@ -11,6 +11,9 @@ const KIN = 0.05;
 const SMALLEST_CLUMP = 3;
 const ONE_WRITER = 0.6;
 const ONE_GENRE = 0.4;
+const GROUND = -1.25;
+const CLOSEST_TO_THE_EYE = 0.5;
+const FLATTEST = 0.2;
 
 function wordsOf(hex) {
   const words = new Uint32Array(WORDS);
@@ -195,4 +198,47 @@ function called(members, stars) {
   return shelved >= ONE_GENRE * members.length ? genre : "";
 }
 
-if (typeof module !== "undefined") module.exports = { signed, apart, nearest, closeness, laidOut, clumps, called };
+function known(values) {
+  return Array.from(values).filter(value => value > 0).sort((a, b) => a - b);
+}
+
+// where a value stands among the known ones, from -1 for the least to 1 for the most; equal values share the middle of their run
+function heightIn(sorted, value) {
+  if (sorted.length < 2) return 0;
+  const first = sorted.indexOf(value), last = sorted.lastIndexOf(value);
+  return -1 + (first + last) / (sorted.length - 1);
+}
+
+// by rank and not by value: one book far off would press all the others into one layer
+function heights(values) {
+  const sorted = known(values);
+  return Float64Array.from(values, value => (value > 0 ? heightIn(sorted, value) : GROUND));
+}
+
+// the values found at even steps up the range, each at the height its books stand at
+function marks(values, howMany) {
+  const sorted = known(values), found = new Map();
+  for (let step = 0; step < howMany && sorted.length; step++) {
+    const value = sorted[Math.round((step / Math.max(1, howMany - 1)) * (sorted.length - 1))];
+    found.set(value, heightIn(sorted, value));
+  }
+  return [...found].map(([value, at]) => ({ at, value }));
+}
+
+// the map turned round its middle, then tilted back from lying flat under the eye: across and down the screen, and towards the eye
+function turned(x, y, z, turn, tilt) {
+  const across = x * Math.cos(turn) - y * Math.sin(turn), along = x * Math.sin(turn) + y * Math.cos(turn);
+  return [across, along * Math.cos(tilt) - z * Math.sin(tilt), along * Math.sin(tilt) + z * Math.cos(tilt)];
+}
+
+// the move on the map that a move across the screen stands for; a map seen nearly edge-on is not flung away by a small drag
+function unturned(across, down, turn, tilt) {
+  const along = down / Math.max(FLATTEST, Math.cos(tilt));
+  return [across * Math.cos(turn) + along * Math.sin(turn), along * Math.cos(turn) - across * Math.sin(turn)];
+}
+
+function nearness(towards, eye) {
+  return eye / Math.max(CLOSEST_TO_THE_EYE, eye - towards);
+}
+
+if (typeof module !== "undefined") module.exports = { signed, apart, nearest, closeness, laidOut, clumps, called, heights, marks, turned, unturned, nearness };

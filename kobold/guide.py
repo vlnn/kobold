@@ -508,6 +508,10 @@ TOPICS = (
             "cover, author, year and genre and draws lines to the book's kin; a click keeps that book until a click elsewhere. "
             "Find a book dims everything that does not match. Genre, Age and Read colour the lights by genre, by the year "
             "written, or by read and being read.",
+            "Year, Added and Size lift the books off the map: each rises as high as its place among the others by the year written, "
+            "the date it came or the size of its file, and the map tilts to show it. A post at the corner is marked with the values "
+            "at its heights, and a book that does not say stays on the ground. Lifted, drag turns the map and ⇧-drag moves it; "
+            "Flat lays it down again.",
             "▶ plays the library growing: the books come out in the order they were written, or in the order they came to the "
             "library. Gallery and Atlas are two pages of one folder and each leads to the other; both are made anew by either "
             "action. A book the index has no vector for yet is counted on top and left out: update the index.",

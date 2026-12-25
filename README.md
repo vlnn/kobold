@@ -37,6 +37,7 @@ Type `atlas` and ↩ **Atlas**: the whole library as a night sky in the browser.
 - The pointer over a light shows the cover, author, year and genre and draws lines to the book's kin. A click keeps that book until a click elsewhere.
 - **Find a book** dims everything that does not match.
 - **Genre**, **Age** and **Read** colour the lights by genre, by the year written, or by read and being read.
+- **Year**, **Added** and **Size** lift the books off the map: each rises as high as its place among the others by the year written, the date it came, or the size of its file, and the map tilts to show it. A post at the corner is marked with the values at its heights; a book that does not say stays on the ground. Lifted, drag turns the map and ⇧-drag moves it; **Flat** lays it down again.
 - **▶** plays the library growing, in the order the books were written or the order they came to the library.
 
 The atlas is `gallery/atlas.html`, beside the gallery's `index.html`: each page leads to the other, and either action writes both. The map is laid out in the browser when the page opens, about a second for a thousand books and a few for five thousand, and the same library always draws the same map. A book the index has no vector for yet is counted on top and left out until the next update.
