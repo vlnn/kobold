@@ -4,7 +4,7 @@ from functools import singledispatch
 
 from hoard.items import Head, Item
 
-from kobold import lists
+from kobold import lists, ratings
 from kobold.facts import unpacked
 from kobold.places import LIBRARY, NOOK, VAULT
 from kobold.scope import hidden_panels
@@ -39,6 +39,7 @@ HEAD_SYMBOLS = {
     "model": "cpu",
     "go": "arrow.right.circle",
     "help": "questionmark.circle",
+    "rate": "star",
     "askhelp": "sparkles",
 }
 VERB_SYMBOLS = {
@@ -56,6 +57,7 @@ LABELS = {
     "to_nook": "To the nook",
     "series": "Series to the nook",
     "done": "Finish",
+    "rate": "Give it these stars",
     "remove": "Remove",
     "stamp": "Stamp",
     "explain": "Dictionary",
@@ -91,6 +93,7 @@ DO_SYMBOLS = {
     "to_nook": "arrow.down.circle",
     "series": "books.vertical",
     "done": "checkmark.circle",
+    "rate": "star",
     "pick": "tag",
     "fix": "wand.and.stars",
     "stamp": "pencil",
@@ -225,6 +228,7 @@ def book_cell(item: Item, lead: str, facts: dict) -> dict:
             lead,
             facts.get("genre", ""),
             on_list(facts),
+            ratings.stars(facts.get("rating", 0)),
             facts.get("authors", ""),
             facts.get("series", ""),
             facts.get("year", ""),

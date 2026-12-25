@@ -97,3 +97,8 @@ def test_read_review(lua, review, why):
 
 def test_a_status_is_read_past_a_note_with_a_brace_in_it():
     assert read_progress(REVIEWED).status == "complete", "a } in the review should not end the summary early"
+
+
+def test_a_note_that_speaks_of_a_rating_is_not_read_as_one():
+    lua = 'return { ["summary"] = { ["note"] = "My rating = 2, at first.", ["rating"] = 5 } }'
+    assert read_review(lua) == Review(5, "My rating = 2, at first."), "the stars are the table's own, not words of the note"

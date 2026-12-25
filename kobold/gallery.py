@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import quote_plus
 
-from kobold import atlas, index, pages, rules, selection, series
+from kobold import atlas, index, pages, ratings, rules, selection, series
 from kobold.naming import author_folder
 from kobold.pages import counted, text
 from kobold.places import DEVICE, LIBRARY, NOOK, VAULT
@@ -118,7 +118,7 @@ def number_in_series(label: str) -> float:
     return series.number(series.parts(label)[1]) or 0.0
 
 
-def shown_of(found, filed: dict, icons: dict, ctx) -> Shown:
+def shown_of(found, filed: dict, icons: dict, starred: dict, ctx) -> Shown:
     authors, in_series, year, _ = found.entity.fields
     kept = kept_by_koreader(found)
     return Shown(
@@ -129,7 +129,7 @@ def shown_of(found, filed: dict, icons: dict, ctx) -> Shown:
         genre=rules.shelf_of(found, ctx),
         state=state_of(found, kept, filed),
         cover=cover_of(found.entity.id, icons),
-        rating=kept.review.rating,
+        rating=starred.get(found.entity.id) or kept.review.rating,
         note=kept.review.note,
         read_at=read_when(found, kept, filed),
         place=place_of(found),
@@ -140,8 +140,8 @@ def shown_of(found, filed: dict, icons: dict, ctx) -> Shown:
 
 
 def books(ctx) -> list:
-    filed, icons = filed_at(ctx), icons_in(ctx)
-    return [shown_of(found, filed, icons, ctx) for found in selection.gathered(parsed(""), ctx)]
+    filed, icons, starred = filed_at(ctx), icons_in(ctx), ratings.own(ctx)
+    return [shown_of(found, filed, icons, starred, ctx) for found in selection.gathered(parsed(""), ctx)]
 
 
 def recently_read(shown: list) -> list:

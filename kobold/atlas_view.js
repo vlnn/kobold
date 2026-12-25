@@ -28,6 +28,7 @@ const POST_MARKS = 5;
 const RANGES = { y: "year written", m: "date added", b: "file size", p: "how far read", k: "stars", o: "last opened", n: "place in series" };
 const PLACE_HUES = { nook: "hsl(35 95% 60%)", vault: "hsl(130 60% 55%)", library: "hsl(215 60% 64%)" };
 const TWIN_BITS = 12;
+const LOVED = 5;
 const SENT = 10;
 const MOST_SENT = 600;
 const RINGS = [0.25, 0.5, 0.75, 1];
@@ -68,6 +69,7 @@ const ONLY = {
   twins: () => pairs.flat(),
   path: () => readInOrder,
   unopened: () => untouched(groups, stars.map(star => Boolean(star.s))).flat(),
+  loved: () => stars.flatMap((star, i) => (star.k >= LOVED ? [i] : [])),
 };
 const glows = new Map();
 let waiting = false;
@@ -124,7 +126,12 @@ function byPlace(star) {
   return PLACE_HUES[star.l] || UNKNOWN;
 }
 
-const COLOURED = { genre: byGenre, age: byAge, state: byState, place: byPlace };
+// the more stars the warmer and brighter; a book without any stays grey
+function byStars(star) {
+  return star.k ? `hsl(${20 + 7 * star.k} ${50 + 10 * star.k}% ${38 + 6 * star.k}%)` : UNKNOWN;
+}
+
+const COLOURED = { genre: byGenre, age: byAge, state: byState, place: byPlace, stars: byStars };
 
 function glowOf(colour) {
   if (glows.has(colour)) return glows.get(colour);
@@ -434,7 +441,8 @@ function joined(...parts) {
 function told(i) {
   const star = stars[i], about = document.createElement("div");
   const more = lift.by && lift.by !== "y" ? whenOf(star, lift.by) : "";
-  const lines = [joined(star.a, star.y || ""), star.g, joined(star.l, star.s, more), odd[i] ? `its kin are ${odd[i]}` : ""];
+  const given = lift.by === "k" ? "" : SAID.k(star.k);
+  const lines = [joined(star.a, star.y || ""), star.g, joined(star.l, star.s, given, more), odd[i] ? `its kin are ${odd[i]}` : ""];
   about.append(line("strong", star.t), ...lines.filter(Boolean).map(words => line("span", words)));
   return about;
 }

@@ -7,7 +7,7 @@ import pytest
 from hoard import api
 from hoard.testing import make_epub
 
-from kobold import KIND, menus, series, window
+from kobold import KIND, menus, ratings, series, window
 from tests.test_verbs import act, books, tag, tree
 from tests.test_window import ids, rows_of, titles, where
 
@@ -277,10 +277,15 @@ def test_bringing_the_series_brings_every_book_of_it(shelf, reader):
     assert (document["variables"]["typed"], document["variables"]["view"]) == ("towers", ""), "and the window is back in the search"
 
 
+# these are about what follows a Finish; the stars it asks for first have their own tests
+def unasked(ctx):
+    return ctx._replace(config={**ctx.config, ratings.ON_DONE: "0"})
+
+
 def finished(ctx, title: str) -> dict:
     tag(ctx, title, "fiction/sci-fi")
     menu = menu_of(ctx, title)
-    return window.menu("one", "", entry(menu, "Finish")["uid"], *where(menu), ctx)
+    return window.menu("one", "", entry(menu, "Finish")["uid"], *where(menu), unasked(ctx))
 
 
 def test_finishing_a_book_of_a_series_offers_the_next_one(shelf):
@@ -314,7 +319,7 @@ def test_a_book_that_could_not_be_finished_offers_nothing(shelf):
 def test_a_book_finished_with_the_genre_of_the_shelf_it_left_offers_the_next_one(shelf, reader):
     act(shelf, "to_nook", DEAD_CITY)
     menu = menu_of(shelf, DEAD_CITY)
-    document = window.menu("one", "", entry(menu, "Finish")["uid"], *where(menu), shelf)
+    document = window.menu("one", "", entry(menu, "Finish")["uid"], *where(menu), unasked(shelf))
     said = ids(document)["notice"]["text"]
     assert nook_of(reader) == ["ubik.epub"], "kobold is sure of the genre a book left its shelf with, so Finish files it"
     assert where(document) == (f"menu #{uid(shelf, TORON)} to_nook", "towers", ""), "and a finished book offers the next of its series"

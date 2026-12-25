@@ -18,7 +18,7 @@ SELECT id, hex(sig) FROM vectors WHERE sig IS NOT NULL AND model = (
 CAME = "SELECT id, mtime FROM entities"
 SIZES = "SELECT id, size FROM entities"
 UNPLACED = "{} not placed yet: update the index"
-COLOURS = (("genre", "Genre"), ("age", "Age"), ("state", "Read"), ("place", "Place"))
+COLOURS = (("genre", "Genre"), ("age", "Age"), ("state", "Read"), ("place", "Place"), ("stars", "Stars"))
 ORDERS = (("y", "by year written"), ("m", "by date added"), ("r", "by date read"))
 DEPTHS = (
     ("", "flat"),
@@ -36,6 +36,7 @@ ONLY = (
     ("twins", "twins"),
     ("path", "read, in order"),
     ("unopened", "unopened ground"),
+    ("loved", "five stars"),
 )
 HOW = (
     "drag to move, scroll to zoom, click a book to keep it or a name to pick its clump, ⌥-drag to pick the books in a box"

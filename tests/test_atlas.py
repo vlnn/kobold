@@ -136,6 +136,11 @@ def test_the_page_offers_which_books_to_light(value, label, why):
     assert f'<option value="{value}">{label}</option>' in choices_of("only"), why
 
 
+def test_the_lights_can_be_coloured_by_stars():
+    assert '<button data-colour="stars">Stars</button>' in a_page(), "the books that were loved should stand out"
+    assert '<option value="loved">five stars</option>' in choices_of("only"), "and can be the only ones lit"
+
+
 def test_the_lights_can_be_coloured_by_place():
     assert '<button data-colour="place">Place</button>' in a_page(), "nook, vault and library should be told apart at a glance"
 

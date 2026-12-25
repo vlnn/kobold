@@ -311,6 +311,14 @@ Nook/
 - A series is one writer's: books of two writers that share a series name, *Collected Works* or a publisher's series, are not taken for one series.
 - A folder you made in the nook yourself is left alone, and is a reading list like the ones below. Its books are nook books, nothing moves them out, and a series joins the folder one of its books already lies in. A series folder goes when its last book is finished.
 
+## Stars for the books you have read
+
+**Rate…** in a book's menu gives it one to five stars. It is offered for a book that was read: one filed with **Finish**, one the reader calls finished, or one that has stars already. ↩ on a row gives those stars, a digit typed picks the row, **No rating** takes them away, and **Undo** takes a rating back.
+
+**Finish** in a book's menu asks at once: the stars open with **Not now** on top, so ↩ again leaves the book unrated and Finish is still two keys. After the stars the next book of a series is offered, as it was after Finish. *Ask for stars on finish* in the workflow's settings turns the question off.
+
+The stars are kobold's own, kept in `ratings.json` in the workflow's data folder, and stand in the row of the book. Where the reader has opened the book they are also written into its sidecar, so KOReader's book status page shows them; the rest of that file is left as it is, and a book the reader never opened gets no file. Stars given on the reader are shown in the picker, the gallery and the atlas until kobold has its own, which then count. In the atlas **Stars** colours the lights by them, the height menu lifts by them, and **five stars** lights the books you loved.
+
 ## Reading lists in the nook
 
 The nook is the to-read list; it can hold more of them. **Tarzan and superheroes** beside **Unreliable narrator books**: a list is a folder in the nook and a sublist a folder inside it, so the reader shows the same lists as folders. A book is on one list at a time, and only you put it there.

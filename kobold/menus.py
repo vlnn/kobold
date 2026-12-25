@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from hoard.items import Head, Item
 
-from kobold import cells, lists
+from kobold import cells, lists, ratings
 from kobold.query import Query
 from kobold.selection import BOOKS
 
@@ -12,11 +12,29 @@ LOOK, FIX, PICK, COPY, EVERY = "look", "fix", "pick", "copy", "every"
 COVER = "cover"
 EXPLAIN = "explain"
 SERIES = "series"
-ORDER = ("open", "to_nook", "done", SERIES, lists.TO_LIST, PICK, FIX, "stamp", COVER, "explain", "remove", "like", "reveal", LOOK, COPY)
+ORDER = (
+    "open",
+    "to_nook",
+    "done",
+    ratings.RATE,
+    SERIES,
+    lists.TO_LIST,
+    PICK,
+    FIX,
+    "stamp",
+    COVER,
+    "explain",
+    "remove",
+    "like",
+    "reveal",
+    LOOK,
+    COPY,
+)
 LABELS = {
     **cells.LABELS,
     PICK: "Genre…",
     lists.TO_LIST: lists.LABEL,
+    ratings.RATE: ratings.LABEL,
     FIX: "Fix its place and name",
     "stamp": "Stamp its genre into the file",
     COVER: "Cover…",

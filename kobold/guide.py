@@ -324,6 +324,26 @@ TOPICS = (
         ),
     ),
     Topic(
+        "Stars",
+        "Rate… in the menu of a book you have read, and after Finish: one to five stars, kept by kobold and copied to the reader",
+        (
+            "A book that was read can be given stars: one filed with Finish, one the reader calls finished, or one that has stars "
+            "already. Rate… in its menu opens five rows, the best first; ↩ gives the book those stars, a digit typed picks the row, "
+            "and No rating takes them away. Undo takes a rating back.",
+            "Finish in a book's menu asks at once: the stars open with Not now on top, so ↩ again leaves the book unrated and "
+            "Finish is still two keys. After the stars the next book of a series is offered, as it was after Finish. The setting "
+            "Ask for stars on finish turns the question off.",
+            "The stars are kobold's own and stand in the row of the book. Where the reader has opened the book they are also "
+            "written beside it, so KOReader's book status page shows them; a book the reader never opened gets no file. Stars "
+            "given on the reader are shown in the picker, the gallery and the atlas until kobold has its own, which then count.",
+        ),
+        (
+            ("Rate…", "the stars for a book that was read"),
+            ("+vault dune → rat ↩ 4 ↩", "four stars for a filed book"),
+            ("Not now", "after Finish: leave the book without stars"),
+        ),
+    ),
+    Topic(
         "Reading lists",
         "To a list… in a book's menu: a folder in the nook for the books that belong together, with / for a sublist",
         (
