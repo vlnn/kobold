@@ -114,6 +114,31 @@ button.on {
   color: var(--faint);
   font-size: 12px;
 }
+#lit {
+  position: fixed;
+  left: 50%;
+  bottom: 40px;
+  z-index: 3;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0d0e15ee;
+  transform: translateX(-50%);
+}
+#lit[hidden], #lit [hidden] {
+  display: none;
+}
+#send {
+  padding: 5px 10px;
+  border: 1px solid #4a4d63;
+  border-radius: 8px;
+  background: #2a2c3a;
+  color: inherit;
+  text-decoration: none;
+}
 footer {
   position: fixed;
   inset: auto 0 0 0;

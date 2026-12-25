@@ -14,7 +14,8 @@ COVER = "cover"
 SOURCES = "sources"
 EVERY = "#*"
 LIST = "list"
-NARROWED = ("tag", "retag", "std", "name", "fix", MENU, STATS, HELP, COVER, SOURCES, LIST)
+RATE = "rate"
+NARROWED = ("tag", "retag", "std", "name", "fix", MENU, STATS, HELP, COVER, SOURCES, LIST, RATE)
 UNTAGGED_IN_NOOK = "+nook +untagged"
 BACK = "← back"
 SEARCH_HINT = "Search books · +nook +vault +library +untagged · help"
@@ -28,6 +29,7 @@ HINTS = {
     SOURCES: f"↩ switches a source on or off · the first row makes the dictionary · {BACK}",
     COVER: f"↩ puts the picture into the book · type to narrow · {BACK}",
     LIST: f"↩ puts the book on the list · type a name for a new one, with / for a sublist · {BACK}",
+    RATE: f"↩ gives the book these stars · type 1 to 5 · {BACK}",
     MENU: f"Pick what to do · type to narrow · → do it · {BACK}",
     HELP: f"Type to narrow the help · ↩ opens a line's article · {BACK}",
     ARTICLE: f"Type to search the help again · {BACK}",

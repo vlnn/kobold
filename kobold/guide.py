@@ -61,7 +61,7 @@ TOPICS = (
         "narrow the search to a place, or to books without a genre; click a counter to do the same",
         (
             "A word that starts with + is a filter and can stand anywhere among the others. A place keeps the books that are there; "
-            "+untagged keeps the books without a genre you set.",
+            "+untagged keeps the books without a genre you set. +picked keeps the books last sent from the atlas with Open in kobold.",
             "A filter may be cut short while it names only one: +lib, +u.",
             "The header counts the books in each place and the books without a genre. "
             "A click on a counter types its filter, or takes it out again; a counter in use reads +nook 5.",
@@ -324,6 +324,26 @@ TOPICS = (
         ),
     ),
     Topic(
+        "Stars",
+        "Rate… in the menu of a book you have read, and after Finish: one to five stars, kept by kobold and copied to the reader",
+        (
+            "A book that was read can be given stars: one filed with Finish, one the reader calls finished, or one that has stars "
+            "already. Rate… in its menu opens five rows, the best first; ↩ gives the book those stars, a digit typed picks the row, "
+            "and No rating takes them away. Undo takes a rating back.",
+            "Finish in a book's menu asks at once: the stars open with Not now on top, so ↩ again leaves the book unrated and "
+            "Finish is still two keys. After the stars the next book of a series is offered, as it was after Finish. The setting "
+            "Ask for stars on finish turns the question off.",
+            "The stars are kobold's own and stand in the row of the book. Where the reader has opened the book they are also "
+            "written beside it, so KOReader's book status page shows them; a book the reader never opened gets no file. Stars "
+            "given on the reader are shown in the picker, the gallery and the atlas until kobold has its own, which then count.",
+        ),
+        (
+            ("Rate…", "the stars for a book that was read"),
+            ("+vault dune → rat ↩ 4 ↩", "four stars for a filed book"),
+            ("Not now", "after Finish: leave the book without stars"),
+        ),
+    ),
+    Topic(
         "Reading lists",
         "To a list… in a book's menu: a folder in the nook for the books that belong together, with / for a sublist",
         (
@@ -508,6 +528,17 @@ TOPICS = (
             "cover, author, year and genre and draws lines to the book's kin; a click keeps that book until a click elsewhere. "
             "Find a book dims everything that does not match. Genre, Age and Read colour the lights by genre, by the year "
             "written, or by read and being read.",
+            "The height menu lifts the books off the map: each rises as high as its place among the others by the year written, the "
+            "date it came, the size of its file, how far it is read, its stars, when it was last open or its number in its series, "
+            "and the map tilts to show it. A post at the corner is marked with the values at its heights, and a book that does not "
+            "say stays on the ground. Lifted, drag turns the map and ⇧-drag moves it; flat lays it down again. Place colours the "
+            "lights by where the book is: nook, vault, or the library alone.",
+            "The menu beside it lights some books and dims the rest: the ones whose kin agree on a genre that is not theirs, twins "
+            "that are likely one work twice, the books read with a line through them in order, or the clumps where nothing was "
+            "read. A click on a clump's name picks the clump, and ⌥ with a drag picks the lit books in a box. Open in kobold then "
+            "opens this window on the lit books as the search +picked, where ⌘⇧↩ does one thing to them all.",
+            "A kept book can go to the middle, with Around it or a double click: every other book lies as far out as it is unlike "
+            "that one. Back to the map puts them back.",
             "▶ plays the library growing: the books come out in the order they were written, or in the order they came to the "
             "library. Gallery and Atlas are two pages of one folder and each leads to the other; both are made anew by either "
             "action. A book the index has no vector for yet is counted on top and left out: update the index.",

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from hoard.contract import Context, Found
 
-from kobold import lists
+from kobold import lists, ratings
 from kobold.genres import genre_of
 from kobold.paths import beneath
 from kobold.places import NOOK, VAULT
@@ -50,5 +50,6 @@ def shelf(found: Found, ctx: Context) -> str:
 
 
 def subtitle(found: Found, ctx: Context) -> str:
-    parts = (shelf(found, ctx), found.places, lists.told(found, ctx), reading(found, ctx), *found.entity.fields)
+    given = ratings.stars(ratings.of(found.entity.id, ctx))
+    parts = (shelf(found, ctx), found.places, lists.told(found, ctx), given, reading(found, ctx), *found.entity.fields)
     return " · ".join(part for part in parts if part)

@@ -14,6 +14,7 @@ SUMMARY = re.compile(r'\[?"?summary"?\]?\s*=\s*\{((?:[^{}"]|"(?:[^"\\]|\\.)*")*)
 STATUS = re.compile(r'\[?"?status"?\]?\s*=\s*"(\w+)"')
 RATING = re.compile(r'\[?"?rating"?\]?\s*=\s*(\d+)')
 NOTE = re.compile(r'\[?"?note"?\]?\s*=\s*' + QUOTED, re.S)
+VALUE = re.compile(r"(=\s*)" + QUOTED, re.S)
 ESCAPED = re.compile(r"\\(.)", re.S)
 WRITTEN_AS = {"n": "\n", "t": "\t", "r": ""}
 WORDS = {"complete": "finished", "abandoned": "abandoned"}
@@ -53,9 +54,14 @@ def as_written(lua_string: str) -> str:
 
 
 # the stars and the note of KOReader's book status page
+# a note may say "rating = 2": what stands in a string is words, not the table's own keys
+def values_blanked(lua: str) -> str:
+    return VALUE.sub(lambda value: value.group(1) + '"' + " " * len(value.group(2)) + '"', lua)
+
+
 def read_review(lua: str) -> Review:
     summary = summary_in(lua)
-    rating, note = RATING.search(summary), NOTE.search(summary)
+    rating, note = RATING.search(values_blanked(summary)), NOTE.search(summary)
     return Review(int(rating.group(1)) if rating else 0, as_written(note.group(1)) if note else "")
 
 

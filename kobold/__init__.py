@@ -35,6 +35,7 @@ KIND = Kind(
         "to_nook": Verb("To the nook", lazy("kobold.verbs", "to_nook"), UNDO),
         "done": Verb("Finish", lazy("kobold.verbs", "done"), UNDO),
         "list": Verb("To a list", lazy("kobold.verbs", "to_list"), UNDO),
+        "rate": Verb("Rate", lazy("kobold.ratings", "rate"), lazy("kobold.ratings", "undo")),
         "remove": Verb("Remove", lazy("kobold.verbs", "remove"), UNDO),
         "stamp": Verb("Stamp", lazy("kobold.stamp", "stamp"), lazy("kobold.stamp", "undo")),
         "explain": Verb("Dictionary", lazy("kobold.explain", "explain")),

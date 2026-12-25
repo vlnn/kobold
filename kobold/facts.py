@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from kobold import KIND, connected, lists
+from kobold import KIND, connected, lists, ratings
 from kobold.places import offers
 from kobold.subtitle import reading, shelf
 
@@ -19,15 +19,21 @@ def is_reachable(found) -> bool:
     return nearest is not None and nearest.reachable
 
 
+def can(found, read: str, ctx) -> list:
+    return [*offers(found), *([ratings.RATE] if ratings.is_read(found, read, ctx) else [])]
+
+
 def facts(found, ctx) -> dict:
+    read = reading(found, ctx)
     return {
         "genre": shelf(found, ctx),
         "places": places(found),
         "reachable": is_reachable(found),
-        "reading": reading(found, ctx),
+        "reading": read,
+        "rating": ratings.of(found.entity.id, ctx),
         "list": lists.of_found(found, ctx),
         "dictionary": connected.note(found),
-        "can": offers(found),
+        "can": can(found, read, ctx),
         **dict(zip(FIELDS, found.entity.fields)),
     }
 

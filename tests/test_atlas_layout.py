@@ -142,3 +142,177 @@ def test_clumps_are_found_and_named():
 def test_a_library_too_small_to_lay_out_does_not_fail(count, why):
     signatures = [hexed(n) for n in range(count)]
     assert len(laid_out(signatures)) == count, why
+
+
+GROUND = -1.25
+
+
+def heights(values: list) -> list:
+    return asked("Array.from(atlas.heights(given))", values)
+
+
+@pytest.mark.parametrize(
+    ("values", "expected", "why"),
+    [
+        ([1900, 1950, 2000], [-1, 0, 1], "the least is lowest, the most highest, the rest between by rank"),
+        ([2000, 1900, 1950], [1, -1, 0], "whatever order the books come in"),
+        ([400, 1950, 1960, 1970, 2000], [-1, -0.5, 0, 0.5, 1], "one book far off does not press the others together"),
+        ([1900, 1950, 1950, 2000], [-1, 0, 0, 1], "books of one value stand at one height"),
+        ([1900, 0, 2000], [-1, GROUND, 1], "a book that does not say stays on the ground, under the lowest"),
+        ([1950], [0], "one book has no range to stand in"),
+        ([1950, 1950], [0, 0], "nor have books that all say the same"),
+        ([0, 0], [GROUND, GROUND], "and where none says, all lie on the ground"),
+        ([], [], "an empty library has no heights"),
+    ],
+)
+def test_a_book_stands_as_high_as_its_place_in_the_range(values, expected, why):
+    assert heights(values) == pytest.approx(expected), why
+
+
+@pytest.mark.parametrize(
+    ("values", "expected", "why"),
+    [
+        ([1900, 1920, 1950, 1980, 2000], [[-1, 1900], [0, 1950], [1, 2000]], "the post is marked at the bottom, the middle and the top"),
+        ([1900, 0, 2000], [[-1, 1900], [1, 2000]], "a mark that would repeat another is left out, and the unknown mark nothing"),
+        ([1950, 1950], [[0, 1950]], "one value is one mark, where its books stand"),
+        ([0], [], "with nothing known there is nothing to mark"),
+    ],
+)
+def test_the_post_is_marked_with_the_values_at_its_heights(values, expected, why):
+    assert asked("atlas.marks(given, 3).map(mark => [mark.at, mark.value])", values) == expected, why
+
+
+QUARTER = "Math.PI / 2"
+
+
+@pytest.mark.parametrize(
+    ("turn", "tilt", "expected", "why"),
+    [
+        ("0", "0", [1, 2, 3], "seen from above and unturned, the map lies as it was drawn and height comes towards the eye"),
+        (QUARTER, "0", [-2, 1, 3], "a quarter turn swings the map round its middle"),
+        ("0", QUARTER, [1, -3, 2], "seen from the side, height is up the screen and the map's near edge comes towards the eye"),
+    ],
+)
+def test_a_point_is_turned_and_tilted(turn, tilt, expected, why):
+    assert asked(f"atlas.turned(1, 2, 3, {turn}, {tilt})", None) == pytest.approx(expected), why
+
+
+@pytest.mark.parametrize(("turn", "tilt"), [("0", "0"), ("0.7", "0"), ("0.7", "1.1"), ("-2", "0.4")])
+def test_a_drag_across_the_screen_is_a_move_on_the_map(turn, tilt):
+    there_and_back = (
+        f"(() => {{ const [x, y] = atlas.unturned(0.3, -0.2, {turn}, {tilt}); return atlas.turned(x, y, 0, {turn}, {tilt}); }})()"
+    )
+    assert asked(there_and_back, None)[:2] == pytest.approx([0.3, -0.2]), (
+        "the point under the pointer should follow it, however the map is turned"
+    )
+
+
+@pytest.mark.parametrize(
+    ("towards", "size", "why"),
+    [
+        (0, 1, "what lies in the plane of the map is drawn at its own size"),
+        (2, 2, "what is halfway to the eye is twice as large"),
+        (-4, 0.5, "what is as far behind is half as large"),
+        (4, 8, "and nothing is drawn behind the eye or without end"),
+    ],
+)
+def test_nearer_is_larger(towards, size, why):
+    assert asked(f"atlas.nearness({towards}, 4)", None) == pytest.approx(size), why
+
+
+def test_a_book_of_another_genre_than_its_kin_is_odd():
+    genres = ["sci-fi"] * 20 + ["classics"] * 20
+    genres[3], genres[5], genres[25] = "classics", "", "sci-fi"
+    odd = asked(with_links("atlas.oddOnes(links, pulls, count, 5, given.genres)", hexes="given.s"), {"s": two_clusters(), "genres": genres})
+    assert {i: genre for i, genre in enumerate(odd) if genre} == {3: "sci-fi", 5: "sci-fi", 25: "classics"}, (
+        "a misfiled book and one without a genre should be told what their kin are; the others nothing"
+    )
+
+
+def test_books_without_kin_are_not_odd():
+    rng = random.Random(4)
+    signatures = [hexed(rng.getrandbits(BITS)) for _ in range(30)]
+    genres = ["sci-fi", "classics"] * 15
+    assert not any(
+        asked(with_links("atlas.oddOnes(links, pulls, count, 5, given.genres)", hexes="given.s"), {"s": signatures, "genres": genres})
+    ), "chance neighbours say nothing of a book's genre"
+
+
+@pytest.mark.parametrize(
+    ("kin", "suggested", "why"),
+    [
+        (["sci-fi"] * 4 + ["classics"], "sci-fi", "four of five kin agree, and the book follows them"),
+        (["sci-fi"] * 3 + ["classics"] * 2, "", "three of five is no agreement to go by"),
+        (["sci-fi"] * 2 + [""] * 3, "", "kin without a genre do not vote for one"),
+        (["history"] * 5, "", "a book of its kin's genre is not odd"),
+    ],
+)
+def test_the_kin_have_to_agree(kin, suggested, why):
+    script = "atlas.oddOnes(new Int32Array([1, 2, 3, 4, 5]), new Float64Array(5).fill(1), 1, 5, given)[0]"
+    assert asked(script, ["history", *kin]) == suggested, why
+
+
+def test_too_few_kin_say_nothing():
+    script = "atlas.oddOnes(new Int32Array([1, 2, -1, -1, -1]), new Float64Array(5).fill(1), 1, 5, given)[0]"
+    assert asked(script, ["history", "sci-fi", "sci-fi"]) == "", "two neighbours are not a clump to follow"
+
+
+@pytest.mark.parametrize(
+    ("signatures", "names", "pairs", "why"),
+    [
+        ([0, 0b1, (1 << 60) - 1], ["a", "b", "c"], [[0, 1]], "books a bit or two apart are twins whatever they are called, named once"),
+        ([0, 0, 0], ["a", "b", "c"], [[0, 1], [0, 2], [1, 2]], "three of one signature are three pairs"),
+        ([0, 0b111, (1 << 60) - 1], ["a", "b", "c"], [], "three bits is no longer within two"),
+        (
+            [0, (1 << 30) - 1, (1 << 60) - 1],
+            ["verne journey", "verne journey", "c"],
+            [[0, 1]],
+            "a near book of the same name is a twin though its text differs",
+        ),
+        ([0, (1 << 30) - 1, (1 << 60) - 1], ["", "", "c"], [], "books without a name are not twins by it"),
+        ([0], ["a"], [], "one book has no twin"),
+    ],
+)
+def test_twins_are_books_nearly_the_same(signatures, names, pairs, why):
+    hexes = [hexed(signature) for signature in signatures]
+    links = "const sigs = atlas.signed(given.s), count = given.s.length, k = Math.min(2, count - 1)"
+    found = asked(
+        f"(() => {{ {links}; return atlas.twins(sigs, atlas.nearest(sigs, count, k), count, k, 2, given.names); }})()",
+        {"s": hexes, "names": names},
+    )
+    assert sorted(found) == pairs, why
+
+
+def test_ground_nobody_touched_is_the_clumps_without_a_read_book():
+    groups, touched = [[0, 1], [2, 3], [4]], [False, True, False, False, False]
+    assert asked("atlas.untouched(given.groups, given.touched)", {"groups": groups, "touched": touched}) == [[2, 3], [4]], (
+        "a clump with one book read or being read is not unopened"
+    )
+
+
+def around(signatures: list, at: list, centre: int) -> list:
+    flat = asked(
+        f"Array.from(atlas.around(atlas.signed(given.s), Float64Array.from(given.at), given.s.length, {centre}))",
+        {"s": [hexed(s) for s in signatures], "at": at},
+    )
+    return list(zip(flat[::2], flat[1::2]))
+
+
+@pytest.mark.parametrize(
+    ("signature", "where", "expected", "why"),
+    [
+        ((1 << 8) - 1, (1, 0), (0.125, 0), "a book 8 bits off lies near, in the direction it lies on the map"),
+        ((1 << 64) - 1, (0, -3), (0, -1), "a book with nothing in common lies on the rim, however far it was"),
+        ((1 << 128) - 1, (2, 0), (1.15, 0), "and no book lies far beyond it"),
+        ((1 << 32) - 1, (0.5, 0.5), (0.5 * 0.5**0.5, 0.5 * 0.5**0.5), "half as unlike is halfway out"),
+    ],
+)
+def test_round_a_chosen_book_the_others_lie_as_far_as_they_are_unlike_it(signature, where, expected, why):
+    centre, other = around([0, signature], [5, 5, 5 + where[0], 5 + where[1]], 0)
+    assert centre == (0, 0), "the chosen book is the middle"
+    assert other == pytest.approx(expected), why
+
+
+def test_a_book_on_the_very_spot_of_the_chosen_one_still_has_a_place():
+    _, other = around([0, 0b1111], [1, 1, 1, 1], 0)
+    assert other[0] ** 2 + other[1] ** 2 == pytest.approx((4 / 64) ** 2), "with no direction of its own it is given one, at its distance"

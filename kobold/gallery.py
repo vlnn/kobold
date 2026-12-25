@@ -8,10 +8,10 @@ from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import quote_plus
 
-from kobold import atlas, index, pages, rules, selection
+from kobold import atlas, index, pages, ratings, rules, selection, series
 from kobold.naming import author_folder
 from kobold.pages import counted, text
-from kobold.places import DEVICE, NOOK
+from kobold.places import DEVICE, LIBRARY, NOOK, VAULT
 from kobold.progress import Progress, Review, metadata_of, read_progress, read_review
 from kobold.query import parsed
 
@@ -45,6 +45,10 @@ class Shown(NamedTuple):
     rating: int = 0
     note: str = ""
     read_at: float = 0.0
+    place: str = ""
+    progress: float = 0.0
+    opened_at: float = 0.0
+    number: float = 0.0
 
 
 class Kept(NamedTuple):
@@ -88,17 +92,34 @@ def read_when(found, kept: Kept, filed: dict) -> float:
     return filed.get(found.entity.id) or (kept.at if kept.progress.status == COMPLETE else 0.0)
 
 
-def icon_of(book: str, ctx) -> Path | None:
-    return next(iter(sorted((Path(ctx.cache) / ICONS).glob(f"{book}.*"))), None)
+def icon_folder(ctx) -> Path:
+    return Path(ctx.cache) / ICONS
 
 
-def cover_of(book: str, ctx) -> str:
-    icon = icon_of(book, ctx)
-    return f"{COVERS}/{icon.name}" if icon else ""
+def book_of(icon: Path) -> str:
+    return icon.name.partition(".")[0]
 
 
-def shown_of(found, filed: dict, ctx) -> Shown:
-    authors, _, year, _ = found.entity.fields
+# every icon by its book, the folder read once; of two pictures of one book the first by name
+def icons_in(ctx) -> dict:
+    return {book_of(icon): icon for icon in sorted(icon_folder(ctx).glob("*.*"), reverse=True)}
+
+
+def cover_of(book: str, icons: dict) -> str:
+    return f"{COVERS}/{icons[book].name}" if book in icons else ""
+
+
+# the nearest to the reader of the places a book is in
+def place_of(found) -> str:
+    return next((place for place in (NOOK, VAULT) if found.on(place)), LIBRARY)
+
+
+def number_in_series(label: str) -> float:
+    return series.number(series.parts(label)[1]) or 0.0
+
+
+def shown_of(found, filed: dict, icons: dict, starred: dict, ctx) -> Shown:
+    authors, in_series, year, _ = found.entity.fields
     kept = kept_by_koreader(found)
     return Shown(
         id=found.entity.id,
@@ -107,16 +128,20 @@ def shown_of(found, filed: dict, ctx) -> Shown:
         year=year,
         genre=rules.shelf_of(found, ctx),
         state=state_of(found, kept, filed),
-        cover=cover_of(found.entity.id, ctx),
-        rating=kept.review.rating,
+        cover=cover_of(found.entity.id, icons),
+        rating=starred.get(found.entity.id) or kept.review.rating,
         note=kept.review.note,
         read_at=read_when(found, kept, filed),
+        place=place_of(found),
+        progress=kept.progress.percent or 0.0,
+        opened_at=kept.at,
+        number=number_in_series(in_series),
     )
 
 
 def books(ctx) -> list:
-    filed = filed_at(ctx)
-    return [shown_of(found, filed, ctx) for found in selection.gathered(parsed(""), ctx)]
+    filed, icons, starred = filed_at(ctx), icons_in(ctx), ratings.own(ctx)
+    return [shown_of(found, filed, icons, starred, ctx) for found in selection.gathered(parsed(""), ctx)]
 
 
 def recently_read(shown: list) -> list:
@@ -231,7 +256,7 @@ def with_covers(shown: list, folder: Path, ctx) -> None:
     (folder / COVERS).mkdir(parents=True)
     for book in shown:
         if book.cover:
-            shutil.copyfile(icon_of(book.id, ctx), folder / book.cover)
+            shutil.copyfile(icon_folder(ctx) / Path(book.cover).name, folder / book.cover)
 
 
 def pages_of(shown: list, ctx, now: float) -> dict:

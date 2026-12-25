@@ -34,6 +34,8 @@ from kobold import (
     menus,
     mosaic,
     opened,
+    ratepick,
+    ratings,
     scope,
     selection,
     series,
@@ -82,7 +84,7 @@ FOR_EVERY = "Actions for every book found · {}"
 BRING = "to_nook"
 DONE = "done"
 NOTHING_DONE = "nothing to do"
-NEXT = "{} · next in {}"
+NEXT = "next in {}"
 TAG = "tag"
 ASKING_FOR_A_GENRE = (BRING, DONE, lists.TO_LIST)
 NOTHING = "Nothing"
@@ -116,7 +118,7 @@ def with_actions(items: Items, typed: str, query: Query, ctx) -> Items:
 def searched(typed: str, ctx, module: str | None) -> Items:
     query = parsed(typed)
     at_home = home.listed(ctx, module) if is_bare(query) else None
-    return at_home or with_actions(api.filter(selection.kind_for(query), selection.asked(query), ctx, module), typed, query, ctx)
+    return at_home or with_actions(api.filter(selection.kind_for(query, ctx=ctx), selection.asked(query), ctx, module), typed, query, ctx)
 
 
 def with_help(items: Items, explained: tuple) -> Items:
@@ -146,7 +148,7 @@ def topic_of(view: str):
 
 def books_found(typed: str, ctx=None, module: str | None = None) -> Items:
     query = parsed(typed)
-    items = api.filter(selection.kind_for(query), selection.asked(query), ctx, module)
+    items = api.filter(selection.kind_for(query, ctx=ctx), selection.asked(query), ctx, module)
     return Items(tuple(no_match(typed) if is_none(row) else row for row in items.rows), rerun=items.rerun)
 
 
@@ -167,6 +169,8 @@ def listed(typed: str, view: str = views.SEARCH, ctx=None, module: str | None = 
         return Items(menus.narrowed(sources_offered(views.book_of(view), ctx), typed))
     if lists.is_view(view):
         return Items(lists_offered(view, typed, ctx))
+    if ratings.is_view(view):
+        return Items(ratepick.narrowed(stars_offered(view, ctx), typed))
     if view:
         return api.filter(WINDOW_KIND, views.asked(view, typed), ctx, module)
     return found(typed, ctx, module)
@@ -208,6 +212,13 @@ def lists_offered(view: str, typed: str, ctx) -> tuple:
     if found is None:
         return (menus.GONE,)
     return listpick.rows(typed, lists.of_found(found, whole), found.entity.title, whole)
+
+
+def stars_offered(view: str, ctx) -> tuple:
+    found = found_by_id(views.book_of(view), ctx)
+    if found is None:
+        return (menus.GONE,)
+    return ratepick.rows(ratings.of(found.entity.id, api.settings(KIND, ctx)), ratings.on_reader(found), ratings.is_after_finish(view))
 
 
 def offered_for_all(query: Query, ctx) -> tuple:
@@ -343,7 +354,7 @@ def stats_panels(con, ctx, spot: Spot) -> dict:
 
 
 def covers_of(query: Query, ctx) -> tuple:
-    items = api.filter(selection.kind_for(query), selection.asked(query), ctx)
+    items = api.filter(selection.kind_for(query, ctx=ctx), selection.asked(query), ctx)
     icons = [row.icon for row in items.rows if isinstance(row, Item)]
     return icons, max(total_of(items), len(icons))
 
@@ -651,9 +662,9 @@ def for_one(verb: str, row: Item, ctx) -> tuple:
 
 def for_all(verb: str, arg: str, query: Query, ctx) -> tuple:
     if verb == FIX:
-        return acted(selection.fixing(selection.matches(query)), "apply", [f"plan:{query.words.lower()}"], ctx)
+        return acted(selection.fixing(selection.matches(query, ctx)), "apply", [f"plan:{query.words.lower()}"], ctx)
     if verb in KIND.verbs:
-        return acted(selection.acting_on(query), verb, [selection.batch(query)], ctx)
+        return acted(selection.acting_on(query, ctx), verb, [selection.batch(query)], ctx)
     return carried_out(verb, arg, ctx)
 
 
@@ -682,7 +693,29 @@ def next_offered(following, message: str, spot: Spot, ctx) -> dict:
     there, book = search_behind(spot), selection.book(following.id, ctx)
     if book is None:
         return {}
-    return moved(Spot("", menu_of(book, ctx), there.typed, there.view), spot, NEXT.format(message, following.name), ctx)
+    return moved(Spot("", menu_of(book, ctx), there.typed, there.view), spot, joined(message, NEXT.format(following.name)), ctx)
+
+
+def asks_for_stars(verb: str, outcome: tuple, ctx) -> bool:
+    return was_finished(verb, outcome) and ratings.asks_on_done(api.settings(KIND, ctx))
+
+
+# a book just finished is asked about before anything else; what follows a Finish follows the stars instead
+def stars_asked(book: Item, message: str, spot: Spot, ctx) -> dict:
+    there = search_behind(spot)
+    return moved(Spot("", ratings.view_for(book.id, after_finish=True), there.typed, there.view), spot, joined(message, ratings.ASKED), ctx)
+
+
+def given_stars(given: int, book: str, ctx) -> str:
+    ratings.pick(given, api.settings(KIND, ctx))
+    return ratings.said(acted(KIND, ratings.RATE, [book], ctx)[0], given)
+
+
+def stars_picked(row: Head, spot: Spot, ctx) -> dict:
+    book = views.book_of(spot.view)
+    message = "" if row.arg == ratepick.SKIP else given_stars(int(row.arg), book, ctx)
+    following = series.following(api.settings(KIND, ctx), book) if ratings.is_after_finish(spot.view) else None
+    return (next_offered(following, message, spot, ctx) if following else {}) or finished(ratings.RATE, (message, None), None, spot, ctx)
 
 
 def done_to_book(verb: str, spot: Spot, ctx) -> dict:
@@ -695,6 +728,8 @@ def done_to_book(verb: str, spot: Spot, ctx) -> dict:
         return copied(book.locator or "", spot, ctx)
     if verb == lists.TO_LIST:
         return opened_menu(lists.view_for(book.id), spot, ctx)
+    if verb == ratings.RATE:
+        return opened_menu(ratings.view_for(book.id), spot, ctx)
     if verb == COVER:
         return opened_menu(views.cover_for(book.id), spot, ctx)
     if verb == EXPLAIN:
@@ -704,6 +739,8 @@ def done_to_book(verb: str, spot: Spot, ctx) -> dict:
         return moved(next_spot(spot, None), spot, "", ctx)
     verb = as_it_stands(verb, book, ctx)
     outcome = carried_through(verb, for_one(verb, book, ctx), None, ctx)
+    if asks_for_stars(verb, outcome, ctx):
+        return stars_asked(book, outcome[0], spot, ctx)
     following = next_to_read(verb, outcome, book, ctx)
     return (next_offered(following, outcome[0], spot, ctx) if following else {}) or finished(verb, outcome, book, spot, ctx)
 
@@ -818,6 +855,8 @@ def act(
         return source_picked(row, spot, ctx) if isinstance(row, Head) and key == DEFAULT else {}
     if lists.is_view(view):
         return list_picked(row, spot, ctx) if isinstance(row, Head) and row.verb == lists.TO_LIST and key == DEFAULT else {}
+    if ratings.is_view(view):
+        return stars_picked(row, spot, ctx) if isinstance(row, Head) and row.verb == ratings.RATE and key == DEFAULT else {}
     if isinstance(row, Head) and row.verb == guide.READ:
         return read(row, spot, ctx) if key == DEFAULT else {}
     if isinstance(row, Head) and row.verb == asking.ASK:
