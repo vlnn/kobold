@@ -36,8 +36,11 @@ Type `atlas` and ↩ **Atlas**: the whole library as a night sky in the browser.
 - Drag to move, scroll to zoom; titles appear once few enough books are in sight.
 - The pointer over a light shows the cover, author, year and genre and draws lines to the book's kin. A click keeps that book until a click elsewhere.
 - **Find a book** dims everything that does not match.
-- **Genre**, **Age** and **Read** colour the lights by genre, by the year written, or by read and being read.
-- **Year**, **Added** and **Size** lift the books off the map: each rises as high as its place among the others by the year written, the date it came, or the size of its file, and the map tilts to show it. A post at the corner is marked with the values at its heights; a book that does not say stays on the ground. Lifted, drag turns the map and ⇧-drag moves it; **Flat** lays it down again.
+- **Genre**, **Age**, **Read** and **Place** colour the lights by genre, by the year written, by read and being read, or by where the book is: nook, vault, or the library alone.
+- The height menu lifts the books off the map: each rises as high as its place among the others by the year written, the date it came, the size of its file, how far it is read, its stars, when it was last open, or its number in its series, and the map tilts to show it. A post at the corner is marked with the values at its heights; a book that does not say stays on the ground. Lifted, drag turns the map and ⇧-drag moves it; **flat** lays it down again.
+- The menu beside it lights some of the books and dims the rest. **odd genre among its kin**: books whose kin agree on a genre that is not theirs, a misfiled book or one with no genre yet; the card names the genre. **twins**: books that are likely one work twice, joined by a line: their text is nearly the same, or they are near each other with one writer and one title. **read, in order**: the books read, with a line from the first finished to the last, brighter towards the end. **unopened ground**: the clumps where nothing was read or is being read.
+- A click on a clump's name picks the clump; ⌥ and a drag picks the lit books in a box. Whenever not every book is lit, a bar counts the lit ones, and **Open in kobold** opens the window on them as the search `+picked`, where ⌘⇧↩ does one thing to them all: put them on a list, bring them to the nook, give them a genre.
+- A book that is kept can go to the middle: **Around it**, or a double click. Every other book then lies as far out as it is unlike that one, in the direction it lies on the map, with rings at even steps and the last where books have nothing in common with it. **Back to the map** puts them back.
 - **▶** plays the library growing, in the order the books were written or the order they came to the library.
 
 The atlas is `gallery/atlas.html`, beside the gallery's `index.html`: each page leads to the other, and either action writes both. The map is laid out in the browser when the page opens, about a second for a thousand books and a few for five thousand, and the same library always draws the same map. A book the index has no vector for yet is counted on top and left out until the next update.
@@ -118,6 +121,7 @@ A word that starts with `+` or `-` is a filter, anywhere among the others:
 | `+nook` `+vault` `+library` | books that are in that place |
 | `-nook` `-vault` `-library` | books that are not |
 | `+untagged` | books without a genre you set |
+| `+picked` | the books last sent from the atlas with **Open in kobold** |
 | `-untagged` | books with one |
 
 ```

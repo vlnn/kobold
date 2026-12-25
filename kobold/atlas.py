@@ -18,10 +18,30 @@ SELECT id, hex(sig) FROM vectors WHERE sig IS NOT NULL AND model = (
 CAME = "SELECT id, mtime FROM entities"
 SIZES = "SELECT id, size FROM entities"
 UNPLACED = "{} not placed yet: update the index"
-COLOURS = (("genre", "Genre"), ("age", "Age"), ("state", "Read"))
-ORDERS = (("y", "by year written"), ("m", "by date added"))
-DEPTHS = (("", "Flat"), ("y", "Year"), ("m", "Added"), ("b", "Size"))
-HOW = "drag to move, scroll to zoom, click a book to keep it · lifted off the map: drag to turn, ⇧-drag to move"
+COLOURS = (("genre", "Genre"), ("age", "Age"), ("state", "Read"), ("place", "Place"))
+ORDERS = (("y", "by year written"), ("m", "by date added"), ("r", "by date read"))
+DEPTHS = (
+    ("", "flat"),
+    ("y", "by year written"),
+    ("m", "by date added"),
+    ("b", "by file size"),
+    ("p", "by how far read"),
+    ("k", "by stars"),
+    ("o", "by last opened"),
+    ("n", "by place in series"),
+)
+ONLY = (
+    ("", "every book"),
+    ("odd", "odd genre among its kin"),
+    ("twins", "twins"),
+    ("path", "read, in order"),
+    ("unopened", "unopened ground"),
+)
+HOW = (
+    "drag to move, scroll to zoom, click a book to keep it or a name to pick its clump, ⌥-drag to pick the books in a box"
+    " · lifted off the map: drag to turn, ⇧-drag to move"
+)
+IN_KOBOLD = "alfred://runtrigger/com.anokhin.kobold/atlas/?argument="
 
 
 def signatures(ctx) -> dict:
@@ -46,6 +66,7 @@ def surname_of(authors: str) -> str:
 
 def star(book, signature: str, came_at: float, size: int = 0) -> dict:
     return {
+        "i": book.id,
         "t": book.title,
         "a": book.authors,
         "w": surname_of(book.authors),
@@ -56,6 +77,12 @@ def star(book, signature: str, came_at: float, size: int = 0) -> dict:
         "h": signature,
         "m": int(came_at),
         "b": size,
+        "l": book.place,
+        "p": round(100 * book.progress),
+        "k": book.rating,
+        "o": int(book.opened_at),
+        "n": int(book.number),
+        "r": int(book.read_at),
     }
 
 
@@ -79,22 +106,28 @@ def chosen_by(name: str, options: tuple) -> str:
     return f'<span class="choice" id="{name}">{buttons}</span>'
 
 
-def order_picker() -> str:
-    options = "".join(f'<option value="{value}">{label}</option>' for value, label in ORDERS)
-    return f'<select id="order">{options}</select>'
+def picker(name: str, choices: tuple) -> str:
+    options = "".join(f'<option value="{value}">{label}</option>' for value, label in choices)
+    return f'<select id="{name}">{options}</select>'
+
+
+# what is lit when not every book is: how many, the way to kobold with them, one book put in the middle, and the way back
+def bar() -> str:
+    parts = '<span id="told"></span><button id="around"></button><a id="send" href="#">Open in kobold</a><button id="unpick">Clear</button>'
+    return f'<div id="lit" hidden data-kobold="{IN_KOBOLD}">{parts}</div>'
 
 
 def head_of(count: int, unplaced: int) -> str:
     find = '<input id="find" type="search" placeholder="Find a book" autocomplete="off">'
-    play = f'<button id="play" title="Watch the library grow">▶</button>{order_picker()}<span id="when"></span>'
-    choices = chosen_by("colour", COLOURS) + chosen_by("depth", DEPTHS)
+    play = f'<button id="play" title="Watch the library grow">▶</button>{picker("order", ORDERS)}<span id="when"></span>'
+    choices = chosen_by("colour", COLOURS) + picker("depth", DEPTHS) + picker("only", ONLY)
     return f"<header>{pages.nav(PAGE)}<small>{summed(count, unplaced)}</small>{find}{choices}{play}</header>"
 
 
 def body_of(placed: list, unplaced: int, now: float) -> str:
     data = f'<script id="stars" type="application/json">{carried(placed)}</script>'
     made = f"<footer>Made by kobold on {pages.made_on(now)} · {HOW}</footer>"
-    return f'{head_of(len(placed), unplaced)}\n<canvas id="sky"></canvas><div id="card" hidden></div>\n{made}\n{data}'
+    return f'{head_of(len(placed), unplaced)}\n<canvas id="sky"></canvas><div id="card" hidden></div>{bar()}\n{made}\n{data}'
 
 
 def page(placed: list, unplaced: int, now: float) -> str:

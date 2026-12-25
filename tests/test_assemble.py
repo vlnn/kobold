@@ -103,3 +103,51 @@ def test_the_staged_workflow_tells_its_label_where_the_stats_look(assemble, monk
     with open(folder / "info.plist", "rb") as handle:
         assert versions["kobold"] == plistlib.load(handle)["version"], "the stats and Alfred should name the same build"
     assert versions["kobold"].endswith("+pr14.abc1234"), "and that build is the labelled one"
+
+
+@pytest.fixture
+def with_way_in(assemble, plist):
+    act = {
+        "type": assemble.ACTION,
+        "uid": "A",
+        "config": {"script": '/usr/bin/python3 hoard.py act "$verb" "$1"', "type": 0, "scriptargtype": 1},
+    }
+    plist["objects"].append(act)
+    return assemble.with_way_in(plist)
+
+
+def test_a_link_from_the_atlas_reaches_the_workflow(assemble, with_way_in):
+    trigger = of_type(with_way_in, assemble.TRIGGER)
+    assert trigger["config"] == {"triggerid": assemble.FROM_ATLAS, "availableviaurlhandler": True}, (
+        "the browser can only follow a link, so the trigger should answer alfred://runtrigger"
+    )
+
+
+def test_the_link_keeps_the_picked_books_and_then_opens_the_window(assemble, with_way_in):
+    trigger, shown = of_type(with_way_in, assemble.TRIGGER), of_type(with_way_in, assemble.WINDOW)
+    (to_script,) = with_way_in["connections"][trigger["uid"]]
+    script = next(item for item in with_way_in["objects"] if item["uid"] == to_script["destinationuid"])
+    assert script["config"]["script"] == '/usr/bin/python3 -m kobold.picks "$1"', (
+        "run as the workflow's other scripts are, with what the link carried"
+    )
+    assert [link["destinationuid"] for link in with_way_in["connections"][script["uid"]]] == [shown["uid"]], (
+        "what the script prints is the search the window opens with"
+    )
+    assert {trigger["uid"], script["uid"]} <= set(with_way_in["uidata"]), "Alfred needs a position for every object"
+
+
+def test_the_classic_action_keeps_its_own_script(assemble, with_way_in):
+    scripts = [item["config"]["script"] for item in with_way_in["objects"] if item["type"] == assemble.ACTION]
+    assert sorted(scripts) == ['/usr/bin/python3 -m kobold.picks "$1"', '/usr/bin/python3 hoard.py act "$verb" "$1"'], (
+        "the new script is a copy, not the old one changed"
+    )
+
+
+def test_the_atlas_calls_the_trigger_the_workflow_has(assemble):
+    from kobold import atlas
+
+    plist_toml = (SOURCE.parent / "plist.toml").read_text(encoding="utf-8")
+    assert f"alfred://runtrigger/com.anokhin.kobold/{assemble.FROM_ATLAS}/?argument=" == atlas.IN_KOBOLD, (
+        "the link names the bundle and the trigger"
+    )
+    assert 'bundleid = "com.anokhin.kobold"' in plist_toml, "and the bundle is this workflow"

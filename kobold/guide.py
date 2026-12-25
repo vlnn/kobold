@@ -61,7 +61,7 @@ TOPICS = (
         "narrow the search to a place, or to books without a genre; click a counter to do the same",
         (
             "A word that starts with + is a filter and can stand anywhere among the others. A place keeps the books that are there; "
-            "+untagged keeps the books without a genre you set.",
+            "+untagged keeps the books without a genre you set. +picked keeps the books last sent from the atlas with Open in kobold.",
             "A filter may be cut short while it names only one: +lib, +u.",
             "The header counts the books in each place and the books without a genre. "
             "A click on a counter types its filter, or takes it out again; a counter in use reads +nook 5.",
@@ -508,10 +508,17 @@ TOPICS = (
             "cover, author, year and genre and draws lines to the book's kin; a click keeps that book until a click elsewhere. "
             "Find a book dims everything that does not match. Genre, Age and Read colour the lights by genre, by the year "
             "written, or by read and being read.",
-            "Year, Added and Size lift the books off the map: each rises as high as its place among the others by the year written, "
-            "the date it came or the size of its file, and the map tilts to show it. A post at the corner is marked with the values "
-            "at its heights, and a book that does not say stays on the ground. Lifted, drag turns the map and ⇧-drag moves it; "
-            "Flat lays it down again.",
+            "The height menu lifts the books off the map: each rises as high as its place among the others by the year written, the "
+            "date it came, the size of its file, how far it is read, its stars, when it was last open or its number in its series, "
+            "and the map tilts to show it. A post at the corner is marked with the values at its heights, and a book that does not "
+            "say stays on the ground. Lifted, drag turns the map and ⇧-drag moves it; flat lays it down again. Place colours the "
+            "lights by where the book is: nook, vault, or the library alone.",
+            "The menu beside it lights some books and dims the rest: the ones whose kin agree on a genre that is not theirs, twins "
+            "that are likely one work twice, the books read with a line through them in order, or the clumps where nothing was "
+            "read. A click on a clump's name picks the clump, and ⌥ with a drag picks the lit books in a box. Open in kobold then "
+            "opens this window on the lit books as the search +picked, where ⌘⇧↩ does one thing to them all.",
+            "A kept book can go to the middle, with Around it or a double click: every other book lies as far out as it is unlike "
+            "that one. Back to the map puts them back.",
             "▶ plays the library growing: the books come out in the order they were written, or in the order they came to the "
             "library. Gallery and Atlas are two pages of one folder and each leads to the other; both are made anew by either "
             "action. A book the index has no vector for yet is counted on top and left out: update the index.",

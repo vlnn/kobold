@@ -8,10 +8,10 @@ from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import quote_plus
 
-from kobold import atlas, index, pages, rules, selection
+from kobold import atlas, index, pages, rules, selection, series
 from kobold.naming import author_folder
 from kobold.pages import counted, text
-from kobold.places import DEVICE, NOOK
+from kobold.places import DEVICE, LIBRARY, NOOK, VAULT
 from kobold.progress import Progress, Review, metadata_of, read_progress, read_review
 from kobold.query import parsed
 
@@ -45,6 +45,10 @@ class Shown(NamedTuple):
     rating: int = 0
     note: str = ""
     read_at: float = 0.0
+    place: str = ""
+    progress: float = 0.0
+    opened_at: float = 0.0
+    number: float = 0.0
 
 
 class Kept(NamedTuple):
@@ -105,8 +109,17 @@ def cover_of(book: str, icons: dict) -> str:
     return f"{COVERS}/{icons[book].name}" if book in icons else ""
 
 
+# the nearest to the reader of the places a book is in
+def place_of(found) -> str:
+    return next((place for place in (NOOK, VAULT) if found.on(place)), LIBRARY)
+
+
+def number_in_series(label: str) -> float:
+    return series.number(series.parts(label)[1]) or 0.0
+
+
 def shown_of(found, filed: dict, icons: dict, ctx) -> Shown:
-    authors, _, year, _ = found.entity.fields
+    authors, in_series, year, _ = found.entity.fields
     kept = kept_by_koreader(found)
     return Shown(
         id=found.entity.id,
@@ -119,6 +132,10 @@ def shown_of(found, filed: dict, icons: dict, ctx) -> Shown:
         rating=kept.review.rating,
         note=kept.review.note,
         read_at=read_when(found, kept, filed),
+        place=place_of(found),
+        progress=kept.progress.percent or 0.0,
+        opened_at=kept.at,
+        number=number_in_series(in_series),
     )
 
 

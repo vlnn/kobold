@@ -11,6 +11,9 @@ const KIN = 0.05;
 const SMALLEST_CLUMP = 3;
 const ONE_WRITER = 0.6;
 const ONE_GENRE = 0.4;
+const AGREED = 0.7;
+const FARTHEST = 1.15;
+const GOLDEN_TURN = 2.399963;
 const GROUND = -1.25;
 const CLOSEST_TO_THE_EYE = 0.5;
 const FLATTEST = 0.2;
@@ -241,4 +244,50 @@ function nearness(towards, eye) {
   return eye / Math.max(CLOSEST_TO_THE_EYE, eye - towards);
 }
 
-if (typeof module !== "undefined") module.exports = { signed, apart, nearest, closeness, laidOut, clumps, called, heights, marks, turned, unturned, nearness };
+function kinOf(links, pulls, k, i) {
+  const kin = [];
+  for (let n = 0; n < k; n++) if (links[i * k + n] >= 0 && pulls[i * k + n] >= KIN) kin.push(links[i * k + n]);
+  return kin;
+}
+
+// the genre a book's kin agree on, where it is not the book's own: a misfiled book, or one that has no genre yet
+function oddOnes(links, pulls, count, k, genres) {
+  return Array.from({ length: count }, (_, i) => {
+    const kin = kinOf(links, pulls, k, i), [genre, sharing] = commonest(kin.map(j => genres[j]));
+    return kin.length >= SMALLEST_CLUMP && sharing >= AGREED * kin.length && genre !== genres[i] ? genre : "";
+  });
+}
+
+// pairs of books that are likely one work twice: signatures that differ in a few bits, or one name among each other's nearest
+function twins(sigs, links, count, k, within, names) {
+  const pairs = [];
+  for (let i = 0; i < count; i++) {
+    for (let n = 0; n < k; n++) {
+      const j = links[i * k + n];
+      if (j < 0 || (i > j && linksBack(links, k, i, j))) continue;
+      if (apart(sigs, i, j) <= within || (names[i] && names[i] === names[j])) pairs.push([Math.min(i, j), Math.max(i, j)]);
+    }
+  }
+  return pairs;
+}
+
+function untouched(groups, touched) {
+  return groups.filter(members => !members.some(i => touched[i]));
+}
+
+// round a chosen book: every other as far out as it is unlike it, in the direction it lies on the map;
+// half the bits differ between books with nothing in common, and that is the rim
+function around(sigs, at, count, centre) {
+  const placed = new Float64Array(count * 2);
+  for (let i = 0; i < count; i++) {
+    if (i === centre) continue;
+    const dx = at[2 * i] - at[2 * centre], dy = at[2 * i + 1] - at[2 * centre + 1];
+    const turn = dx || dy ? Math.atan2(dy, dx) : i * GOLDEN_TURN;
+    const out = Math.min(FARTHEST, apart(sigs, centre, i) / (WORDS * 16));
+    placed[2 * i] = out * Math.cos(turn);
+    placed[2 * i + 1] = out * Math.sin(turn);
+  }
+  return placed;
+}
+
+if (typeof module !== "undefined") module.exports = { signed, apart, nearest, closeness, laidOut, clumps, called, heights, marks, turned, unturned, nearness, kinOf, oddOnes, twins, untouched, around };

@@ -26,6 +26,11 @@ CLASSIC_KEYWORD = "kbc"
 FILTER = "alfred.workflow.input.scriptfilter"
 KEYWORD = "alfred.workflow.input.keyword"
 WINDOW = "alfred.workflow.userinterface.alfredui"
+ACTION = "alfred.workflow.action.script"
+TRIGGER = "alfred.workflow.trigger.external"
+FROM_ATLAS = "atlas"
+CLASSIC_ACT = 'hoard.py act "$verb" "$1"'
+PICKS = '-m kobold.picks "$1"'
 INSIDE_ALFRED = 0
 OPTIONAL_ARGUMENT = 1
 SETTING = {"src": "variable", "scriptenv": True, "default": ""}
@@ -70,6 +75,31 @@ def with_window(plist: dict) -> dict:
     plist["objects"] += [keyword, window]
     plist["connections"][keyword["uid"]] = [link_to(window)]
     plist["uidata"].update({keyword["uid"]: {"xpos": 50, "ypos": 220}, window["uid"]: {"xpos": 300, "ypos": 220}})
+    return plist
+
+
+def of_type(plist: dict, kind: str) -> dict:
+    return next(item for item in plist["objects"] if item["type"] == kind)
+
+
+def trigger_object(plist: dict) -> dict:
+    config = {"triggerid": FROM_ATLAS, "availableviaurlhandler": True}
+    return {"type": TRIGGER, "uid": uid(plist, "atlas-trigger"), "version": 1, "config": config}
+
+
+# run as the classic action is, python and all: only what it runs differs
+def picks_object(plist: dict) -> dict:
+    classic = of_type(plist, ACTION)
+    config = {**classic["config"], "script": classic["config"]["script"].replace(CLASSIC_ACT, PICKS)}
+    return {**classic, "uid": uid(plist, "atlas-picks"), "config": config}
+
+
+# a link in the atlas page runs the trigger; the script keeps the picked books and its output is the search the window opens with
+def with_way_in(plist: dict) -> dict:
+    trigger, script, window = trigger_object(plist), picks_object(plist), of_type(plist, WINDOW)
+    plist["objects"] += [trigger, script]
+    plist["connections"].update({trigger["uid"]: [link_to(script)], script["uid"]: [link_to(window)]})
+    plist["uidata"].update({trigger["uid"]: {"xpos": 50, "ypos": 400}, script["uid"]: {"xpos": 300, "ypos": 400}})
     return plist
 
 
@@ -121,7 +151,7 @@ def unpacked_classic(repo: Path, scratch: Path) -> Path:
 def staged(repo: Path, scratch: Path) -> Path:
     folder = unpacked_classic(repo, scratch)
     shutil.copytree(repo / "workflow" / BUNDLE, folder / BUNDLE)
-    plist = rewritten_plist(folder / "info.plist", lambda plist: with_label(with_window(plist), build_label()))
+    plist = rewritten_plist(folder / "info.plist", lambda plist: with_label(with_way_in(with_window(plist)), build_label()))
     rewritten_json(folder / BUNDLE / "ui.json", lambda ui: with_settings(ui, setting_names(plist)))
     rewritten_json(folder / VERSIONS, lambda versions: with_labelled_kind(versions, build_label()))
     return folder

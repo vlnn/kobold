@@ -7,7 +7,7 @@ from hoard import api
 from hoard.contract import Command, Plan, everything
 from hoard.items import Item
 
-from kobold import KIND, verbs
+from kobold import KIND, picks, verbs
 from kobold.facts import WINDOW_KIND
 from kobold.places import has_genre, offers
 from kobold.query import Query
@@ -16,14 +16,25 @@ WORD = "found"
 BOOKS = "books"
 
 
-def keeps(query: Query) -> Callable:
-    if query.untagged is None:
-        return everything
-    return lambda found: has_genre(found) != query.untagged
+def by_genre(query: Query) -> list:
+    return [] if query.untagged is None else [lambda found: has_genre(found) != query.untagged]
 
 
-def matches(query: Query) -> Callable:
-    kept = keeps(query)
+# the books picked on the atlas, read once for the whole search
+def by_pick(query: Query, ctx) -> list:
+    if query.picked is None:
+        return []
+    among = picks.ids(ctx)
+    return [lambda found: picks.is_picked(found, among) == query.picked]
+
+
+def keeps(query: Query, ctx=None) -> Callable:
+    asked_of = [*by_genre(query), *by_pick(query, ctx)]
+    return (lambda found: all(test(found) for test in asked_of)) if asked_of else everything
+
+
+def matches(query: Query, ctx=None) -> Callable:
+    kept = keeps(query, ctx)
     return lambda found: all(map(found.on, query.on)) and not any(map(found.on, query.off)) and kept(found)
 
 
@@ -31,9 +42,9 @@ def only(book: str) -> Callable:
     return lambda found: found.entity.id == book
 
 
-def kind_for(query: Query, base=WINDOW_KIND, keep: Callable | None = None):
+def kind_for(query: Query, base=WINDOW_KIND, keep: Callable | None = None, ctx=None):
     # an empty verb leaves every row its own default action
-    return base._replace(commands={WORD: Command("Find", "", keep or keeps(query), query.on, query.off)})
+    return base._replace(commands={WORD: Command("Find", "", keep or keeps(query, ctx), query.on, query.off)})
 
 
 def asked(query: Query) -> str:
@@ -44,8 +55,8 @@ def batch(query: Query) -> str:
     return f"batch:{asked(query)}"
 
 
-def acting_on(query: Query):
-    return kind_for(query, KIND)
+def acting_on(query: Query, ctx=None):
+    return kind_for(query, KIND, ctx=ctx)
 
 
 def fixing(keep: Callable):
@@ -57,7 +68,7 @@ def fixing(keep: Callable):
 
 def gathered(query: Query, ctx=None, keep: Callable | None = None) -> list:
     founds: list = []
-    kept = keep or keeps(query)
+    kept = keep or keeps(query, ctx)
 
     def noted(found) -> bool:
         wanted = kept(found)

@@ -116,7 +116,7 @@ def with_actions(items: Items, typed: str, query: Query, ctx) -> Items:
 def searched(typed: str, ctx, module: str | None) -> Items:
     query = parsed(typed)
     at_home = home.listed(ctx, module) if is_bare(query) else None
-    return at_home or with_actions(api.filter(selection.kind_for(query), selection.asked(query), ctx, module), typed, query, ctx)
+    return at_home or with_actions(api.filter(selection.kind_for(query, ctx=ctx), selection.asked(query), ctx, module), typed, query, ctx)
 
 
 def with_help(items: Items, explained: tuple) -> Items:
@@ -146,7 +146,7 @@ def topic_of(view: str):
 
 def books_found(typed: str, ctx=None, module: str | None = None) -> Items:
     query = parsed(typed)
-    items = api.filter(selection.kind_for(query), selection.asked(query), ctx, module)
+    items = api.filter(selection.kind_for(query, ctx=ctx), selection.asked(query), ctx, module)
     return Items(tuple(no_match(typed) if is_none(row) else row for row in items.rows), rerun=items.rerun)
 
 
@@ -343,7 +343,7 @@ def stats_panels(con, ctx, spot: Spot) -> dict:
 
 
 def covers_of(query: Query, ctx) -> tuple:
-    items = api.filter(selection.kind_for(query), selection.asked(query), ctx)
+    items = api.filter(selection.kind_for(query, ctx=ctx), selection.asked(query), ctx)
     icons = [row.icon for row in items.rows if isinstance(row, Item)]
     return icons, max(total_of(items), len(icons))
 
@@ -651,9 +651,9 @@ def for_one(verb: str, row: Item, ctx) -> tuple:
 
 def for_all(verb: str, arg: str, query: Query, ctx) -> tuple:
     if verb == FIX:
-        return acted(selection.fixing(selection.matches(query)), "apply", [f"plan:{query.words.lower()}"], ctx)
+        return acted(selection.fixing(selection.matches(query, ctx)), "apply", [f"plan:{query.words.lower()}"], ctx)
     if verb in KIND.verbs:
-        return acted(selection.acting_on(query), verb, [selection.batch(query)], ctx)
+        return acted(selection.acting_on(query, ctx), verb, [selection.batch(query)], ctx)
     return carried_out(verb, arg, ctx)
 
 
