@@ -324,6 +324,28 @@ TOPICS = (
         ),
     ),
     Topic(
+        "Reading lists",
+        "To a list… in a book's menu: a folder in the nook for the books that belong together, with / for a sublist",
+        (
+            "The nook can hold reading lists: Tarzan and superheroes beside Unreliable narrator books. A list is a folder in the "
+            "nook and a sublist a folder inside it, so the reader shows the same lists as folders. A book is on one list at a time, "
+            "and only you put it there: nothing is listed by itself.",
+            "To a list… in a book's menu opens the lists there are. ↩ on one puts the book on it; typing a name that is no list yet "
+            "offers New list, and a / in the name makes a sublist, as in Heroes / Comics. A book of the nook moves to the list with "
+            "its reading progress; a book of the vault or the library comes to the nook straight onto it. Off the list, the first "
+            "row for a listed book, lays it loose in the nook again. To one list… under ⌘⇧↩ does it for every book found.",
+            "A row says list: and the name after the place. Two books of a series share their folder inside the list, and the "
+            "next one brought with To the nook joins them there. Finish files a listed book in the vault like any other. A list "
+            "goes when its last book leaves it, and Undo puts every book back where it was.",
+        ),
+        (
+            ("To a list…", "pick a list for the book, or type the name of a new one"),
+            ("Heroes / Comics", "a / in the name makes a sublist"),
+            ("Off the list", "the book lies loose in the nook again"),
+            ("To one list…", "under ⌘⇧↩: one list for every book found"),
+        ),
+    ),
+    Topic(
         "Undoing",
         "every batch is one entry in the journal, and undo reverses the last one · only Empty the trash cannot be taken back",
         (

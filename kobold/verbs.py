@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath
 from hoard import api
 from hoard.contract import TAGS, TRASH, Change, Outcome, Plan, Step
 
-from kobold import KIND, explain, forgetting, rules, series
+from kobold import KIND, explain, forgetting, lists, rules, series
 from kobold.folders import is_genre_shelf
 from kobold.genres import genre_of
 from kobold.lint import exact_duplicates, title_duplicates
@@ -152,6 +152,50 @@ def to_nook(founds, ctx) -> Outcome:
     arriving = Counter(series_of(found) for found in brought)
     shelf = series.volumes(ctx) if any(arriving) else []
     steps = {found.entity.id: bringing(found, ctx, authors, arriving, shelf) for found in brought}
+    leaving_shelf(brought, ctx)
+    changes = carried_out(unrepeated([step for taken in steps.values() for step in taken]), ctx)
+    explain.on_arrival([(found, steps[found.entity.id][0].after) for found in brought], ctx)
+    return Outcome(changes, picker_for([found for found in brought if not found.on(VAULT)]))
+
+
+def list_folder(name: str, nook: str) -> str:
+    return os.path.join(nook, *name.split("/")) if name else nook
+
+
+def stands_on(mate, base: str, folder: str) -> bool:
+    return os.path.dirname(mate.nook_path) in (base, folder)
+
+
+# on a list as in the nook: two books of a series share a folder, here inside the list
+def placed_on(found, row: Row, base: str, arriving: Counter, shelf: list) -> tuple:
+    if not row.series:
+        return base, []
+    of_series = os.path.join(base, lists.series_folder(row.series))
+    mates = [mate for mate in nook_mates(found, shelf) if stands_on(mate, base, of_series)]
+    together = bool(mates) or arriving[series_of(found)] > 1
+    return (of_series if together else base), mates
+
+
+def listing(found, base: str, ctx, authors: frozenset, arriving: Counter, shelf: list) -> list[Step]:
+    here = reachable(found, NOOK)
+    verb, source = ("move", here) if here else (source_of(found) or (None, None))
+    if not source:
+        return []
+    row = row_of(found, source)
+    folder, mates = placed_on(found, row, base, arriving, shelf)
+    target = os.path.join(folder, os.path.basename(here) if here else canonical_name(row, authors))
+    arrival = [Step(verb, found.entity.id, source, target, "to the list" if here else "to the nook")] if target != source else []
+    return [*arrival, *gathered_in(mates, folder, base)]
+
+
+# the list was picked just before: a book of the nook moves to it, any other comes to the nook straight onto it
+def to_list(founds, ctx) -> Outcome:
+    base = list_folder(lists.picked(ctx), ctx.roots_of(NOOK)[0])
+    authors = frozenset(known_authors(vault_folders(ctx)))
+    arriving = Counter(series_of(found) for found in founds)
+    shelf = series.volumes(ctx) if any(arriving) else []
+    steps = {found.entity.id: listing(found, base, ctx, authors, arriving, shelf) for found in founds}
+    brought = [found for found in founds if steps[found.entity.id] and not reachable(found, NOOK)]
     leaving_shelf(brought, ctx)
     changes = carried_out(unrepeated([step for taken in steps.values() for step in taken]), ctx)
     explain.on_arrival([(found, steps[found.entity.id][0].after) for found in brought], ctx)
