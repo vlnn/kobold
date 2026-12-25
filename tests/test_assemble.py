@@ -1,4 +1,6 @@
 import importlib.util
+import json
+import plistlib
 import sys
 from pathlib import Path
 
@@ -79,3 +81,25 @@ def test_a_labelled_build_carries_the_label_in_its_version(assemble, label, expe
 def test_the_label_comes_from_the_environment(assemble, monkeypatch):
     monkeypatch.setenv(assemble.LABEL_SETTING, "pr14.abc1234")
     assert assemble.build_label() == "pr14.abc1234", "CI should be able to label a build without touching the files"
+
+
+@pytest.mark.parametrize(
+    ("label", "expected", "why"),
+    [
+        ("pr14.abc1234", "0.13.0+pr14.abc1234", "the stats read this file, so a test build should be told apart there too"),
+        ("", "0.13.0", "a release keeps the plain version"),
+        ("pr14; rm -rf", "0.13.0", "a label that is not plain is ignored here as in the plist"),
+    ],
+)
+def test_a_labelled_build_names_the_label_in_its_versions(assemble, label, expected, why):
+    versions = assemble.with_labelled_kind({"hoard": "1.14.0", "kobold": "0.13.0"}, label)
+    assert versions == {"hoard": "1.14.0", "kobold": expected}, why
+
+
+def test_the_staged_workflow_tells_its_label_where_the_stats_look(assemble, monkeypatch, tmp_path):
+    monkeypatch.setenv(assemble.LABEL_SETTING, "pr14.abc1234")
+    folder = assemble.staged(SOURCE.parent.parent, tmp_path)
+    versions = json.loads((folder / assemble.VERSIONS).read_text(encoding="utf-8"))
+    with open(folder / "info.plist", "rb") as handle:
+        assert versions["kobold"] == plistlib.load(handle)["version"], "the stats and Alfred should name the same build"
+    assert versions["kobold"].endswith("+pr14.abc1234"), "and that build is the labelled one"
